@@ -1,0 +1,80 @@
+{
+  "api": "pendataan",
+  "basePath": "/api/v1/pendataan",
+  "endpoints": [
+    {
+      "name": "historyList",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "OK",
+        "data": {
+          "total": 1,
+          "page": 1,
+          "limit": 10,
+          "items": [
+            {
+              "idpendataan": 501,
+              "spt": "SPT-001",
+              "idwpdata": 1001,
+              "tglpendataan": "2026-01-10",
+              "masaawal": "2026-01-01",
+              "masaakhir": "2027-01-01",
+              "tarifpjk": 500000,
+              "kdflow": "1",
+              "status": "TERDATA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "flowList",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": [
+          {
+            "kdflow": "1",
+            "nmflow": "Pengesahan Tahunan"
+          }
+        ]
+      }
+    },
+    {
+      "name": "calculateTax",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "spt": "SPT-001",
+          "nopol": "DG 1234 AB",
+          "namabadan": "BUDI SANTOSO",
+          "alamat": "Jl. Contoh",
+          "masa_pajak": [
+            {
+              "awal": "2026-01-01",
+              "akhir": "2027-01-01",
+              "pajak": 500000,
+              "denda": 0,
+              "status": "CURRENT"
+            }
+          ],
+          "total_pajak": 500000,
+          "total_denda": 0,
+          "grand_total": 500000
+        }
+      }
+    },
+    {
+      "name": "save",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "idpendataan": 501
+        }
+      }
+    }
+  ]
+}

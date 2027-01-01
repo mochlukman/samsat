@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="e-SAMSAT logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9" />
+      <stop offset="100%" stop-color="#22c55e" />
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="128" r="120" fill="url(#bg)" />
+  <circle cx="80" cy="84" r="28" fill="#ffffff" opacity="0.95" />
+  <text x="80" y="94" text-anchor="middle" font-size="32" font-family="Arial, sans-serif" font-weight="700" fill="#0ea5e9">e</text>
+  <path d="M88 118L112 88H176L200 118Z" fill="#e6f2ff" />
+  <rect x="64" y="118" width="128" height="50" rx="14" fill="#ffffff" />
+  <rect x="104" y="134" width="48" height="12" rx="6" fill="#bae6fd" />
+  <circle cx="92" cy="176" r="14" fill="#0f172a" />
+  <circle cx="164" cy="176" r="14" fill="#0f172a" />
+  <circle cx="92" cy="176" r="6" fill="#e2e8f0" />
+  <circle cx="164" cy="176" r="6" fill="#e2e8f0" />
+</svg>

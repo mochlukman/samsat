@@ -1,0 +1,83 @@
+{
+  "api": "kendaraan-stnk",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/kendaraan-stnk",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "nopol": "DG1234AB",
+        "nama_pemilik": "BUDI",
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "nopol": "DG 1234 AB",
+        "pemilik": "BUDI SANTOSO",
+        "nostnkb": "STNK-001",
+        "masa_berlaku": "2031-01-01",
+        "status": "Siap Cetak"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Siap Cetak",
+        "nopol": "DG 1234 AB",
+        "pemilik": "BUDI SANTOSO",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "method": "PATCH",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Siap Cetak",
+        "nopol": "DG 1234 AB",
+        "pemilik": "BUDI SANTOSO",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+name: Deploy Python Backend
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  DEPLOY_SOURCE: . # EDITABLE: source folder yang di-upload ke FTP
+  REMOTE_DIR: /stechsuite/esamsatdemo.usadi.co.id # REQUIRED: sesuaikan path tujuan di FTP
+  PING_URL: http://esamsatdemo.usadi.co.id/ # REQUIRED: URL health-check setelah deploy
+  FTP_SERVER: ${{ secrets.FTP_SERVER }} # REQUIRED: set secret FTP_SERVER di GitHub
+  FTP_USERNAME: ${{ secrets.FTP_USERNAME }} # REQUIRED: set secret FTP_USERNAME di GitHub
+  FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }} # REQUIRED: set secret FTP_PASSWORD di GitHub
+
+jobs:
+  deploy:
+    name: Deploy to FTP
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # - name: Install lftp
+      #   run: sudo apt-get update && sudo apt-get install -y lftp
+
+      - name: Test FTP Port
+        run: |
+          nc -zv esamsatdemo.usadi.co.id 21
+      
+      - name: Deploy backend via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          port: 21
+          local-dir: ./
+          server-dir: /backend/
+          timeout: 60000
+          exclude: |
+            **/.git*
+            **/.github*
+            **/__pycache__/**
+            **/.venv/**
+            **/*.log
+            **/node_modules/**
+
+      # - name: Deploy to FTP
+      #   env:
+      #     FTP_SERVER: ${{ env.FTP_SERVER }}
+      #     FTP_USERNAME: ${{ env.FTP_USERNAME }}
+      #     FTP_PASSWORD: ${{ env.FTP_PASSWORD }}
+      #     DEPLOY_SOURCE: ${{ env.DEPLOY_SOURCE }}
+      #     REMOTE_DIR: ${{ env.REMOTE_DIR }}
+      #   run: |
+      #     lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -p 21 "$FTP_SERVER" <<EOF
+      #     set ftp:passive-mode off # EDITABLE: ubah passive mode sesuai konfigurasi server FTP
+      #     set ssl:verify-certificate no # EDITABLE: idealnya 'yes' jika sertifikat valid
+      #     set cmd:fail-exit no
+      #     mkdir "$REMOTE_DIR"
+      #     set cmd:fail-exit yes
+      #     cd "$REMOTE_DIR"
+      #     rm -rf *
+      #     cd /
+      #     lcd "$DEPLOY_SOURCE"
+      #     mirror -R \
+      #       --exclude-glob .git/ \
+      #       --exclude-glob .github/ \
+      #       --exclude-glob .venv/ \
+      #       --exclude-glob __pycache__/ \
+      #       --exclude-glob *.pyc \
+      #       --exclude-glob tests/ \
+      #       --exclude-glob output/ \
+      #       . "$REMOTE_DIR"
+      #     quit
+      #     EOF
+
+      - name: Validate deployment URL
+        env:
+          PING_URL: ${{ env.PING_URL }}
+        run: |
+          echo "Checking $PING_URL ..."
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$PING_URL")
+          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 400 ]; then
+            echo "ERROR: $PING_URL returned $STATUS"
+            exit 1
+          fi
+          echo "OK: $PING_URL is reachable"

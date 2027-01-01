@@ -1,0 +1,20 @@
+# cache
+__pycache__/
+*.pyc
+*.pyo
+
+# env
+.venv/
+.env
+
+# instructions
+instructions/
+
+# temporary report comparison/export files
+tmp_*/
+tmp_*
+
+# database
+app/core/database.py
+db/backups/
+*.dump

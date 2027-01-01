@@ -1,0 +1,84 @@
+{
+  "api": "transaksi-surat-tagihan",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/transaksi-surat-tagihan",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "nomor_surat": "STG-2026-001",
+        "tanggal_awal": "2026-01-01",
+        "tanggal_akhir": "2026-01-31",
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "nomor_surat": "STG-2026-001",
+        "nopol": "DG 1234 AB",
+        "pemilik": "BUDI SANTOSO",
+        "tanggal": "2026-01-10",
+        "status": "Terbit"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Terbit",
+        "nomor_surat": "STG-2026-001",
+        "nopol": "DG 1234 AB",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "method": "PATCH",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Terbit",
+        "nomor_surat": "STG-2026-001",
+        "nopol": "DG 1234 AB",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "api": "transaksi-hitung",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/transaksi-hitung",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "nopol": "DG 9911 QA",
+              "jenis": "PKB",
+              "pokok": 650000,
+              "denda": 0,
+              "total": 650000,
+              "status": "Draft"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "nopol": "DG 9911 QA",
+          "jenis": "PKB",
+          "pokok": 650000,
+          "denda": 0,
+          "total": 650000,
+          "status": "Draft"
+        }
+      }
+    },
+    {
+      "name": "create",
+      "status": 201,
+      "body": {
+        "status": "success",
+        "message": "Created",
+        "data": {
+          "id": 1,
+          "nopol": "DG 9911 QA",
+          "jenis": "PKB",
+          "pokok": 650000,
+          "denda": 0,
+          "total": 650000,
+          "status": "Draft"
+        }
+      }
+    },
+    {
+      "name": "update",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "nopol": "DG 9911 QA",
+          "jenis": "PKB",
+          "pokok": 650000,
+          "denda": 0,
+          "total": 650000,
+          "status": "Draft",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "nopol": "DG 9911 QA",
+          "jenis": "PKB",
+          "pokok": 650000,
+          "denda": 0,
+          "total": 650000,
+          "status": "Draft",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "nopol",
+        "label": "No Polisi",
+        "font": "mono"
+      },
+      {
+        "key": "jenis",
+        "label": "Jenis"
+      },
+      {
+        "key": "pokok",
+        "label": "Pokok"
+      },
+      {
+        "key": "denda",
+        "label": "Denda"
+      },
+      {
+        "key": "total",
+        "label": "Total"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "nopol": "DG 9911 QA",
+        "jenis": "PKB",
+        "pokok": 650000,
+        "denda": 0,
+        "total": 650000,
+        "status": "Draft"
+      },
+      {
+        "id": 2,
+        "nopol": "DG 5508 RN",
+        "jenis": "BBNKB",
+        "pokok": 1750000,
+        "denda": 50000,
+        "total": 1800000,
+        "status": "Draft"
+      }
+    ]
+  }
+}

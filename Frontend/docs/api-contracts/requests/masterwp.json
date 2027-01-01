@@ -1,0 +1,151 @@
+{
+  "api": "masterwp",
+  "basePath": "/api/v1/masterwp",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "kodepolisi": "DG",
+        "objekbadanno": "1234",
+        "kodelokasi": "AB",
+        "namabadan": "BUDI",
+        "nikpemilik": "8200000000000000",
+        "alamat": "Jl. Contoh",
+        "is_match": false,
+        "is_local": false,
+        "stblokir": "0",
+        "is_mutasi_keluar": false,
+        "is_mutasi_masuk": false,
+        "ordering": "-created_at",
+        "page": 1,
+        "limit": 20
+      }
+    },
+    {
+      "name": "publicLookup",
+      "method": "GET",
+      "path": "/public",
+      "query": {
+        "objekbadanno": "1234",
+        "is_match": false,
+        "page": 1,
+        "limit": 20
+      }
+    },
+    {
+      "name": "transparansiTotal",
+      "method": "GET",
+      "path": "/transparansi/total",
+      "query": {
+        "idprovinsi": 82
+      }
+    },
+    {
+      "name": "getById",
+      "method": "GET",
+      "path": "/{idwp}/",
+      "pathParams": {
+        "idwp": 1001
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "body": {
+        "objekbadanno": "1234",
+        "namabadan": "BUDI SANTOSO",
+        "kodepolisi": "DG",
+        "kodelokasi": "AB",
+        "alamat": "Jl. Contoh",
+        "idkabkokta": 1,
+        "idkecamatan": 1,
+        "idkelurahan": 1,
+        "namapemilik": "BUDI SANTOSO",
+        "idktp": 1,
+        "jnskendid": "101",
+        "idmerk": 1,
+        "merk": "HONDA",
+        "tipe": "VARIO",
+        "tahunbuat": 2024,
+        "kodebbm": "B",
+        "bbm": "BENSIN",
+        "cylinder": 125,
+        "norangka": "MH1XXXX",
+        "nomesin": "JMXXXX",
+        "nobpkb": "BPKB001",
+        "kdmilik": "1",
+        "kdguna": "1",
+        "warna": "HITAM",
+        "nostnkb": "STNK001",
+        "status": "1",
+        "statint": "0",
+        "created_by": "admin",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PATCH",
+      "path": "/{idwp}/",
+      "pathParams": {
+        "idwp": 1001
+      },
+      "body": {
+        "alamat": "Jl. Baru",
+        "telepon": "08123456789",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "remove",
+      "method": "DELETE",
+      "path": "/{idwp}/",
+      "pathParams": {
+        "idwp": 1001
+      }
+    },
+    {
+      "name": "mutasiMasuk",
+      "method": "GET",
+      "path": "/mutasimasuk",
+      "query": {
+        "objekbadanno": "1234",
+        "page": 1,
+        "limit": 20
+      }
+    },
+    {
+      "name": "mutasiKeluar",
+      "method": "GET",
+      "path": "/mutasikeluar",
+      "query": {
+        "objekbadanno": "1234",
+        "page": 1,
+        "limit": 20
+      }
+    },
+    {
+      "name": "mutasiValidasi",
+      "method": "POST",
+      "path": "/mutasimasuk/validasi",
+      "body": {
+        "idwp": 1001,
+        "objekbadanno": "1234",
+        "status": "VALID",
+        "validated_by": "admin",
+        "tanggal_validasi": "2026-01-02"
+      }
+    },
+    {
+      "name": "mutasiMasukCancel",
+      "method": "POST",
+      "path": "/mutasimasuk/cancel",
+      "body": {
+        "objekbadanno": "1234"
+      }
+    }
+  ]
+}

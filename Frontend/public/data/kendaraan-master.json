@@ -1,0 +1,127 @@
+{
+  "columns": [
+    {
+      "key": "nopol",
+      "label": "Nopol"
+    },
+    {
+      "key": "tnk",
+      "label": "TNK",
+      "align": "center"
+    },
+    {
+      "key": "pemilik",
+      "label": "Pemilik"
+    },
+    {
+      "key": "wilayah",
+      "label": "Wilayah"
+    },
+    {
+      "key": "noLama",
+      "label": "No.Lama",
+      "align": "center"
+    },
+    {
+      "key": "jenis",
+      "label": "Jenis"
+    },
+    {
+      "key": "ke",
+      "label": "Ke",
+      "align": "center"
+    }
+  ],
+  "data": [
+    {
+      "nopol": "DG2324QX",
+      "tnk": "H",
+      "pemilik": "RINI ASTININGSIH",
+      "wilayah": "Ternate - Ternate Selatan - Jati",
+      "noLama": "DG2943KD",
+      "jenis": "PKB E Sepeda Motor Roda Dua (Pribadi)",
+      "ke": 1
+    },
+    {
+      "nopol": "DG2479QY",
+      "tnk": "H",
+      "pemilik": "RUDIYANTO",
+      "wilayah": "Ternate - Ternate Tengah - Makassar Barat",
+      "noLama": "DG5036MH",
+      "jenis": "PKB E Sepeda Motor Roda Dua (Pribadi)",
+      "ke": 1
+    },
+    {
+      "nopol": "DG2896QW",
+      "tnk": "H",
+      "pemilik": "JULKIFLI UMATERNATE",
+      "wilayah": "Ternate - Ternate Selatan - Sasa",
+      "noLama": "DG5036MH",
+      "jenis": "PKB E Sepeda Motor Roda Dua (Pribadi)",
+      "ke": 1
+    },
+    {
+      "nopol": "DG2433QY",
+      "tnk": "H",
+      "pemilik": "NURWAHIDA PUTRI IGRISA",
+      "wilayah": "Ternate - Pulau Ternate - Jambula",
+      "noLama": "B4997BWY",
+      "jenis": "PKB E Sepeda Motor Roda Dua (Pribadi)",
+      "ke": 1
+    },
+    {
+      "nopol": "DG2900QW",
+      "tnk": "H",
+      "pemilik": "FADLI SAIMIMA",
+      "wilayah": "Ternate - Ternate Tengah - Maliaro",
+      "noLama": "B4997BWY",
+      "jenis": "PKB E Sepeda Motor Roda Dua (Pribadi)",
+      "ke": 1
+    },
+    {
+      "nopol": "DG1307KL",
+      "tnk": "H",
+      "pemilik": "THERESIA CRISTINE SANGIAN",
+      "wilayah": "Ternate - Ternate Tengah - Stadion",
+      "noLama": "B1024PJL",
+      "jenis": "PKB A-1 Jeep (Pribadi)",
+      "ke": 1
+    },
+    {
+      "nopol": "DG2320QX",
+      "tnk": "H",
+      "pemilik": "SORAYA DIANA ULI",
+      "wilayah": "Ternate - Ternate Tengah - Makassar Barat",
+      "noLama": "DG3221KC",
+      "jenis": "PKB E Sepeda Motor Roda Dua (Pribadi)",
+      "ke": 1
+    },
+    {
+      "nopol": "DG1291KL",
+      "tnk": "H",
+      "pemilik": "PUTRI RYLIANA PEDJU, ST",
+      "wilayah": "Ternate - Ternate Selatan - Kalumata",
+      "noLama": "B1005VKS",
+      "jenis": "PKB A-1 Minibus (Pribadi)",
+      "ke": 1
+    },
+    {
+      "nopol": "DG1303KL",
+      "tnk": "H",
+      "pemilik": "FATIHASARI YACUB",
+      "wilayah": "Ternate - Ternate Selatan - Jati",
+      "noLama": "B2491SRR",
+      "jenis": "PKB A-1 Minibus (Pribadi)",
+      "ke": 1
+    },
+    {
+      "nopol": "DG1308KL",
+      "tnk": "H",
+      "pemilik": "SOSTIA SULFINA. S",
+      "wilayah": "Ternate - Ternate Selatan - Bastiong Talangame",
+      "noLama": "DD1125XDT",
+      "jenis": "PKB A-1 Minibus (Pribadi)",
+      "ke": 1
+    }
+  ]
+}

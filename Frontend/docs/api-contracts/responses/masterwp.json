@@ -1,0 +1,84 @@
+{
+  "api": "masterwp",
+  "basePath": "/api/v1/masterwp",
+  "acceptedListWrappers": [
+    "array",
+    "data[]",
+    "items[]",
+    "results[]",
+    "value[]"
+  ],
+  "endpoints": [
+    {
+      "name": "listOrPublicLookup",
+      "status": 200,
+      "body": {
+        "data": [
+          {
+            "idwp": 1001,
+            "kodepolisi": "DG",
+            "objekbadanno": "1234",
+            "kodelokasi": "AB",
+            "namabadan": "BUDI SANTOSO",
+            "namapemilik": "BUDI SANTOSO",
+            "alamat": "Jl. Contoh",
+            "jnskendid": "101",
+            "merk": "HONDA",
+            "tipe": "VARIO",
+            "tahunbuat": 2024,
+            "stblokir": "0"
+          }
+        ],
+        "page": 1,
+        "limit": 20,
+        "total": 1
+      }
+    },
+    {
+      "name": "transparansiTotal",
+      "status": 200,
+      "body": {
+        "total_objek_pajak": 250000
+      }
+    },
+    {
+      "name": "getCreateUpdate",
+      "status": 200,
+      "body": {
+        "data": {
+          "idwp": 1001,
+          "kodepolisi": "DG",
+          "objekbadanno": "1234",
+          "kodelokasi": "AB",
+          "namabadan": "BUDI SANTOSO",
+          "alamat": "Jl. Contoh",
+          "merk": "HONDA",
+          "tipe": "VARIO"
+        }
+      }
+    },
+    {
+      "name": "remove",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    },
+    {
+      "name": "mutasiList",
+      "status": 200,
+      "body": {
+        "data": [
+          {
+            "idwp": 1001,
+            "objekbadanno": "1234",
+            "namabadan": "BUDI SANTOSO",
+            "status": "VALID"
+          }
+        ],
+        "total": 1
+      }
+    }
+  ]
+}

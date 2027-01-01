@@ -1,0 +1,83 @@
+{
+  "api": "transaksi-pengajuan",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/transaksi-pengajuan",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "jenis_pengajuan": "pengesahan",
+        "status": "DIAJUKAN",
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "no_pengajuan": "PGJ-2026-001",
+        "jenis": "Pengesahan",
+        "pemohon": "BUDI SANTOSO",
+        "tanggal": "2026-01-10",
+        "status": "Diajukan"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Diajukan",
+        "no_pengajuan": "PGJ-2026-001",
+        "jenis": "Pengesahan",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "method": "PATCH",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Diajukan",
+        "no_pengajuan": "PGJ-2026-001",
+        "jenis": "Pengesahan",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    }
+  ]
+}

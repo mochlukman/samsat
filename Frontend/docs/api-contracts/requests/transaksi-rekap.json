@@ -1,0 +1,84 @@
+{
+  "api": "transaksi-rekap",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/transaksi-rekap",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "tanggal_awal": "2026-01-01",
+        "tanggal_akhir": "2026-01-31",
+        "idupt": 1,
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "tanggal": "2026-01-10",
+        "uptd": "UPTD TERNATE",
+        "jumlah_transaksi": 45,
+        "total_penerimaan": 78500000,
+        "status": "Final"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Final",
+        "tanggal": "2026-01-10",
+        "uptd": "UPTD TERNATE",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "method": "PATCH",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Final",
+        "tanggal": "2026-01-10",
+        "uptd": "UPTD TERNATE",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    }
+  ]
+}

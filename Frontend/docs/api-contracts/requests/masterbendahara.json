@@ -1,0 +1,82 @@
+{
+  "api": "masterbendahara",
+  "basePath": "/api/v1/masterbendahara",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "query": {
+        "page": 1,
+        "limit": 20,
+        "search": "nama",
+        "jnsbend": "PENERIMA",
+        "status": "1",
+        "idpegawai": 10
+      }
+    },
+    {
+      "name": "getById",
+      "method": "GET",
+      "path": "/{idbend}",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "pathParams": {
+        "idbend": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "body": {
+        "norek": "123456789",
+        "namarek": "Bendahara Penerimaan",
+        "jnsbend": "PENERIMA",
+        "status": "1",
+        "idpegawai": 10,
+        "idbank": 1,
+        "jabatan": "Bendahara",
+        "pangkat": "Penata",
+        "telepon": "08123456789",
+        "ket": "Aktif",
+        "created_by": "admin",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{idbend}",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "pathParams": {
+        "idbend": 1
+      },
+      "body": {
+        "namarek": "Bendahara Penerimaan",
+        "status": "1",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{idbend}",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "pathParams": {
+        "idbend": 1
+      }
+    }
+  ]
+}

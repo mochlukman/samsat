@@ -1,0 +1,28 @@
+{
+  "api": "masterupt",
+  "basePath": "/api/v1/masterupt",
+  "endpoints": [
+    {
+      "name": "listOrDetail",
+      "status": 200,
+      "body": {
+        "idupt": 1,
+        "idparent": null,
+        "kdupt": "01",
+        "nmupt": "UPTD TERNATE",
+        "kdlevel": "1",
+        "upt_type": "UPTD",
+        "akroupt": "TTE",
+        "alamat": "Jl. Contoh",
+        "telepon": "0921-000000",
+        "idbank": 1,
+        "idkabkota": 1,
+        "kepala": 10,
+        "koordinator": 11,
+        "bendahara": 12,
+        "norekb": "123456789",
+        "status": "1"
+      }
+    }
+  ]
+}

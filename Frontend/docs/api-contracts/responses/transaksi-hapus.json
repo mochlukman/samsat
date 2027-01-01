@@ -1,0 +1,149 @@
+{
+  "api": "transaksi-hapus",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/transaksi-hapus",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "kode_ntpd": "NTPD001",
+              "alasan": "Koreksi pembayaran",
+              "diajukan_oleh": "OPERATOR 01",
+              "tanggal": "2026-01-10",
+              "status": "Diajukan"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "kode_ntpd": "NTPD001",
+          "alasan": "Koreksi pembayaran",
+          "diajukan_oleh": "OPERATOR 01",
+          "tanggal": "2026-01-10",
+          "status": "Diajukan"
+        }
+      }
+    },
+    {
+      "name": "create",
+      "status": 201,
+      "body": {
+        "status": "success",
+        "message": "Created",
+        "data": {
+          "id": 1,
+          "kode_ntpd": "NTPD001",
+          "alasan": "Koreksi pembayaran",
+          "diajukan_oleh": "OPERATOR 01",
+          "tanggal": "2026-01-10",
+          "status": "Diajukan"
+        }
+      }
+    },
+    {
+      "name": "update",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "kode_ntpd": "NTPD001",
+          "alasan": "Koreksi pembayaran",
+          "diajukan_oleh": "OPERATOR 01",
+          "tanggal": "2026-01-10",
+          "status": "Diajukan",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "kode_ntpd": "NTPD001",
+          "alasan": "Koreksi pembayaran",
+          "diajukan_oleh": "OPERATOR 01",
+          "tanggal": "2026-01-10",
+          "status": "Diajukan",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "kode_ntpd",
+        "label": "Kode NTPD",
+        "font": "mono"
+      },
+      {
+        "key": "alasan",
+        "label": "Alasan"
+      },
+      {
+        "key": "diajukan_oleh",
+        "label": "Diajukan Oleh"
+      },
+      {
+        "key": "tanggal",
+        "label": "Tanggal"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "kode_ntpd": "NTPD001",
+        "alasan": "Koreksi pembayaran",
+        "diajukan_oleh": "OPERATOR 01",
+        "tanggal": "2026-01-10",
+        "status": "Diajukan"
+      },
+      {
+        "id": 2,
+        "kode_ntpd": "NTPD002",
+        "alasan": "Data ganda",
+        "diajukan_oleh": "OPERATOR 02",
+        "tanggal": "2026-01-11",
+        "status": "Verifikasi"
+      }
+    ]
+  }
+}

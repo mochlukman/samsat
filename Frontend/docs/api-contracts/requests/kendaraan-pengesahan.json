@@ -1,0 +1,84 @@
+{
+  "api": "kendaraan-pengesahan",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/kendaraan-pengesahan",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "nopol": "DG1234AB",
+        "tanggal_awal": "2026-01-01",
+        "tanggal_akhir": "2026-01-31",
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "nopol": "DG 7712 TF",
+        "pemilik": "MAYA LESTARI",
+        "tanggal_pengesahan": "2026-01-12",
+        "petugas": "OPERATOR 01",
+        "status": "Sah"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Sah",
+        "nopol": "DG 7712 TF",
+        "pemilik": "MAYA LESTARI",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "method": "PATCH",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Sah",
+        "nopol": "DG 7712 TF",
+        "pemilik": "MAYA LESTARI",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    }
+  ]
+}

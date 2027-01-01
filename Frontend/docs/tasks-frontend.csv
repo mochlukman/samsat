@@ -1,0 +1,47 @@
+Route,Task,Status,Story Point,Sprint,Deskripsi
+/,Landing page,Done,1,Backlog,Halaman landing untuk informasi awal aplikasi
+/login,Login,Done,1,Backlog,Halaman login untuk autentikasi pengguna
+/homepage/dashboard,Dashboard,Done,2,Backlog,Halaman dashboard ringkasan data utama
+/setup/setup-skpd,Data SKPD UPT,Done,2,Backlog,Halaman pengelolaan data SKPD UPT
+/setup/setup-pegawai,Data Pegawai,Done,2,Backlog,Halaman pengelolaan data pegawai
+/setup/setup-bendahara,Data Bendahara,Todo,2,Backlog,Halaman pengelolaan data bendahara
+/setup/setup-umum,Data Umum,Todo,2,Backlog,Halaman pengelolaan data umum aplikasi
+/setup/setup-bank,Data Bank,Todo,2,Backlog,Halaman pengelolaan data bank
+/setup/setup-jenis-kendaraan,Jenis Kendaraan,Todo,2,Backlog,Halaman pengelolaan jenis kendaraan
+/setup/setup-merk,Merk Kendaraan,Todo,2,Backlog,Halaman pengelolaan merk kendaraan
+/setup/setup-model,Model Kendaraan,Todo,2,Backlog,Halaman pengelolaan model kendaraan
+/setup/setup-kiosk,Data KiosK,Todo,2,Backlog,Halaman pengelolaan data kiosk
+/setup/setup-running-text,Running Text,Todo,1,Backlog,Halaman pengelolaan running text
+/setup/setup-hari-libur,Data Hari Libur,Todo,2,Backlog,Halaman pengelolaan data hari libur
+/setup/setup-wilayah,Wilayah Prov s.d RT,Todo,2,Backlog,Halaman pengelolaan data wilayah provinsi sampai RT
+/setup/setup-target-apbd,Target APBD,Todo,2,Backlog,Halaman pengelolaan target APBD
+/setup/setup-jenis-tarif,Jenis Tarif,Todo,2,Backlog,Halaman pengelolaan jenis tarif
+/setup/setup-daftar-tarif,Daftar Tarif,Todo,2,Backlog,Halaman pengelolaan daftar tarif
+/kendaraan/kendaraan-master,Master Kendaraan,Todo,3,Backlog,Halaman master data kendaraan
+/kendaraan/kendaraan-stnk,Cetak STNK,Todo,2,Backlog,Halaman pencetakan STNK
+/kendaraan/kendaraan-blokir,Blokir Kendaraan,Todo,2,Backlog,Halaman pemblokiran kendaraan
+/kendaraan/kendaraan-nopol,Perubahan Nopol,Todo,2,Backlog,Halaman perubahan nomor polisi
+/kendaraan/kendaraan-mutasi-masuk,Mutasi Masuk,Todo,2,Backlog,Halaman mutasi kendaraan masuk
+/kendaraan/kendaraan-mutasi-keluar,Mutasi Keluar,Todo,2,Backlog,Halaman mutasi kendaraan keluar
+/kendaraan/kendaraan-pengesahan,Pengesahan STNK,Todo,2,Backlog,Halaman pengesahan STNK
+/kendaraan/kendaraan-migrasi,Migrasi Data,Todo,2,Backlog,Halaman migrasi data kendaraan
+/transaksi/transaksi-pendataan,Pendataan,Todo,2,Backlog,Halaman pendataan transaksi
+/transaksi/transaksi-penetapan,Penetapan,Todo,2,Backlog,Halaman penetapan transaksi
+/transaksi/transaksi-ketetapan,Ketetapan,Todo,2,Backlog,Halaman ketetapan transaksi
+/transaksi/transaksi-pembayaran,Pembayaran,Todo,2,Backlog,Halaman pembayaran transaksi
+/transaksi/transaksi-penagihan,Penagihan,Todo,2,Backlog,Halaman penagihan transaksi
+/transaksi/transaksi-hitung,Hitung Tarif,Todo,2,Backlog,Halaman perhitungan tarif
+/transaksi/transaksi-pengajuan,Pengajuan,Todo,2,Backlog,Halaman pengajuan transaksi
+/transaksi/transaksi-surat-tagihan,Surat Tagihan,Todo,2,Backlog,Halaman surat tagihan transaksi
+/transaksi/transaksi-rekap,Rekap Penerimaan,Todo,2,Backlog,Halaman rekap penerimaan transaksi
+/transaksi/transaksi-hapus,Hapus NTPD,Todo,2,Backlog,Halaman penghapusan NTPD
+/setoran/setoran-pajak,Setoran Pajak,Todo,2,Backlog,Halaman setoran pajak
+/setoran/setoran-rekap,Rekap Penerimaan,Todo,2,Backlog,Halaman rekap penerimaan setoran
+/setoran/setoran-bpp,BPP Bendahara,Todo,2,Backlog,Halaman BPP bendahara
+/setoran/setoran-realisasi,Realisasi Pendapatan,Todo,2,Backlog,Halaman realisasi pendapatan
+/setoran/setoran-alat-berat,Setoran Alat Berat,Todo,2,Backlog,Halaman setoran alat berat
+/laporan/laporan-induk,Daftar Induk,Todo,2,Backlog,Halaman daftar induk laporan
+/laporan/laporan-buku-wp,Buku WP,Todo,2,Backlog,Halaman laporan buku WP
+/laporan/laporan-skp,Daftar SKP,Todo,2,Backlog,Halaman daftar SKP
+/laporan/laporan-rekapitulasi,Rekapitulasi,Todo,2,Backlog,Halaman laporan rekapitulasi
+/laporan/laporan-tunggakan,Tunggakan,Todo,2,Backlog,Halaman laporan tunggakan

@@ -1,0 +1,61 @@
+{
+  "api": "masterkabkota",
+  "basePath": "/api/v1/masterkabkota",
+  "endpoints": [
+    {
+      "name": "listOrDetail",
+      "status": 200,
+      "body": {
+        "idkabkota": 1,
+        "idprovinsi": 82,
+        "nmkabkota": "KOTA TERNATE",
+        "akronim": "TTE",
+        "ibukota": "TERNATE",
+        "status": "1",
+        "bpkbid": "8201",
+        "kdkabkota": "8271",
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "admin",
+        "updated_at": "2026-01-02T00:00:00Z",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "dropdown",
+      "status": 200,
+      "body": {
+        "total": 1,
+        "items": [
+          {
+            "idkabkota": 1,
+            "nmkabkota": "KOTA TERNATE",
+            "status": "1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "message": "Deleted"
+      }
+    },
+    {
+      "name": "transparansi",
+      "status": 200,
+      "body": {
+        "total_kabkota": 10,
+        "total_objek_pajak": 250000,
+        "items": [
+          {
+            "idkabkota": 1,
+            "nmkabkota": "KOTA TERNATE",
+            "objek_pajak": 50000,
+            "persen": 20
+          }
+        ]
+      }
+    }
+  ]
+}

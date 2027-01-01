@@ -1,0 +1,54 @@
+apa yang sudah baik
+all: pertemuan harian berjalan konsisten;
+pak lukman: Apa yang direncanakan mendekati realisasi;
+pak fatah: Daftar task bisa diselesaikan meskipun awalnya ragu karena baru
+pak jaki: Personelnya baik baik. Mau ngasih bantuan.
+all: Komunikasi tim bersinergi dengan baik sehingga bisa dieksekusi sesuai rencana
+
+
+apa yang jadi kendala
+all: Belum ada yang berarti
+pak budi dan pak lukman: Ada kerjaan dari produk lain;
+
+
+apa yang perlu diperbaiki
+pak lukman dan hari: Proses pengujian
+pak lukman: Penggunaan github
+pak budi: perlu bisa lebih eksplorasi codex.
+pak budi: perlu lebih mempelajari BE dan FE
+pak fatah: Tidak mengandalkan prompt dari mengerti codingan hasil dari codex
+pak hari: Ada persiapan sebelum presentasi ke pak akbar.
+pak hari: Disediakan aplikasi demo
+pak hari: Mendefinisikan selesainya task
+
+ACTION ITEM
+- Menggunakan aplikasi pendukung untuk pelaksanaan sprint retrospective pada sprint berikutnya (usulan perbaikan proses) | scrum master (fikri). difasilitasi bila sudah dikuasai. sprint retrospective tidak bergantung pada aplikasi.
+- Menyimpan hasil retrospective Sprint 1 ke folder docs/retro/2026jan20.md | scrum master (fikri) (dokumentasi konsultan atas hasil fasilitasi).
+- Merge source code ke branch main dan melakukan deploy ke server demo | developers.
+- request server testing ke zaki NS | TL (lukman) | 21 januari 2026 | ticket dibuat oleh scrum master (Fikri) sebagai dukungan fasilitasi, bukan prasyarat kerja tim.
+- deploy ke server testing | TL (lukman) dan developers (ikhlas, rafi) | 22 januari 2026 | ticket dibuat oleh scrum master (Fikri) sebagai dukungan fasilitasi, bukan prasyarat kerja tim.
+- Menyiapkan GitHub Project untuk kebutuhan testing | PO (hari). Scrum Master (fikri) memfasilitasi struktur bila diperlukan, bukan pengelola konten.
+- single source of truth:
+	*source code: github backend/frontend brach main | developers
+	*PI, sprint planning, PO pages: github frontend brach main folder docs/planning | PO (hari dan jaki). Scrum Master (fikri) memfasilitasi struktur bila diperlukan, bukan pengelola konten.
+	*retrospective: github frontend brach main folder docs/retro | Scrum Master (fikri) memfasilitasi struktur bila diperlukan, bukan pengelola konten.
+	*URL demo: ditentukan setelah deploy
+	*AC Page: github frontend brach main folder docs/test
+- upload dokumen terkait PI dan sprint planning yang sudah terlaksana | PO (hari)
+- eksport semua AC Page yang masih ada di google docs ke .md file kemudian disimpan di docs/test, misalnya: docs/test/SAMSAT-004: API Tarik Data Eksternal.md
+- Monitoring progres action item dilakukan melalui standup meeting. Scrum Master (fikri) memfasilitasi, bukan penanggung jawab eksekusi.
+- sprint 1 diperpanjang sampai 23 januari 2026 
+- sprint 1 review kamis, 22 januari 2026
+- ke depan:
+	sprint review setiap kamis, 
+	sprint retrospective setiap kamis
+	sprint planning setiap jumat.
+	sprint: dimulai senin, berakhir jumat.
+
+DEFINITION OF DONE
+1. developers:
+	a. kode sudah dimerge di main (status diubah menjadi "in review");
+	b. sudah menyiapkan AC Page;
+	c. sudah melakukan demo;
+2. PO:
+	a. menyiapkan draft sprint planning dan menyusun tasks di github project;

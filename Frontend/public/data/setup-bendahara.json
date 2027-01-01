@@ -1,0 +1,36 @@
+{
+  "columns": [
+    { "key": "id", "label": "No", "align": "center" },
+    { "key": "nip", "label": "NIP" },
+    { "key": "nama", "label": "Nama Bendahara" },
+    { "key": "jabatan", "label": "Jabatan" },
+    { "key": "unit", "label": "Unit Kerja" },
+    { "key": "status", "label": "Status", "align": "center" }
+  ],
+  "data": [
+    {
+      "id": 1,
+      "nip": "19810101 200501 2 001",
+      "nama": "Siti Rahma",
+      "jabatan": "Bendahara Penerimaan",
+      "unit": "UPT Surabaya Selatan",
+      "status": "Aktif"
+    },
+    {
+      "id": 2,
+      "nip": "19830505 200802 1 002",
+      "nama": "Budi Santoso",
+      "jabatan": "Bendahara Pengeluaran",
+      "unit": "UPT Sidoarjo",
+      "status": "Aktif"
+    },
+    {
+      "id": 3,
+      "nip": "19901212 201403 2 005",
+      "nama": "Dewi Lestari",
+      "jabatan": "Pembantu Bendahara",
+      "unit": "UPT Malang Kota",
+      "status": "Non Aktif"
+    }
+  ]
+}

@@ -1,0 +1,163 @@
+{
+  "api": "kendaraan-migrasi",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/kendaraan-migrasi",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "batch": "MIG-2026-001",
+              "sumber": "Legacy",
+              "jumlah_data": 120,
+              "berhasil": 118,
+              "gagal": 2,
+              "status": "Selesai"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "batch": "MIG-2026-001",
+          "sumber": "Legacy",
+          "jumlah_data": 120,
+          "berhasil": 118,
+          "gagal": 2,
+          "status": "Selesai"
+        }
+      }
+    },
+    {
+      "name": "create",
+      "status": 201,
+      "body": {
+        "status": "success",
+        "message": "Created",
+        "data": {
+          "id": 1,
+          "batch": "MIG-2026-001",
+          "sumber": "Legacy",
+          "jumlah_data": 120,
+          "berhasil": 118,
+          "gagal": 2,
+          "status": "Selesai"
+        }
+      }
+    },
+    {
+      "name": "update",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "batch": "MIG-2026-001",
+          "sumber": "Legacy",
+          "jumlah_data": 120,
+          "berhasil": 118,
+          "gagal": 2,
+          "status": "Selesai",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "batch": "MIG-2026-001",
+          "sumber": "Legacy",
+          "jumlah_data": 120,
+          "berhasil": 118,
+          "gagal": 2,
+          "status": "Selesai",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "batch",
+        "label": "Batch",
+        "font": "mono"
+      },
+      {
+        "key": "sumber",
+        "label": "Sumber"
+      },
+      {
+        "key": "jumlah_data",
+        "label": "Jumlah Data",
+        "align": "center"
+      },
+      {
+        "key": "berhasil",
+        "label": "Berhasil",
+        "align": "center"
+      },
+      {
+        "key": "gagal",
+        "label": "Gagal",
+        "align": "center"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "batch": "MIG-2026-001",
+        "sumber": "Legacy",
+        "jumlah_data": 120,
+        "berhasil": 118,
+        "gagal": 2,
+        "status": "Selesai"
+      },
+      {
+        "id": 2,
+        "batch": "MIG-2026-002",
+        "sumber": "SIMERI",
+        "jumlah_data": 80,
+        "berhasil": 75,
+        "gagal": 5,
+        "status": "Proses"
+      }
+    ]
+  }
+}

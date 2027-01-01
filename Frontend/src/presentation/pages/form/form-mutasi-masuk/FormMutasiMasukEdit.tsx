@@ -1,0 +1,2592 @@
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft } from "lucide-react";
+import {
+  useNavigate,
+  useOutletContext,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
+import type { MainLayoutOutletContext } from "../../../layouts/MainLayout";
+import { getErrorMessage } from "../../../../shared/helpers";
+import { getStoredUserId } from "../../../../Api/appuser";
+import {
+  masterKabKotaApi,
+  type MasterKabKota,
+} from "../../../../Api/masterkabkota";
+import {
+  jnsKendaraanApi,
+  type JnsKendaraan,
+} from "../../../../Api/jnskendaraan";
+import { jnsModelApi, type JnsModel } from "../../../../Api/jnsmodel";
+import { masterMerkApi, type MasterMerk } from "../../../../Api/mastermerk";
+import { masterKtpApi } from "../../../../Api/masterktp";
+import { jnsMilikApi, type JnsMilik } from "../../../../Api/jnsmilik";
+import { jnsGunaApi, type JnsGuna } from "../../../../Api/jnsguna";
+import {
+  masterKecamatanApi,
+  type MasterKecamatan,
+} from "../../../../Api/masterkecamatan";
+import {
+  masterKelurahanApi,
+  type MasterKelurahan,
+} from "../../../../Api/masterkelurahan";
+import { masterRtApi, type MasterRt } from "../../../../Api/masterrt";
+import { masterRwApi, type MasterRw } from "../../../../Api/masterrw";
+import { masterWpApi, type MasterWp } from "../../../../Api/masterwp";
+import { jnsPajakApi, type JnsPajak } from "../../../../Api/jnspajak";
+import {
+  formatNopol,
+  masterWpDummyApi,
+  type MasterWpDraft,
+} from "../../../../Api/masterwpDummy";
+import { AppDialog, SavingOverlay } from "../../../../shared/ui";
+
+const useDummy = false;
+const getAuditUserid = () =>
+  useDummy ? "dummy" : (getStoredUserId() ?? "dummy");
+
+type SearchableSelectOption<T extends number | string> = {
+  id: T;
+  label: string;
+};
+
+type SearchableSelectProps<T extends number | string> = {
+  value: T;
+  emptyValue: T;
+  emptyLabel: string;
+  loadingLabel: string;
+  searchPlaceholder: string;
+  searchValue: string;
+  onSearchChange: (next: string) => void;
+  options: SearchableSelectOption<T>[];
+  selectedFallbackLabel?: string | null;
+  loading?: boolean;
+  inputClass: string;
+  isDarkMode: boolean;
+  onSelect: (nextId: T) => void;
+};
+
+const SearchableSelect = <T extends number | string>({
+  value,
+  emptyValue,
+  emptyLabel,
+  loadingLabel,
+  searchPlaceholder,
+  searchValue,
+  onSearchChange,
+  options,
+  selectedFallbackLabel,
+  loading = false,
+  inputClass,
+  isDarkMode,
+  onSelect,
+}: SearchableSelectProps<T>) => {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const skeletonItemBaseClass = isDarkMode ? "bg-slate-700/70" : "bg-slate-200";
+
+  useEffect(() => {
+    if (!open) return;
+
+    const onMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (rootRef.current && !rootRef.current.contains(target)) setOpen(false);
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handle = window.setTimeout(() => searchInputRef.current?.focus(), 0);
+    return () => window.clearTimeout(handle);
+  }, [open]);
+
+  const isEmpty = value === emptyValue;
+  const selectedLabel =
+    options.find((option) => option.id === value)?.label ??
+    (!isEmpty ? selectedFallbackLabel : null);
+  const buttonLabel =
+    selectedLabel && selectedLabel.trim()
+      ? selectedLabel
+      : loading
+        ? loadingLabel
+        : emptyLabel;
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        className={`${inputClass} flex items-center justify-between gap-2 text-left`}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <span className={selectedLabel ? "" : "text-gray-400"}>
+          {buttonLabel}
+        </span>
+        <svg
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          aria-hidden="true"
+          className={`h-4 w-4 flex-none ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}
+        >
+          <path
+            fillRule="evenodd"
+            d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 10.94l3.71-3.71a.75.75 0 1 1 1.06 1.06l-4.24 4.24a.75.75 0 0 1-1.06 0L5.21 8.29a.75.75 0 0 1 .02-1.08Z"
+            clipRule="evenodd"
+          />
+        </svg>
+      </button>
+
+      {open ? (
+        <div
+          className={`absolute z-50 mt-1 w-full rounded-md border shadow-lg ${
+            isDarkMode
+              ? "bg-slate-900 border-slate-700"
+              : "bg-white border-gray-200"
+          }`}
+        >
+          <div className="p-2">
+            <input
+              ref={searchInputRef}
+              type="text"
+              className={inputClass}
+              placeholder={searchPlaceholder}
+              value={searchValue}
+              onChange={(e) => onSearchChange(e.target.value)}
+            />
+          </div>
+
+          <div className="max-h-64 overflow-auto py-1">
+            <button
+              type="button"
+              className={`w-full px-3 py-2 text-left text-sm ${
+                isDarkMode ? "hover:bg-slate-800" : "hover:bg-slate-50"
+              }`}
+              onClick={() => {
+                onSelect(emptyValue);
+                setOpen(false);
+              }}
+            >
+              {emptyLabel}
+            </button>
+
+            {options.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className={`w-full px-3 py-2 text-left text-sm ${
+                  option.id === value
+                    ? isDarkMode
+                      ? "bg-slate-800"
+                      : "bg-slate-50"
+                    : isDarkMode
+                      ? "hover:bg-slate-800"
+                      : "hover:bg-slate-50"
+                }`}
+                onClick={() => {
+                  onSelect(option.id);
+                  setOpen(false);
+                }}
+              >
+                {option.label}
+              </button>
+            ))}
+
+            {loading && options.length === 0 ? (
+              <div
+                className="px-3 py-2 space-y-2 animate-pulse"
+                aria-label={loadingLabel}
+              >
+                <div
+                  className={`h-4 w-10/12 rounded ${skeletonItemBaseClass}`}
+                />
+                <div
+                  className={`h-4 w-8/12 rounded ${skeletonItemBaseClass}`}
+                />
+                <div
+                  className={`h-4 w-11/12 rounded ${skeletonItemBaseClass}`}
+                />
+                <div
+                  className={`h-4 w-7/12 rounded ${skeletonItemBaseClass}`}
+                />
+                <div className={`sr-only`}>{loadingLabel}</div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+const toNumberOrZero = (value: string) => {
+  const trimmed = value.trim();
+  if (!trimmed) return 0;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const toNullableNumber = (value: unknown): number | null => {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number")
+    return Number.isFinite(value) && value !== 0 ? value : null;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed === "" || trimmed === "0") return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) && parsed !== 0 ? parsed : null;
+  }
+  return null;
+};
+
+const normalizeJnsPajakKey = (value: string) =>
+  value.toUpperCase().replace(/\s+/g, " ").trim();
+
+const isOpsenPajak = (item: JnsPajak) =>
+  normalizeJnsPajakKey(item.nmjnspjk ?? "").startsWith("OPSEN");
+
+const getParentName = (item: JnsPajak) => {
+  const key = normalizeJnsPajakKey(item.nmjnspjk ?? "");
+  if (key.startsWith("OPSEN ")) return key.replace(/^OPSEN\s+/, "").trim();
+  return key;
+};
+
+const getJnsPajakLabel = (item: JnsPajak) => {
+  const keterangan =
+    typeof item.keterangan === "string" && item.keterangan.trim()
+      ? ` - ${item.keterangan.trim()}`
+      : "";
+  return `${item.kdjnspjk} - ${item.nmjnspjk}${keterangan}`;
+};
+
+const toApiPayload = (draft: MasterWpDraft): Omit<MasterWp, "idwp"> => ({
+  objekbadanno: formatNopol(draft),
+  namabadan: draft.namabadan ?? "",
+  insidentil: draft.insidentil ?? "0",
+  nopollama: draft.nopollama ?? "",
+  kdplat: draft.kdplat ?? "",
+  idgroupusaha: draft.idgroupusaha ?? "",
+  kodepolisi: draft.kodepolisi ?? "",
+  kodelokasi: draft.kodelokasi ?? "",
+  idbadan: toNullableNumber(draft.idbadan),
+  idklasifikasi: draft.idklasifikasi ?? "",
+  idlokasi: draft.idlokasi ?? "",
+  alamat: draft.alamat ?? "",
+  idjnsd:
+    typeof draft.idjnsd === "string" && draft.idjnsd.trim() !== ""
+      ? draft.idjnsd.trim()
+      : null,
+  modelid:
+    typeof draft.modelid === "string" && draft.modelid.trim() !== ""
+      ? draft.modelid.trim()
+      : typeof draft.idgroupusaha === "string" &&
+          draft.idgroupusaha.trim() !== ""
+        ? draft.idgroupusaha.trim()
+        : null,
+  idkabkokta: toNullableNumber(draft.idkabkokta),
+  idkecamatan: toNullableNumber(draft.idkecamatan),
+  idkelurahan: toNullableNumber(draft.idkelurahan),
+  idrw: toNullableNumber(draft.idrw),
+  idrt: toNullableNumber(draft.idrt),
+  telepon: draft.telepon ?? "",
+  fax: draft.fax ?? "",
+  namapemilik: draft.namapemilik ?? "",
+  idktp: toNullableNumber(draft.idktp),
+  pekerjaan: draft.pekerjaan ?? "",
+  tgldaftar:
+    typeof draft.tgldaftar === "string" && draft.tgldaftar.trim() !== ""
+      ? draft.tgldaftar
+      : null,
+  tglsah:
+    typeof draft.tglsah === "string" && draft.tglsah.trim() !== ""
+      ? draft.tglsah
+      : null,
+  keteblokir: draft.keteblokir ?? "",
+  tglhapus:
+    typeof draft.tglhapus === "string" && draft.tglhapus.trim() !== ""
+      ? draft.tglhapus
+      : null,
+  groupblokir: draft.groupblokir ?? "",
+  lastskp: draft.lastskp ?? "",
+  jnskendid: draft.jnskendid ?? "",
+  idmerk: toNullableNumber(draft.idmerk),
+  merk: draft.merk ?? "",
+  tipe: draft.tipe ?? "",
+  tahunbuat: typeof draft.tahunbuat === "number" ? draft.tahunbuat : 0,
+  kodebbm: draft.kodebbm ?? "",
+  bbm: draft.bbm ?? "",
+  cylinder: typeof draft.cylinder === "number" ? draft.cylinder : 0,
+  norangka: draft.norangka ?? "",
+  nomesin: draft.nomesin ?? "",
+  nobpkb: draft.nobpkb ?? "",
+  kdmilik:
+    typeof draft.kdmilik === "string" && draft.kdmilik.trim() !== ""
+      ? draft.kdmilik
+      : null,
+  kdguna: draft.kdguna ?? "",
+  kendke: typeof draft.kendke === "number" ? draft.kendke : 0,
+  warna: draft.warna ?? "",
+  nostnkb: draft.nostnkb ?? "",
+  daftarstnk: draft.daftarstnk ?? "",
+  tglcetakstnk:
+    typeof draft.tglcetakstnk === "string" && draft.tglcetakstnk.trim() !== ""
+      ? draft.tglcetakstnk
+      : null,
+  tglstnk:
+    typeof draft.tglstnk === "string" && draft.tglstnk.trim() !== ""
+      ? draft.tglstnk
+      : null,
+  sdstnk:
+    typeof draft.sdstnk === "string" && draft.sdstnk.trim() !== ""
+      ? draft.sdstnk
+      : null,
+  tglskp:
+    typeof draft.tglskp === "string" && draft.tglskp.trim() !== ""
+      ? draft.tglskp
+      : null,
+  awalskp:
+    typeof draft.awalskp === "string" && draft.awalskp.trim() !== ""
+      ? draft.awalskp
+      : null,
+  akhirskp:
+    typeof draft.akhirskp === "string" && draft.akhirskp.trim() !== ""
+      ? draft.akhirskp
+      : null,
+  tglmutasi:
+    typeof draft.tglmutasi === "string" && draft.tglmutasi.trim() !== ""
+      ? draft.tglmutasi
+      : null,
+  tgljualbeli:
+    typeof draft.tgljualbeli === "string" && draft.tgljualbeli.trim() !== ""
+      ? draft.tgljualbeli
+      : null,
+  nodaftar: draft.nodaftar ?? "",
+  nosah1: draft.nosah1 ?? "",
+  tglsah1:
+    typeof draft.tglsah1 === "string" && draft.tglsah1.trim() !== ""
+      ? draft.tglsah1
+      : null,
+  nosah2: draft.nosah2 ?? "",
+  tglsah2:
+    typeof draft.tglsah2 === "string" && draft.tglsah2.trim() !== ""
+      ? draft.tglsah2
+      : null,
+  nosah3: draft.nosah3 ?? "",
+  tglsah3:
+    typeof draft.tglsah3 === "string" && draft.tglsah3.trim() !== ""
+      ? draft.tglsah3
+      : null,
+  nosah4: draft.nosah4 ?? "",
+  tglsah4:
+    typeof draft.tglsah4 === "string" && draft.tglsah4.trim() !== ""
+      ? draft.tglsah4
+      : null,
+  laporjual:
+    typeof draft.laporjual === "string" && draft.laporjual.trim() !== ""
+      ? draft.laporjual
+      : null,
+  nikpemilik: draft.nikpemilik ?? "",
+  notelppemilik: draft.notelppemilik ?? "",
+  putih: draft.putih ?? "",
+  status: draft.status ?? "",
+  statint: draft.statint ?? "",
+  created_by: draft.created_by ?? "dummy",
+  updated_by: draft.updated_by ?? "dummy",
+});
+
+export const FormMutasiMasukEdit = () => {
+  const { isDarkMode } = useOutletContext<MainLayoutOutletContext>();
+  const navigate = useNavigate();
+  const PAGE_LIMIT = 20;
+  const kabkotaByIdCacheRef = useRef<Map<number, MasterKabKota>>(new Map());
+  const kecamatanCacheRef = useRef<MasterKecamatan[] | null>(null);
+  const kelurahanCacheRef = useRef<MasterKelurahan[] | null>(null);
+  const rwCacheRef = useRef<MasterRw[] | null>(null);
+  const [searchParams] = useSearchParams();
+  const params = useParams();
+  const idwp = params.idwp;
+  const backToListUrl = (() => {
+    const page = searchParams.get("page");
+    return page
+      ? `/kendaraan/kendaraan-mutasi-masuk?page=${page}`
+      : "/kendaraan/kendaraan-mutasi-masuk";
+  })();
+
+  const [draft, setDraft] = useState<MasterWpDraft | null>(null);
+  const [draftLoading, setDraftLoading] = useState(false);
+  const [kecamatanItems, setKecamatanItems] = useState<MasterKecamatan[]>([]);
+  const [kecamatanLoading, setKecamatanLoading] = useState(false);
+  const [kecamatanError, setKecamatanError] = useState<string | null>(null);
+  const [kecamatanSearch, setKecamatanSearch] = useState("");
+  const [kecamatanPage, setKecamatanPage] = useState(1);
+  const [kecamatanTotal, setKecamatanTotal] = useState<number | null>(null);
+  const [kelurahanItems, setKelurahanItems] = useState<MasterKelurahan[]>([]);
+  const [kelurahanLoading, setKelurahanLoading] = useState(false);
+  const [kelurahanError, setKelurahanError] = useState<string | null>(null);
+  const [kelurahanSearch, setKelurahanSearch] = useState("");
+  const [kelurahanPage, setKelurahanPage] = useState(1);
+  const [kelurahanTotal, setKelurahanTotal] = useState<number | null>(null);
+  const [rtItems, setRtItems] = useState<MasterRt[]>([]);
+  const [rtLoading, setRtLoading] = useState(false);
+  const [rtError, setRtError] = useState<string | null>(null);
+  const [rtSearch, setRtSearch] = useState("");
+  const [rtPage, setRtPage] = useState(1);
+  const [rtTotal, setRtTotal] = useState<number | null>(null);
+  const [rwItems, setRwItems] = useState<MasterRw[]>([]);
+  const [rwLoading, setRwLoading] = useState(false);
+  const [rwError, setRwError] = useState<string | null>(null);
+  const [rwSearch, setRwSearch] = useState("");
+  const [rwPage, setRwPage] = useState(1);
+  const [rwTotal, setRwTotal] = useState<number | null>(null);
+  const [jnsPajakItems, setJnsPajakItems] = useState<JnsPajak[]>([]);
+  const [jnsPajakLoading, setJnsPajakLoading] = useState(false);
+  const [jnsPajakError, setJnsPajakError] = useState<string | null>(null);
+  const [jnsPajakParentId, setJnsPajakParentId] = useState("");
+  const [jnsPajakParentSearch, setJnsPajakParentSearch] = useState("");
+  const [jnsPajakDetailSearch, setJnsPajakDetailSearch] = useState("");
+  const [jnskendaraanItems, setJnsKendaraanItems] = useState<JnsKendaraan[]>(
+    [],
+  );
+  const [jnskendaraanLoading, setJnsKendaraanLoading] = useState(false);
+  const [jnskendaraanError, setJnsKendaraanError] = useState<string | null>(
+    null,
+  );
+  const [jnskendaraanSearch, setJnsKendaraanSearch] = useState("");
+  const [jnskendaraanPage, setJnsKendaraanPage] = useState(1);
+  const [jnskendaraanTotal, setJnsKendaraanTotal] = useState<number | null>(
+    null,
+  );
+  const [merkItems, setMerkItems] = useState<MasterMerk[]>([]);
+  const [merkLoading, setMerkLoading] = useState(false);
+  const [merkError, setMerkError] = useState<string | null>(null);
+  const [merkSearch, setMerkSearch] = useState("");
+  const [merkPage, setMerkPage] = useState(1);
+  const [merkTotal, setMerkTotal] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<1 | 2 | 3>(1);
+  const [milikItems, setMilikItems] = useState<JnsMilik[]>([]);
+  const [milikLoading, setMilikLoading] = useState(false);
+  const [milikError, setMilikError] = useState<string | null>(null);
+  const [milikSearch, setMilikSearch] = useState("");
+  const [milikPage, setMilikPage] = useState(1);
+  const [milikTotal, setMilikTotal] = useState<number | null>(null);
+
+  const [gunaItems, setGunaItems] = useState<JnsGuna[]>([]);
+  const [gunaLoading, setGunaLoading] = useState(false);
+  const [gunaError, setGunaError] = useState<string | null>(null);
+  const [gunaSearch, setGunaSearch] = useState("");
+  const [gunaPage, setGunaPage] = useState(1);
+  const [gunaTotal, setGunaTotal] = useState<number | null>(null);
+  const [modelItems, setModelItems] = useState<JnsModel[]>([]);
+  const [modelLoading, setModelLoading] = useState(false);
+  const [modelError, setModelError] = useState<string | null>(null);
+  const [modelSearch, setModelSearch] = useState("");
+  const [modelPage, setModelPage] = useState(1);
+  const [modelTotal, setModelTotal] = useState<number | null>(null);
+  const [dialog, setDialog] = useState<{
+    title: string;
+    message: string;
+    variant: "info" | "success" | "warning" | "error";
+    showCancel?: boolean;
+    confirmText?: string;
+    cancelText?: string;
+    onConfirm?: () => void;
+  } | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const closeDialog = () => setDialog(null);
+
+  const showInfo = (title: string, message: string, onConfirm?: () => void) =>
+    setDialog({ title, message, variant: "info", onConfirm });
+  const showSuccess = (
+    title: string,
+    message: string,
+    onConfirm?: () => void,
+  ) => setDialog({ title, message, variant: "success", onConfirm });
+  const showWarningConfirm = (
+    title: string,
+    message: string,
+    onConfirm: () => void,
+  ) =>
+    setDialog({
+      title,
+      message,
+      variant: "warning",
+      showCancel: true,
+      confirmText: "Ya, Simpan",
+      cancelText: "Batal",
+      onConfirm,
+    });
+  const showError = (title: string, message: string, onConfirm?: () => void) =>
+    setDialog({ title, message, variant: "error", onConfirm });
+
+  const selectedKabkotaId = toNullableNumber(draft?.idkabkokta);
+  const selectedKecamatanId = toNullableNumber(draft?.idkecamatan);
+  const selectedKelurahanId = toNullableNumber(draft?.idkelurahan);
+  const selectedRwId = toNullableNumber(draft?.idrw);
+
+  const matchesSearch = (value: string, search: string | undefined) => {
+    if (!search) return true;
+    return value.toLowerCase().includes(search.toLowerCase());
+  };
+
+  useEffect(() => {
+    const ac = new AbortController();
+    const load = async () => {
+      setJnsPajakLoading(true);
+      setJnsPajakError(null);
+      try {
+        const items = await jnsPajakApi.list({ signal: ac.signal });
+        if (ac.signal.aborted) return;
+        const sorted = [...items].sort((a, b) =>
+          (a.nmjnspjk ?? "").localeCompare(b.nmjnspjk ?? ""),
+        );
+        setJnsPajakItems(sorted);
+      } catch (error) {
+        if (ac.signal.aborted) return;
+        setJnsPajakItems([]);
+        setJnsPajakError(
+          error instanceof Error
+            ? error.message
+            : "Gagal memuat data jenis pajak",
+        );
+      } finally {
+        if (!ac.signal.aborted) setJnsPajakLoading(false);
+      }
+    };
+
+    void load();
+    return () => ac.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!draft) return;
+    if (jnsPajakItems.length === 0) return;
+
+    const selectedId =
+      typeof draft.idjnsd === "string" ? draft.idjnsd.trim() : "";
+    if (!selectedId) return;
+    const selected = jnsPajakItems.find((item) => item.kdjnspjk === selectedId);
+    if (!selected) return;
+
+    if (!isOpsenPajak(selected)) {
+      if (jnsPajakParentId !== selected.kdjnspjk)
+        setJnsPajakParentId(selected.kdjnspjk);
+      return;
+    }
+
+    const parentName = getParentName(selected);
+    const parent = jnsPajakItems.find(
+      (candidate) =>
+        !isOpsenPajak(candidate) && getParentName(candidate) === parentName,
+    );
+    const nextParentId = parent?.kdjnspjk ?? "";
+    if (nextParentId && jnsPajakParentId !== nextParentId)
+      setJnsPajakParentId(nextParentId);
+  }, [draft, jnsPajakItems, jnsPajakParentId]);
+
+  const normalizeAreaName = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/[[\]().,]/g, " ")
+      .replace(/\b(kabupaten|kab|kota|provinsi)\b/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const extractKecamatanFromAlamat = (alamat: string) => {
+    const match = alamat.match(/\bKEC\.?\s*([^,\][]+)/i);
+    if (!match) return null;
+    const raw = match[1] ?? "";
+    const stop =
+      raw.split(/\bKAB\.?\b|\bKOTA\b|\bPROV\b|\bPROVINSI\b/i)[0] ?? raw;
+    const normalized = normalizeAreaName(stop);
+    return normalized ? normalized : null;
+  };
+
+  useEffect(() => {
+    const ac = new AbortController();
+    const handle = setTimeout(() => {
+      const search = kecamatanSearch.trim() || undefined;
+
+      const loadKecamatan = async () => {
+        setKecamatanLoading(true);
+        setKecamatanError(null);
+        try {
+          const all =
+            kecamatanCacheRef.current ??
+            (await masterKecamatanApi.list({ signal: ac.signal }));
+          kecamatanCacheRef.current = all;
+
+          let kabkotaIdForKecamatanFilter: number | null = null;
+
+          if (
+            selectedKabkotaId &&
+            all.some((item) => item.idkabkota === selectedKabkotaId)
+          ) {
+            kabkotaIdForKecamatanFilter = selectedKabkotaId;
+          } else {
+            const alamat =
+              typeof draft?.alamat === "string" ? draft.alamat : "";
+            const kecamatanFromAlamat = alamat
+              ? extractKecamatanFromAlamat(alamat)
+              : null;
+            const kecamatanName =
+              typeof draft?.nmkecamatan === "string" && draft.nmkecamatan.trim()
+                ? normalizeAreaName(draft.nmkecamatan)
+                : kecamatanFromAlamat;
+
+            if (kecamatanName) {
+              const found = all.find(
+                (item) => normalizeAreaName(item.nmkecamatan) === kecamatanName,
+              );
+              if (found) kabkotaIdForKecamatanFilter = found.idkabkota;
+            }
+          }
+
+          if (kabkotaIdForKecamatanFilter === null && selectedKabkotaId) {
+            try {
+              const cached = kabkotaByIdCacheRef.current.get(selectedKabkotaId);
+              const kabkota =
+                cached ??
+                (await masterKabKotaApi.getById(selectedKabkotaId, {
+                  signal: ac.signal,
+                }));
+              if (kabkota)
+                kabkotaByIdCacheRef.current.set(selectedKabkotaId, kabkota);
+              const bpkbid =
+                typeof kabkota?.bpkbid === "string"
+                  ? Number(kabkota.bpkbid)
+                  : NaN;
+              const candidates = Number.isFinite(bpkbid)
+                ? [bpkbid - 2000, bpkbid - 2000 + 1, bpkbid - 2000 - 1].filter(
+                    (value) => value > 0,
+                  )
+                : [];
+              for (const candidate of candidates) {
+                if (all.some((item) => item.idkabkota === candidate)) {
+                  kabkotaIdForKecamatanFilter = candidate;
+                  break;
+                }
+              }
+            } catch {
+              // ignore: optional mapping only
+            }
+          }
+
+          const filtered = all
+            .filter((item) =>
+              kabkotaIdForKecamatanFilter
+                ? item.idkabkota === kabkotaIdForKecamatanFilter
+                : true,
+            )
+            .filter((item) => matchesSearch(item.nmkecamatan, search))
+            .sort((a, b) => a.nmkecamatan.localeCompare(b.nmkecamatan));
+
+          setKecamatanTotal(filtered.length);
+          setKecamatanItems(
+            filtered.slice(0, Math.max(1, kecamatanPage) * PAGE_LIMIT),
+          );
+        } catch (error) {
+          if (ac.signal.aborted) return;
+          setKecamatanItems([]);
+          setKecamatanTotal(null);
+          setKecamatanError(
+            error instanceof Error
+              ? error.message
+              : "Gagal memuat data kecamatan",
+          );
+        } finally {
+          if (!ac.signal.aborted) setKecamatanLoading(false);
+        }
+      };
+
+      void loadKecamatan();
+    }, 300);
+
+    return () => {
+      clearTimeout(handle);
+      ac.abort();
+    };
+  }, [
+    kecamatanPage,
+    kecamatanSearch,
+    selectedKabkotaId,
+    draft?.alamat,
+    draft?.nmkecamatan,
+  ]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    const handle = setTimeout(() => {
+      const search = kelurahanSearch.trim() || undefined;
+
+      const loadKelurahan = async () => {
+        setKelurahanLoading(true);
+        setKelurahanError(null);
+        try {
+          if (!selectedKecamatanId) {
+            setKelurahanItems([]);
+            setKelurahanTotal(0);
+            return;
+          }
+
+          const all =
+            kelurahanCacheRef.current ??
+            (await masterKelurahanApi.list({ signal: ac.signal }));
+          kelurahanCacheRef.current = all;
+
+          const filtered = all
+            .filter((item) => item.idkecamatan === selectedKecamatanId)
+            .filter((item) => matchesSearch(item.nmkelurahan, search))
+            .sort((a, b) => a.nmkelurahan.localeCompare(b.nmkelurahan));
+
+          setKelurahanTotal(filtered.length);
+          setKelurahanItems(
+            filtered.slice(0, Math.max(1, kelurahanPage) * PAGE_LIMIT),
+          );
+        } catch (error) {
+          if (ac.signal.aborted) return;
+          setKelurahanItems([]);
+          setKelurahanTotal(null);
+          setKelurahanError(
+            error instanceof Error
+              ? error.message
+              : "Gagal memuat data kelurahan",
+          );
+        } finally {
+          if (!ac.signal.aborted) setKelurahanLoading(false);
+        }
+      };
+
+      void loadKelurahan();
+    }, 300);
+
+    return () => {
+      clearTimeout(handle);
+      ac.abort();
+    };
+  }, [kelurahanPage, kelurahanSearch, selectedKecamatanId]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    const handle = setTimeout(() => {
+      const search = rtSearch.trim() || undefined;
+
+      const loadRt = async () => {
+        setRtLoading(true);
+        setRtError(null);
+        try {
+          if (!selectedRwId) {
+            setRtItems([]);
+            setRtTotal(0);
+            return;
+          }
+
+          const response = await masterRtApi.dropdown(
+            { page: rtPage, limit: PAGE_LIMIT, idrw: selectedRwId, search },
+            { signal: ac.signal },
+          );
+          const sorted = [...(response.items ?? [])].sort((a, b) =>
+            (a.kdrt ?? "").localeCompare(b.kdrt ?? ""),
+          );
+          setRtTotal(
+            typeof response.total === "number" ? response.total : null,
+          );
+          setRtItems((prev) => {
+            if (rtPage <= 1) return sorted;
+            const merged = [...prev];
+            for (const item of sorted) {
+              if (!merged.some((existing) => existing.idrt === item.idrt))
+                merged.push(item);
+            }
+            return merged;
+          });
+        } catch (error) {
+          if (ac.signal.aborted) return;
+          setRtItems([]);
+          setRtTotal(null);
+          setRtError(
+            error instanceof Error ? error.message : "Gagal memuat data RT",
+          );
+        } finally {
+          if (!ac.signal.aborted) setRtLoading(false);
+        }
+      };
+
+      void loadRt();
+    }, 300);
+
+    return () => {
+      clearTimeout(handle);
+      ac.abort();
+    };
+  }, [rtPage, rtSearch, selectedRwId]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    const handle = setTimeout(() => {
+      const search = rwSearch.trim() || undefined;
+
+      const loadRw = async () => {
+        setRwLoading(true);
+        setRwError(null);
+        try {
+          if (!selectedKelurahanId) {
+            setRwItems([]);
+            setRwTotal(0);
+            return;
+          }
+
+          const all =
+            rwCacheRef.current ??
+            (await masterRwApi.list({ signal: ac.signal }));
+          rwCacheRef.current = all;
+
+          const filtered = all
+            .filter((item) => item.idkelurahan === selectedKelurahanId)
+            .filter((item) =>
+              matchesSearch(
+                item.kdrw?.trim() ? item.kdrw.trim() : String(item.idrw),
+                search,
+              ),
+            )
+            .sort((a, b) => (a.kdrw ?? "").localeCompare(b.kdrw ?? ""));
+
+          setRwTotal(filtered.length);
+          setRwItems(filtered.slice(0, Math.max(1, rwPage) * PAGE_LIMIT));
+        } catch (error) {
+          if (ac.signal.aborted) return;
+          setRwItems([]);
+          setRwTotal(null);
+          setRwError(
+            error instanceof Error ? error.message : "Gagal memuat data RW",
+          );
+        } finally {
+          if (!ac.signal.aborted) setRwLoading(false);
+        }
+      };
+
+      void loadRw();
+    }, 300);
+
+    return () => {
+      clearTimeout(handle);
+      ac.abort();
+    };
+  }, [rwPage, rwSearch, selectedKelurahanId]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    const handle = setTimeout(() => {
+      const search = jnskendaraanSearch.trim() || undefined;
+
+      const loadJnsKendaraan = async () => {
+        setJnsKendaraanLoading(true);
+        setJnsKendaraanError(null);
+        try {
+          const response = await jnsKendaraanApi.dropdown(
+            { page: jnskendaraanPage, limit: PAGE_LIMIT, search },
+            { signal: ac.signal },
+          );
+          const sorted = [...(response.items ?? [])].sort((a, b) =>
+            a.jnskend.localeCompare(b.jnskend),
+          );
+          setJnsKendaraanTotal(
+            typeof response.total === "number" ? response.total : null,
+          );
+          setJnsKendaraanItems((prev) => {
+            if (jnskendaraanPage <= 1) return sorted;
+            const merged = [...prev];
+            for (const item of sorted) {
+              if (
+                !merged.some(
+                  (existing) => existing.jnskendid === item.jnskendid,
+                )
+              )
+                merged.push(item);
+            }
+            return merged;
+          });
+        } catch (error) {
+          if (ac.signal.aborted) return;
+          setJnsKendaraanItems([]);
+          setJnsKendaraanTotal(null);
+          setJnsKendaraanError(
+            error instanceof Error
+              ? error.message
+              : "Gagal memuat data jenis kendaraan",
+          );
+        } finally {
+          if (!ac.signal.aborted) setJnsKendaraanLoading(false);
+        }
+      };
+
+      void loadJnsKendaraan();
+    }, 300);
+
+    return () => {
+      clearTimeout(handle);
+      ac.abort();
+    };
+  }, [jnskendaraanPage, jnskendaraanSearch]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    const handle = setTimeout(() => {
+      const search = merkSearch.trim() || undefined;
+
+      const loadMerk = async () => {
+        setMerkLoading(true);
+        setMerkError(null);
+        try {
+          const response = await masterMerkApi.dropdown(
+            { page: merkPage, limit: PAGE_LIMIT, search },
+            { signal: ac.signal },
+          );
+          const sorted = [...(response.items ?? [])].sort((a, b) =>
+            a.nmmerk.localeCompare(b.nmmerk),
+          );
+          setMerkTotal(
+            typeof response.total === "number" ? response.total : null,
+          );
+          setMerkItems((prev) => {
+            if (merkPage <= 1) return sorted;
+            const merged = [...prev];
+            for (const item of sorted) {
+              if (!merged.some((existing) => existing.idmerk === item.idmerk))
+                merged.push(item);
+            }
+            return merged;
+          });
+        } catch (error) {
+          if (ac.signal.aborted) return;
+          setMerkItems([]);
+          setMerkTotal(null);
+          setMerkError(
+            error instanceof Error ? error.message : "Gagal memuat data merk",
+          );
+        } finally {
+          if (!ac.signal.aborted) setMerkLoading(false);
+        }
+      };
+
+      void loadMerk();
+    }, 300);
+
+    return () => {
+      clearTimeout(handle);
+      ac.abort();
+    };
+  }, [merkPage, merkSearch]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    const handle = setTimeout(() => {
+      const search = milikSearch.trim() || undefined;
+
+      const loadMilik = async () => {
+        setMilikLoading(true);
+        setMilikError(null);
+        try {
+          const response = await jnsMilikApi.dropdown(
+            { page: milikPage, limit: PAGE_LIMIT, search },
+            { signal: ac.signal },
+          );
+          const sorted = [...(response.items ?? [])].sort((a, b) =>
+            a.kdmilik.localeCompare(b.kdmilik),
+          );
+          setMilikTotal(
+            typeof response.total === "number" ? response.total : null,
+          );
+          setMilikItems((prev) => {
+            if (milikPage <= 1) return sorted;
+            const merged = [...prev];
+            for (const item of sorted) {
+              if (!merged.some((existing) => existing.kdmilik === item.kdmilik))
+                merged.push(item);
+            }
+            return merged;
+          });
+        } catch (error) {
+          if (ac.signal.aborted) return;
+          setMilikItems([]);
+          setMilikTotal(null);
+          setMilikError(
+            error instanceof Error
+              ? error.message
+              : "Gagal memuat data asal kendaraan",
+          );
+        } finally {
+          if (!ac.signal.aborted) setMilikLoading(false);
+        }
+      };
+
+      void loadMilik();
+    }, 300);
+
+    return () => {
+      clearTimeout(handle);
+      ac.abort();
+    };
+  }, [milikPage, milikSearch]);
+
+  useEffect(() => {
+    const selectedId =
+      typeof draft?.kdmilik === "string" && draft.kdmilik.trim()
+        ? draft.kdmilik.trim()
+        : "";
+    if (!selectedId) return;
+    if (milikItems.some((item) => item.kdmilik === selectedId)) return;
+
+    const ac = new AbortController();
+    const loadSelected = async () => {
+      try {
+        const item = await jnsMilikApi.getById(selectedId, {
+          signal: ac.signal,
+        });
+        if (ac.signal.aborted) return;
+        setMilikItems((prev) =>
+          prev.some((existing) => existing.kdmilik === item.kdmilik)
+            ? prev
+            : [item, ...prev],
+        );
+      } catch {
+        // ignore: fallback label will show kdmilik only
+      }
+    };
+
+    void loadSelected();
+    return () => ac.abort();
+  }, [draft?.kdmilik, milikItems]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    const handle = setTimeout(() => {
+      const search = gunaSearch.trim() || undefined;
+
+      const loadGuna = async () => {
+        setGunaLoading(true);
+        setGunaError(null);
+        try {
+          const response = await jnsGunaApi.dropdown(
+            { page: gunaPage, limit: PAGE_LIMIT, search },
+            { signal: ac.signal },
+          );
+          const sorted = [...(response.items ?? [])].sort((a, b) =>
+            a.kdguna.localeCompare(b.kdguna),
+          );
+          setGunaTotal(
+            typeof response.total === "number" ? response.total : null,
+          );
+          setGunaItems((prev) => {
+            if (gunaPage <= 1) return sorted;
+            const merged = [...prev];
+            for (const item of sorted) {
+              if (!merged.some((existing) => existing.kdguna === item.kdguna))
+                merged.push(item);
+            }
+            return merged;
+          });
+        } catch (error) {
+          if (ac.signal.aborted) return;
+          setGunaItems([]);
+          setGunaTotal(null);
+          setGunaError(
+            error instanceof Error
+              ? error.message
+              : "Gagal memuat data kepemilikan",
+          );
+        } finally {
+          if (!ac.signal.aborted) setGunaLoading(false);
+        }
+      };
+
+      void loadGuna();
+    }, 300);
+
+    return () => {
+      clearTimeout(handle);
+      ac.abort();
+    };
+  }, [gunaPage, gunaSearch]);
+
+  useEffect(() => {
+    const selectedId =
+      typeof draft?.kdguna === "string" && draft.kdguna.trim()
+        ? draft.kdguna.trim()
+        : "";
+    if (!selectedId) return;
+    if (gunaItems.some((item) => item.kdguna === selectedId)) return;
+
+    const ac = new AbortController();
+    const loadSelected = async () => {
+      try {
+        const item = await jnsGunaApi.getById(selectedId, {
+          signal: ac.signal,
+        });
+        if (ac.signal.aborted) return;
+        setGunaItems((prev) =>
+          prev.some((existing) => existing.kdguna === item.kdguna)
+            ? prev
+            : [item, ...prev],
+        );
+      } catch {
+        // ignore: fallback label will show kdguna only
+      }
+    };
+
+    void loadSelected();
+    return () => ac.abort();
+  }, [draft?.kdguna, gunaItems]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    const handle = setTimeout(() => {
+      const search = modelSearch.trim() || undefined;
+
+      const loadModels = async () => {
+        setModelLoading(true);
+        setModelError(null);
+        try {
+          const response = await jnsModelApi.dropdown(
+            { page: modelPage, limit: PAGE_LIMIT, search },
+            { signal: ac.signal },
+          );
+          const sorted = [...(response.items ?? [])].sort((a, b) =>
+            a.model.localeCompare(b.model),
+          );
+          setModelTotal(
+            typeof response.total === "number" ? response.total : null,
+          );
+          setModelItems((prev) => {
+            if (modelPage <= 1) return sorted;
+            const merged = [...prev];
+            for (const item of sorted) {
+              if (!merged.some((existing) => existing.modelid === item.modelid))
+                merged.push(item);
+            }
+            return merged;
+          });
+        } catch (error) {
+          if (ac.signal.aborted) return;
+          setModelItems([]);
+          setModelTotal(null);
+          setModelError(
+            error instanceof Error
+              ? error.message
+              : "Gagal memuat data model kendaraan",
+          );
+        } finally {
+          if (!ac.signal.aborted) setModelLoading(false);
+        }
+      };
+
+      void loadModels();
+    }, 300);
+
+    return () => {
+      clearTimeout(handle);
+      ac.abort();
+    };
+  }, [modelPage, modelSearch]);
+
+  useEffect(() => {
+    const selectedId =
+      typeof draft?.idgroupusaha === "string" && draft.idgroupusaha.trim()
+        ? draft.idgroupusaha.trim()
+        : "";
+    if (!selectedId) return;
+    if (typeof draft?.modelid === "string" && draft.modelid.trim()) return;
+    updateDraft({ modelid: selectedId });
+  }, [draft?.idgroupusaha, draft?.modelid]);
+
+  useEffect(() => {
+    const selectedId =
+      typeof draft?.modelid === "string" && draft.modelid.trim()
+        ? draft.modelid.trim()
+        : "";
+    if (!selectedId) return;
+    if (modelItems.some((item) => item.modelid === selectedId)) return;
+
+    const ac = new AbortController();
+    const loadSelected = async () => {
+      try {
+        const item = await jnsModelApi.getById(selectedId, {
+          signal: ac.signal,
+        });
+        if (ac.signal.aborted) return;
+        setModelItems((prev) =>
+          prev.some((existing) => existing.modelid === item.modelid)
+            ? prev
+            : [item, ...prev],
+        );
+      } catch {
+        // ignore: fallback label will show idgroupusaha only
+      }
+    };
+
+    void loadSelected();
+    return () => ac.abort();
+  }, [draft?.modelid, modelItems]);
+
+  useEffect(() => {
+    if (!idwp) return;
+
+    let isMounted = true;
+    const load = async () => {
+      setDraftLoading(true);
+      setDraft(null);
+      setActiveTab(1);
+      try {
+        const fetched = useDummy
+          ? await masterWpDummyApi.getById(idwp)
+          : await masterWpApi.getById(idwp);
+        if (!isMounted) return;
+        if (!fetched) {
+          showInfo("Data Tidak Ditemukan", "Data tidak ditemukan", () => {
+            closeDialog();
+            navigate(backToListUrl);
+          });
+          return;
+        }
+        setDraft({
+          ...fetched,
+          kodepolisi: fetched.kodepolisi,
+          objekbadanno: fetched.objekbadanno,
+          kodelokasi: fetched.kodelokasi,
+        } satisfies MasterWpDraft);
+      } finally {
+        if (isMounted) setDraftLoading(false);
+      }
+    };
+
+    void load().catch(() => {
+      showError("Gagal", "Gagal menarik data.", () => {
+        closeDialog();
+        navigate(backToListUrl);
+      });
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [idwp, navigate, backToListUrl]);
+
+  const updateDraft = (patch: Partial<MasterWpDraft>) => {
+    setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
+  };
+
+  useEffect(() => {
+    const selectedId =
+      typeof draft?.idktp === "number" && draft.idktp !== 0
+        ? draft.idktp
+        : null;
+    if (!selectedId) return;
+    const nikFilled =
+      typeof draft?.nikpemilik === "string" && draft.nikpemilik.trim() !== "";
+    if (nikFilled) return;
+
+    const ac = new AbortController();
+    const loadSelected = async () => {
+      try {
+        const item = await masterKtpApi.getById(selectedId, {
+          signal: ac.signal,
+        });
+        if (ac.signal.aborted) return;
+        setDraft((prev) => {
+          if (!prev) return prev;
+          if (typeof prev.idktp !== "number" || prev.idktp !== selectedId)
+            return prev;
+          const nextNik = typeof item.nik === "string" ? item.nik : "";
+          const nextNama = typeof item.nama === "string" ? item.nama : "";
+          return {
+            ...prev,
+            nikpemilik: nextNik || prev.nikpemilik,
+            ...(nextNama && (!prev.namapemilik || !prev.namapemilik.trim())
+              ? { namapemilik: nextNama }
+              : {}),
+          };
+        });
+      } catch {
+        // ignore: keep whatever existing value shown
+      }
+    };
+
+    void loadSelected();
+    return () => ac.abort();
+  }, [draft?.idktp, draft?.nikpemilik]);
+
+  const ensureMasterKtp = async (
+    source: MasterWpDraft,
+  ): Promise<MasterWpDraft> => {
+    const nik =
+      typeof source.nikpemilik === "string" ? source.nikpemilik.trim() : "";
+    if (!nik) return source;
+
+    const response = await masterKtpApi.dropdown({
+      page: 1,
+      limit: 50,
+      search: nik,
+    });
+    const exact = (response.items ?? []).find(
+      (item) => item.nik.trim() === nik,
+    );
+
+    if (exact) {
+      const namaPatch =
+        exact.nama && (!source.namapemilik || !source.namapemilik.trim())
+          ? { namapemilik: exact.nama }
+          : {};
+      return {
+        ...source,
+        idktp: exact.idktp,
+        nikpemilik: exact.nik,
+        ...namaPatch,
+      };
+    }
+
+    const idkabkokta = toNullableNumber(source.idkabkokta) ?? 0;
+    const idkecamatan = toNullableNumber(source.idkecamatan) ?? 0;
+    const idkelurahan = toNullableNumber(source.idkelurahan) ?? 0;
+    if (!idkabkokta || !idkecamatan || !idkelurahan) return source;
+
+    const nama =
+      typeof source.namapemilik === "string" && source.namapemilik.trim()
+        ? source.namapemilik.trim()
+        : typeof source.namabadan === "string" && source.namabadan.trim()
+          ? source.namabadan.trim()
+          : "-";
+
+    const nohp =
+      typeof (source as unknown as { notelppemilik?: string }).notelppemilik ===
+      "string"
+        ? ((source as unknown as { notelppemilik?: string }).notelppemilik ??
+          "")
+        : "";
+
+    const alamat = typeof source.alamat === "string" ? source.alamat : "";
+
+    const created = await masterKtpApi.create({
+      nik,
+      nama,
+      nohp,
+      alamat,
+      idkabkokta,
+      idkecamatan,
+      idkelurahan,
+      created_by: getAuditUserid(),
+      updated_by: getAuditUserid(),
+    });
+
+    const namaPatch =
+      created.nama && (!source.namapemilik || !source.namapemilik.trim())
+        ? { namapemilik: created.nama }
+        : {};
+    return {
+      ...source,
+      idktp: created.idktp,
+      nikpemilik: created.nik,
+      ...namaPatch,
+    };
+  };
+
+  const handleSave = () => {
+    if (!draft || isSaving) return;
+
+    showWarningConfirm(
+      "Konfirmasi Simpan",
+      "Yakin ingin simpan perubahan?",
+      () => {
+        closeDialog();
+
+        const doSave = async () => {
+          if (isSaving) return;
+          setIsSaving(true);
+          try {
+            const readyDraft = useDummy ? draft : await ensureMasterKtp(draft);
+            if (!useDummy) setDraft(readyDraft);
+
+            if (useDummy) {
+              await masterWpDummyApi.upsert(readyDraft);
+            } else if (
+              readyDraft.idwp !== undefined &&
+              readyDraft.idwp !== null &&
+              String(readyDraft.idwp) !== ""
+            ) {
+              const auditUserid = getAuditUserid();
+              const createdBy =
+                typeof readyDraft.created_by === "string" &&
+                readyDraft.created_by.trim()
+                  ? readyDraft.created_by
+                  : auditUserid;
+              await masterWpApi.update(
+                readyDraft.idwp,
+                toApiPayload({
+                  ...readyDraft,
+                  created_by: createdBy,
+                  updated_by: auditUserid,
+                }),
+              );
+            }
+            showSuccess("Berhasil", "Data berhasil disimpan", () => {
+              closeDialog();
+              navigate(backToListUrl);
+            });
+          } catch (e) {
+            showError("Gagal", getErrorMessage(e, "Gagal menyimpan data."));
+          } finally {
+            setIsSaving(false);
+          }
+        };
+
+        void doSave();
+      },
+    );
+  };
+
+  const containerClass = isDarkMode
+    ? "bg-slate-900 text-white"
+    : "bg-gray-50 text-gray-900";
+  const cardClass = isDarkMode
+    ? "bg-slate-800 border-slate-700"
+    : "bg-white border-gray-200";
+  const inputClass = isDarkMode
+    ? "w-full p-2 rounded border border-slate-700 bg-slate-900 text-white focus:ring-2 focus:ring-blue-500 outline-none"
+    : "w-full p-2 rounded border border-gray-300 bg-white text-black focus:ring-2 focus:ring-blue-500 outline-none";
+  const labelClass = `block text-xs font-bold uppercase tracking-wider mb-1 ${isDarkMode ? "text-gray-400" : "text-gray-500"}`;
+  const skeletonBaseClass = isDarkMode ? "bg-slate-700/70" : "bg-slate-200";
+
+  return (
+    <div
+      className={`min-h-screen space-y-6 p-4 transition-colors duration-300 ${containerClass}`}
+    >
+      <AppDialog
+        open={dialog !== null}
+        isDarkMode={isDarkMode}
+        title={dialog?.title ?? ""}
+        message={dialog?.message ?? ""}
+        variant={dialog?.variant ?? "info"}
+        showCancel={dialog?.showCancel ?? false}
+        confirmText={dialog?.confirmText}
+        cancelText={dialog?.cancelText}
+        onClose={closeDialog}
+        onConfirm={() => {
+          const action = dialog?.onConfirm;
+          if (action) action();
+          else closeDialog();
+        }}
+      />
+      <SavingOverlay open={isSaving} isDarkMode={isDarkMode} />
+      <div className="max-w-5xl mx-auto">
+        <div className="mb-4">
+          <button
+            onClick={() => navigate(backToListUrl)}
+            disabled={isSaving}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-bold transition-colors ${
+              isDarkMode
+                ? "text-slate-400 hover:text-white hover:bg-slate-800"
+                : "text-gray-600 hover:text-blue-600 hover:bg-gray-100"
+            } disabled:opacity-60`}
+          >
+            <ChevronLeft size={18} />
+            KEMBALI KE DAFTAR MUTASI MASUK
+          </button>
+        </div>
+
+        <div className={`p-8 rounded-lg border shadow-md ${cardClass}`}>
+          {draftLoading && !draft ? (
+            <div className="animate-pulse">
+              <div className="flex items-center justify-between gap-4 mb-6">
+                <div className="space-y-2">
+                  <div className={`h-6 w-56 rounded ${skeletonBaseClass}`} />
+                  <div className={`h-4 w-40 rounded ${skeletonBaseClass}`} />
+                </div>
+                <div className={`h-9 w-28 rounded ${skeletonBaseClass}`} />
+              </div>
+
+              <div className="flex mb-6 gap-2">
+                <div
+                  className={`h-10 flex-1 min-w-[150px] rounded ${skeletonBaseClass}`}
+                />
+                <div
+                  className={`h-10 flex-1 min-w-[150px] rounded ${skeletonBaseClass}`}
+                />
+                <div
+                  className={`h-10 flex-1 min-w-[150px] rounded ${skeletonBaseClass}`}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                <div className="md:col-span-2">
+                  <div className={`h-4 w-40 rounded ${skeletonBaseClass}`} />
+                </div>
+                {Array.from({ length: 8 }).map((_, idx) => (
+                  <div key={idx} className="space-y-2">
+                    <div className={`h-3 w-32 rounded ${skeletonBaseClass}`} />
+                    <div
+                      className={`h-10 w-full rounded ${skeletonBaseClass}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : !draft ? (
+            <div
+              className={`text-sm ${isDarkMode ? "text-slate-300" : "text-slate-700"}`}
+            >
+              Data belum tersedia.
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-4 mb-6">
+                <div>
+                  <h2 className="text-lg font-bold">Edit Mutasi Masuk</h2>
+                  <p
+                    className={`text-xs ${isDarkMode ? "text-slate-400" : "text-gray-500"}`}
+                  >
+                    {`Nopol: ${formatNopol(draft)}`}
+                  </p>
+                </div>
+                <button
+                  onClick={handleSave}
+                  disabled={isSaving}
+                  className="px-10 py-2 rounded-md text-xs font-bold tracking-widest text-white shadow-lg transition bg-green-600 hover:bg-green-700 disabled:opacity-60"
+                >
+                  {isSaving ? "MENYIMPAN..." : "SIMPAN"}
+                </button>
+              </div>
+
+              <div
+                className="flex mb-6 overflow-x-auto"
+                role="tablist"
+                aria-label="Form edit kendaraan"
+              >
+                {[
+                  { id: 1 as const, label: "Form WP" },
+                  { id: 2 as const, label: "Form Data Kendaraan" },
+                  { id: 3 as const, label: "Form BPKB & STNK" },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex-1 min-w-[150px] text-center py-3 border-b-2 text-xs font-bold uppercase tracking-widest transition-all ${
+                      activeTab === tab.id
+                        ? "border-blue-500 text-blue-500"
+                        : isDarkMode
+                          ? "border-slate-700 text-slate-500 hover:text-slate-200"
+                          : "border-gray-200 text-gray-400 hover:text-gray-700"
+                    }`}
+                  >
+                    {tab.id}. {tab.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {draft ? (
+            <>
+              {/* FORM WP */}
+              {activeTab === 1 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                  <h3 className="col-span-full text-blue-500 font-bold border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
+                    FORM WAJIB PAJAK (WP)
+                  </h3>
+                  <div>
+                    <label className={labelClass}>No. Polisi</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft ? formatNopol(draft) : ""}
+                      readOnly
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Warna Plat</label>
+                    <div className="flex gap-4 p-2">
+                      <label className="flex items-center text-sm opacity-50">
+                        <input type="radio" disabled className="mr-2" /> Hitam
+                      </label>
+                      <label className="flex items-center text-sm font-semibold text-blue-500">
+                        <input
+                          type="radio"
+                          checked
+                          readOnly
+                          className="mr-2 accent-blue-500"
+                        />{" "}
+                        Putih
+                      </label>
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelClass}>Jenis Pajak (Utama)</label>
+                    <SearchableSelect
+                      value={jnsPajakParentId}
+                      emptyValue=""
+                      emptyLabel="Pilih Jenis Pajak"
+                      loadingLabel="Memuat jenis pajak..."
+                      searchPlaceholder="Cari jenis pajak..."
+                      searchValue={jnsPajakParentSearch}
+                      onSearchChange={(next) => setJnsPajakParentSearch(next)}
+                      options={jnsPajakItems
+                        .filter((item) => !isOpsenPajak(item))
+                        .filter((item) =>
+                          matchesSearch(
+                            getJnsPajakLabel(item),
+                            jnsPajakParentSearch,
+                          ),
+                        )
+                        .map((item) => ({
+                          id: item.kdjnspjk,
+                          label: getJnsPajakLabel(item),
+                        }))}
+                      selectedFallbackLabel={
+                        jnsPajakParentId
+                          ? `Jenis Pajak (${jnsPajakParentId})`
+                          : null
+                      }
+                      loading={jnsPajakLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => {
+                        const parentId = String(nextId ?? "");
+                        setJnsPajakParentId(parentId);
+                        setJnsPajakDetailSearch("");
+                        updateDraft({ idjnsd: parentId ? parentId : null });
+                      }}
+                    />
+                    {jnsPajakError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {jnsPajakError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Jenis Pajak (Detail)</label>
+                    <SearchableSelect
+                      value={(() => {
+                        const selectedId =
+                          typeof draft?.idjnsd === "string"
+                            ? draft.idjnsd.trim()
+                            : "";
+                        const selected = selectedId
+                          ? jnsPajakItems.find(
+                              (item) => item.kdjnspjk === selectedId,
+                            )
+                          : null;
+                        return selected && isOpsenPajak(selected)
+                          ? selected.kdjnspjk
+                          : "";
+                      })()}
+                      emptyValue=""
+                      emptyLabel={
+                        jnsPajakParentId
+                          ? "Pilih Opsen (Opsional)"
+                          : "Pilih Jenis Pajak dulu"
+                      }
+                      loadingLabel="Memuat jenis pajak..."
+                      searchPlaceholder="Cari opsen..."
+                      searchValue={jnsPajakDetailSearch}
+                      onSearchChange={(next) => setJnsPajakDetailSearch(next)}
+                      options={(() => {
+                        const parent = jnsPajakItems.find(
+                          (item) => item.kdjnspjk === jnsPajakParentId,
+                        );
+                        const parentName = parent ? getParentName(parent) : "";
+                        return jnsPajakItems
+                          .filter(
+                            (item) =>
+                              isOpsenPajak(item) &&
+                              parentName &&
+                              getParentName(item) === parentName,
+                          )
+                          .filter((item) =>
+                            matchesSearch(
+                              getJnsPajakLabel(item),
+                              jnsPajakDetailSearch,
+                            ),
+                          )
+                          .map((item) => ({
+                            id: item.kdjnspjk,
+                            label: getJnsPajakLabel(item),
+                          }));
+                      })()}
+                      selectedFallbackLabel={(() => {
+                        const selectedId =
+                          typeof draft?.idjnsd === "string"
+                            ? draft.idjnsd.trim()
+                            : "";
+                        return selectedId
+                          ? `Jenis Pajak (${selectedId})`
+                          : null;
+                      })()}
+                      loading={jnsPajakLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => {
+                        const detailId = String(nextId ?? "");
+                        if (!detailId) {
+                          updateDraft({
+                            idjnsd: jnsPajakParentId ? jnsPajakParentId : null,
+                          });
+                          return;
+                        }
+                        updateDraft({ idjnsd: detailId });
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Nama Pemilik</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.namabadan ?? ""}
+                      onChange={(e) =>
+                        updateDraft({ namabadan: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>NIK/KTP</label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      className={inputClass}
+                      value={draft?.nikpemilik ?? ""}
+                      onChange={(e) => {
+                        updateDraft({ nikpemilik: e.target.value, idktp: 0 });
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Pekerjaan</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.pekerjaan ?? ""}
+                      onChange={(e) =>
+                        updateDraft({ pekerjaan: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="col-span-full">
+                    <label className={labelClass}>Alamat Pemilik</label>
+                    <textarea
+                      rows={2}
+                      className={inputClass}
+                      value={draft?.alamat ?? ""}
+                      onChange={(e) => updateDraft({ alamat: e.target.value })}
+                    ></textarea>
+                  </div>
+                  <div>
+                    <label className={labelClass}>Wilayah (Kecamatan)</label>
+                    <SearchableSelect
+                      value={
+                        typeof draft?.idkecamatan === "number" &&
+                        draft.idkecamatan !== 0
+                          ? draft.idkecamatan
+                          : 0
+                      }
+                      emptyValue={0}
+                      emptyLabel="Pilih Kecamatan"
+                      loadingLabel="Memuat kecamatan..."
+                      searchPlaceholder="Cari kecamatan..."
+                      searchValue={kecamatanSearch}
+                      onSearchChange={(next) => {
+                        setKecamatanSearch(next);
+                        setKecamatanPage(1);
+                      }}
+                      options={kecamatanItems.map((item) => ({
+                        id: item.idkecamatan,
+                        label: item.nmkecamatan,
+                      }))}
+                      selectedFallbackLabel={
+                        typeof draft?.nmkecamatan === "string" &&
+                        draft.nmkecamatan.trim()
+                          ? draft.nmkecamatan.trim()
+                          : typeof draft?.idkecamatan === "number" &&
+                              draft.idkecamatan !== 0
+                            ? `Kecamatan (${draft.idkecamatan})`
+                            : null
+                      }
+                      loading={kecamatanLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => {
+                        updateDraft({
+                          idkecamatan: nextId,
+                          idkelurahan: 0,
+                          nmkelurahan: "",
+                          idrw: 0,
+                          idrt: 0,
+                        });
+                        setKelurahanSearch("");
+                        setKelurahanPage(1);
+                        setRwSearch("");
+                        setRwPage(1);
+                        setRtSearch("");
+                        setRtPage(1);
+                      }}
+                    />
+                    {kecamatanTotal !== null ? (
+                      <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                        <span>
+                          Menampilkan {kecamatanItems.length} dari{" "}
+                          {kecamatanTotal}
+                        </span>
+                        {kecamatanItems.length < kecamatanTotal ? (
+                          <button
+                            type="button"
+                            className="text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                            disabled={kecamatanLoading}
+                            onClick={() => setKecamatanPage((prev) => prev + 1)}
+                          >
+                            Muat lagi
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {kecamatanError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {kecamatanError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Kelurahan/Desa</label>
+                    <SearchableSelect
+                      value={
+                        typeof draft?.idkelurahan === "number" &&
+                        draft.idkelurahan !== 0
+                          ? draft.idkelurahan
+                          : 0
+                      }
+                      emptyValue={0}
+                      emptyLabel="Pilih Kelurahan"
+                      loadingLabel="Memuat kelurahan..."
+                      searchPlaceholder="Cari kelurahan..."
+                      searchValue={kelurahanSearch}
+                      onSearchChange={(next) => {
+                        setKelurahanSearch(next);
+                        setKelurahanPage(1);
+                      }}
+                      options={kelurahanItems.map((item) => ({
+                        id: item.idkelurahan,
+                        label: item.nmkelurahan,
+                      }))}
+                      selectedFallbackLabel={
+                        typeof draft?.nmkelurahan === "string" &&
+                        draft.nmkelurahan.trim()
+                          ? draft.nmkelurahan.trim()
+                          : typeof draft?.idkelurahan === "number" &&
+                              draft.idkelurahan !== 0
+                            ? `Kelurahan (${draft.idkelurahan})`
+                            : null
+                      }
+                      loading={kelurahanLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => {
+                        updateDraft({ idkelurahan: nextId, idrw: 0, idrt: 0 });
+                        setRwSearch("");
+                        setRwPage(1);
+                        setRtSearch("");
+                        setRtPage(1);
+                      }}
+                    />
+                    {kelurahanTotal !== null ? (
+                      <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                        <span>
+                          Menampilkan {kelurahanItems.length} dari{" "}
+                          {kelurahanTotal}
+                        </span>
+                        {kelurahanItems.length < kelurahanTotal ? (
+                          <button
+                            type="button"
+                            className="text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                            disabled={kelurahanLoading}
+                            onClick={() => setKelurahanPage((prev) => prev + 1)}
+                          >
+                            Muat lagi
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {kelurahanError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {kelurahanError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className={labelClass}>RW</label>
+                      <SearchableSelect
+                        value={
+                          typeof draft?.idrw === "number" && draft.idrw !== 0
+                            ? draft.idrw
+                            : 0
+                        }
+                        emptyValue={0}
+                        emptyLabel="Pilih RW"
+                        loadingLabel="Memuat RW..."
+                        searchPlaceholder="Cari RW..."
+                        searchValue={rwSearch}
+                        onSearchChange={(next) => {
+                          setRwSearch(next);
+                          setRwPage(1);
+                        }}
+                        options={rwItems.map((item) => ({
+                          id: item.idrw,
+                          label: item.kdrw?.trim()
+                            ? item.kdrw.trim()
+                            : `RW (${item.idrw})`,
+                        }))}
+                        selectedFallbackLabel={
+                          typeof draft?.idrw === "number" && draft.idrw !== 0
+                            ? `RW (${draft.idrw})`
+                            : null
+                        }
+                        loading={rwLoading}
+                        inputClass={inputClass}
+                        isDarkMode={isDarkMode}
+                        onSelect={(nextId) => {
+                          updateDraft({ idrw: nextId, idrt: 0 });
+                          setRtSearch("");
+                          setRtPage(1);
+                        }}
+                      />
+                      {rwTotal !== null ? (
+                        <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                          <span>
+                            Menampilkan {rwItems.length} dari {rwTotal}
+                          </span>
+                          {rwItems.length < rwTotal ? (
+                            <button
+                              type="button"
+                              className="text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                              disabled={rwLoading}
+                              onClick={() => setRwPage((prev) => prev + 1)}
+                            >
+                              Muat lagi
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {rwError ? (
+                        <div className="mt-1 text-xs text-red-500">
+                          {rwError}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div>
+                      <label className={labelClass}>RT</label>
+                      <SearchableSelect
+                        value={
+                          typeof draft?.idrt === "number" && draft.idrt !== 0
+                            ? draft.idrt
+                            : 0
+                        }
+                        emptyValue={0}
+                        emptyLabel="Pilih RT"
+                        loadingLabel="Memuat RT..."
+                        searchPlaceholder="Cari RT..."
+                        searchValue={rtSearch}
+                        onSearchChange={(next) => {
+                          setRtSearch(next);
+                          setRtPage(1);
+                        }}
+                        options={rtItems.map((item) => ({
+                          id: item.idrt,
+                          label: item.kdrt?.trim()
+                            ? item.kdrt.trim()
+                            : `RT (${item.idrt})`,
+                        }))}
+                        selectedFallbackLabel={
+                          typeof draft?.idrt === "number" && draft.idrt !== 0
+                            ? `RT (${draft.idrt})`
+                            : null
+                        }
+                        loading={rtLoading}
+                        inputClass={inputClass}
+                        isDarkMode={isDarkMode}
+                        onSelect={(nextId) => updateDraft({ idrt: nextId })}
+                      />
+                      {rtTotal !== null ? (
+                        <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                          <span>
+                            Menampilkan {rtItems.length} dari {rtTotal}
+                          </span>
+                          {rtItems.length < rtTotal ? (
+                            <button
+                              type="button"
+                              className="text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                              disabled={rtLoading}
+                              onClick={() => setRtPage((prev) => prev + 1)}
+                            >
+                              Muat lagi
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {rtError ? (
+                        <div className="mt-1 text-xs text-red-500">
+                          {rtError}
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelClass}>Telp</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.telepon ?? ""}
+                      onChange={(e) => updateDraft({ telepon: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Fax</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.fax ?? ""}
+                      onChange={(e) => updateDraft({ fax: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tanggal Faktur</label>
+                    <input
+                      type="date"
+                      className={inputClass}
+                      style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                      value={draft?.tglsah ?? ""}
+                      onChange={(e) => updateDraft({ tglsah: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tanggal Daftar</label>
+                    <input
+                      type="date"
+                      className={inputClass}
+                      style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                      value={draft?.tgldaftar ?? ""}
+                      onChange={(e) =>
+                        updateDraft({ tgldaftar: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {/* DATA KENDARAAN */}
+              {activeTab === 2 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                  <h3 className="col-span-full text-blue-500 font-bold border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
+                    FORM DATA KENDARAAN
+                  </h3>
+                  <div>
+                    <label className={labelClass}>Jenis Kendaraan</label>
+                    <SearchableSelect
+                      value={
+                        typeof draft?.jnskendid === "string"
+                          ? draft.jnskendid
+                          : ""
+                      }
+                      emptyValue=""
+                      emptyLabel="Pilih Jenis Kendaraan"
+                      loadingLabel="Memuat jenis kendaraan..."
+                      searchPlaceholder="Cari jenis kendaraan..."
+                      searchValue={jnskendaraanSearch}
+                      onSearchChange={(next) => {
+                        setJnsKendaraanSearch(next);
+                        setJnsKendaraanPage(1);
+                      }}
+                      options={jnskendaraanItems.map((item) => ({
+                        id: item.jnskendid,
+                        label: item.jnskend,
+                      }))}
+                      selectedFallbackLabel={
+                        typeof draft?.jnskendid === "string" &&
+                        draft.jnskendid.trim()
+                          ? `Jenis (${draft.jnskendid.trim()})`
+                          : null
+                      }
+                      loading={jnskendaraanLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) =>
+                        updateDraft({ jnskendid: String(nextId) })
+                      }
+                    />
+                    {jnskendaraanTotal !== null ? (
+                      <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                        <span>
+                          Menampilkan {jnskendaraanItems.length} dari{" "}
+                          {jnskendaraanTotal}
+                        </span>
+                        {jnskendaraanItems.length < jnskendaraanTotal ? (
+                          <button
+                            type="button"
+                            className="text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                            disabled={jnskendaraanLoading}
+                            onClick={() =>
+                              setJnsKendaraanPage((prev) => prev + 1)
+                            }
+                          >
+                            Muat lagi
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {jnskendaraanError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {jnskendaraanError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Merk</label>
+                    <SearchableSelect
+                      value={
+                        typeof draft?.idmerk === "number" && draft.idmerk !== 0
+                          ? draft.idmerk
+                          : 0
+                      }
+                      emptyValue={0}
+                      emptyLabel="Pilih Merk"
+                      loadingLabel="Memuat merk..."
+                      searchPlaceholder="Cari merk..."
+                      searchValue={merkSearch}
+                      onSearchChange={(next) => {
+                        setMerkSearch(next);
+                        setMerkPage(1);
+                      }}
+                      options={merkItems.map((item) => ({
+                        id: item.idmerk,
+                        label: item.kdmerk?.trim()
+                          ? `${item.nmmerk} (${item.kdmerk.trim()})`
+                          : item.nmmerk,
+                      }))}
+                      selectedFallbackLabel={
+                        typeof draft?.merk === "string" && draft.merk.trim()
+                          ? draft.merk.trim()
+                          : typeof draft?.idmerk === "number" &&
+                              draft.idmerk !== 0
+                            ? `Merk (${draft.idmerk})`
+                            : null
+                      }
+                      loading={merkLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => {
+                        const selected = nextId
+                          ? merkItems.find((item) => item.idmerk === nextId)
+                          : undefined;
+                        updateDraft({
+                          idmerk: nextId,
+                          merk:
+                            nextId === 0
+                              ? ""
+                              : selected
+                                ? selected.nmmerk
+                                : (draft?.merk ?? ""),
+                        });
+                      }}
+                    />
+                    {merkTotal !== null ? (
+                      <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                        <span>
+                          Menampilkan {merkItems.length} dari {merkTotal}
+                        </span>
+                        {merkItems.length < merkTotal ? (
+                          <button
+                            type="button"
+                            className="text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                            disabled={merkLoading}
+                            onClick={() => setMerkPage((prev) => prev + 1)}
+                          >
+                            Muat lagi
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {merkError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {merkError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tipe Kendaraan</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.tipe ?? ""}
+                      onChange={(e) => updateDraft({ tipe: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Nomor Rangka</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.norangka ?? ""}
+                      onChange={(e) =>
+                        updateDraft({ norangka: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Nomor Mesin</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.nomesin ?? ""}
+                      onChange={(e) => updateDraft({ nomesin: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Warna Kendaraan</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.warna ?? ""}
+                      onChange={(e) => updateDraft({ warna: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Kendaraan ke</label>
+                    <input
+                      type="number"
+                      className={inputClass}
+                      value={
+                        draft?.kendke !== undefined ? String(draft.kendke) : ""
+                      }
+                      onChange={(e) =>
+                        updateDraft({ kendke: toNumberOrZero(e.target.value) })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tahun Pembuatan</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={
+                        draft?.tahunbuat !== undefined
+                          ? String(draft.tahunbuat)
+                          : ""
+                      }
+                      onChange={(e) =>
+                        updateDraft({
+                          tahunbuat: toNumberOrZero(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Isi Silinder</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={
+                        draft?.cylinder !== undefined
+                          ? String(draft.cylinder)
+                          : ""
+                      }
+                      onChange={(e) =>
+                        updateDraft({
+                          cylinder: toNumberOrZero(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Bahan Bakar</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.bbm ?? ""}
+                      onChange={(e) => updateDraft({ bbm: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Asal kendaraan</label>
+                    <SearchableSelect
+                      value={
+                        typeof draft?.kdmilik === "string" ? draft.kdmilik : ""
+                      }
+                      emptyValue=""
+                      emptyLabel="Pilih Asal kendaraan"
+                      loadingLabel="Memuat asal kendaraan..."
+                      searchPlaceholder="Cari asal kendaraan..."
+                      searchValue={milikSearch}
+                      onSearchChange={(next) => {
+                        setMilikSearch(next);
+                        setMilikPage(1);
+                      }}
+                      options={milikItems.map((item) => ({
+                        id: item.kdmilik,
+                        label: `${item.kdmilik} - ${item.milik}`,
+                      }))}
+                      selectedFallbackLabel={
+                        typeof draft?.kdmilik === "string" &&
+                        draft.kdmilik.trim()
+                          ? draft.kdmilik.trim()
+                          : null
+                      }
+                      loading={milikLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) =>
+                        updateDraft({ kdmilik: String(nextId) })
+                      }
+                    />
+                    {milikTotal !== null ? (
+                      <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                        <span>
+                          Menampilkan {milikItems.length} dari {milikTotal}
+                        </span>
+                        {milikItems.length < milikTotal ? (
+                          <button
+                            type="button"
+                            className="text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                            disabled={milikLoading}
+                            onClick={() => setMilikPage((prev) => prev + 1)}
+                          >
+                            Muat lagi
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {milikError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {milikError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Kepemilikan</label>
+                    <SearchableSelect
+                      value={
+                        typeof draft?.kdguna === "string" ? draft.kdguna : ""
+                      }
+                      emptyValue=""
+                      emptyLabel="Pilih Kepemilikan"
+                      loadingLabel="Memuat kepemilikan..."
+                      searchPlaceholder="Cari kepemilikan..."
+                      searchValue={gunaSearch}
+                      onSearchChange={(next) => {
+                        setGunaSearch(next);
+                        setGunaPage(1);
+                      }}
+                      options={gunaItems.map((item) => ({
+                        id: item.kdguna,
+                        label: `${item.kdguna} - ${item.guna}`,
+                      }))}
+                      selectedFallbackLabel={
+                        typeof draft?.kdguna === "string" && draft.kdguna.trim()
+                          ? draft.kdguna.trim()
+                          : null
+                      }
+                      loading={gunaLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) =>
+                        updateDraft({ kdguna: String(nextId) })
+                      }
+                    />
+                    {gunaTotal !== null ? (
+                      <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                        <span>
+                          Menampilkan {gunaItems.length} dari {gunaTotal}
+                        </span>
+                        {gunaItems.length < gunaTotal ? (
+                          <button
+                            type="button"
+                            className="text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                            disabled={gunaLoading}
+                            onClick={() => setGunaPage((prev) => prev + 1)}
+                          >
+                            Muat lagi
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {gunaError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {gunaError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Pajak Terakhir</label>
+                    <input
+                      type="date"
+                      className={inputClass}
+                      style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                      value={draft?.tglskp ?? ""}
+                      onChange={(e) => updateDraft({ tglskp: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>SKP Terakhir</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.lastskp ?? ""}
+                      onChange={(e) => updateDraft({ lastskp: e.target.value })}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {/* BPKB & STNK */}
+              {activeTab === 3 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                  <h3 className="col-span-full text-blue-500 font-bold border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
+                    FORM BPKB DAN STNK
+                  </h3>
+                  <div>
+                    <label className={labelClass}>Nomor Daftar</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.nodaftar ?? ""}
+                      onChange={(e) =>
+                        updateDraft({ nodaftar: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Nomor BPKB</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.nobpkb ?? ""}
+                      onChange={(e) => updateDraft({ nobpkb: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Nomor Registrasi</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.daftarstnk ?? ""}
+                      onChange={(e) =>
+                        updateDraft({ daftarstnk: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Model Kendaraan</label>
+                    <SearchableSelect
+                      value={
+                        typeof draft?.modelid === "string" ? draft.modelid : ""
+                      }
+                      emptyValue=""
+                      emptyLabel="Pilih Model Kendaraan"
+                      loadingLabel="Memuat model kendaraan..."
+                      searchPlaceholder="Cari model..."
+                      searchValue={modelSearch}
+                      onSearchChange={(next) => {
+                        setModelSearch(next);
+                        setModelPage(1);
+                      }}
+                      options={modelItems.map((item) => ({
+                        id: item.modelid,
+                        label: `${item.modelid} - ${item.model}`,
+                      }))}
+                      selectedFallbackLabel={
+                        typeof draft?.modelid === "string" &&
+                        draft.modelid.trim()
+                          ? `Model (${draft.modelid.trim()})`
+                          : typeof draft?.idgroupusaha === "string" &&
+                              draft.idgroupusaha.trim()
+                            ? `Model (${draft.idgroupusaha.trim()})`
+                            : null
+                      }
+                      loading={modelLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) =>
+                        updateDraft({ modelid: String(nextId) })
+                      }
+                    />
+                    {modelTotal !== null ? (
+                      <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                        <span>
+                          Menampilkan {modelItems.length} dari {modelTotal}
+                        </span>
+                        {modelItems.length < modelTotal ? (
+                          <button
+                            type="button"
+                            className="text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                            disabled={modelLoading}
+                            onClick={() => setModelPage((prev) => prev + 1)}
+                          >
+                            Muat lagi
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {modelError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {modelError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Kode Lokasi</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.kodelokasi ?? ""}
+                      onChange={(e) =>
+                        updateDraft({ kodelokasi: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Nomor STNK</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={draft?.nostnkb ?? ""}
+                      onChange={(e) => updateDraft({ nostnkb: e.target.value })}
+                    />
+                  </div>
+                  <div className="col-span-full">
+                    <label className={labelClass}>Masa Berlaku STNK</label>
+                    <input
+                      type="date"
+                      className={inputClass}
+                      style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                      value={draft?.sdstnk ?? ""}
+                      onChange={(e) => updateDraft({ sdstnk: e.target.value })}
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+};

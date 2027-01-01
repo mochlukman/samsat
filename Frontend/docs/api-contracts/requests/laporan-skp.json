@@ -1,0 +1,37 @@
+{
+  "api": "laporan-skp",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/laporan-skp",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "skp": "SKP-001",
+        "tanggal_awal": "2026-01-01",
+        "tanggal_akhir": "2026-01-31",
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "export",
+      "method": "GET",
+      "path": "/export",
+      "query": {
+        "format": "pdf",
+        "page": 1,
+        "limit": 10
+      }
+    }
+  ]
+}

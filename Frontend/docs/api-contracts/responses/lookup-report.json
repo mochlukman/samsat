@@ -1,0 +1,68 @@
+{
+  "api": "lookup-report",
+  "basePath": "/api/v1",
+  "endpoints": [
+    {
+      "name": "infopemda",
+      "status": 200,
+      "body": [
+        {
+          "pemdaid": "nama_pemda",
+          "value": "Pemerintah Provinsi Maluku Utara"
+        }
+      ]
+    },
+    {
+      "name": "kabKotaTransparansi",
+      "status": 200,
+      "body": {
+        "total_kabkota": 10,
+        "total_objek_pajak": 250000,
+        "items": [
+          {
+            "idkabkota": 1,
+            "nmkabkota": "KOTA TERNATE",
+            "objek_pajak": 50000,
+            "persen": 20
+          }
+        ]
+      }
+    },
+    {
+      "name": "simeriPendaftaran",
+      "status": 200,
+      "body": {
+        "status_code": 200,
+        "data": [
+          {
+            "objekbadanno": "DG1234AB",
+            "namabadan": "BUDI SANTOSO",
+            "kodepolisi": "DG",
+            "kodelokasi": "AB",
+            "alamat": "Jl. Contoh",
+            "kabupaten_kota": "KOTA TERNATE",
+            "namapemilik": "BUDI SANTOSO",
+            "merk": "HONDA",
+            "tipe": "VARIO",
+            "tahunbuat": 2024
+          }
+        ]
+      }
+    },
+    {
+      "name": "reportMasterWpList",
+      "status": 200,
+      "body": [
+        {
+          "idwp": 1001,
+          "nopol": "DG 1234 AB",
+          "nama": "BUDI SANTOSO",
+          "alamat": "Jl. Contoh",
+          "merk": "HONDA",
+          "tipe": "VARIO",
+          "tahun": 2024
+        }
+      ]
+    }
+  ]
+}

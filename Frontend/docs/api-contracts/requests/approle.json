@@ -1,0 +1,87 @@
+{
+  "api": "approle",
+  "basePath": "/api/v1/approle",
+  "notes": "roleid path segment is double-encoded by frontend when it ends with dot. Example: 00. -> 00%252E",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "query": {
+        "search_key": "role",
+        "search_value": "dashboard",
+        "is_match": false
+      }
+    },
+    {
+      "name": "getById",
+      "method": "GET",
+      "path": "/{roleId}",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "pathParams": {
+        "roleId": "00%252E"
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Authorization": "Bearer <access_token>",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "roleid": "10.01.",
+        "idapp": 1,
+        "role": "Setup Merk",
+        "role_type": "menu",
+        "menuid": "setup-merk",
+        "parentid": "10.",
+        "bantuan": null,
+        "link": "/setup/setup-merk",
+        "icon": "Badge",
+        "kdlevel": 2,
+        "is_show": 1,
+        "created_by": "admin",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{roleId}",
+      "headers": {
+        "Authorization": "Bearer <access_token>",
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "roleId": "10.01."
+      },
+      "body": {
+        "role": "Setup Merk",
+        "role_type": "menu",
+        "link": "/setup/setup-merk",
+        "icon": "Badge",
+        "kdlevel": 2,
+        "is_show": true,
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "remove",
+      "method": "DELETE",
+      "path": "/{roleId}",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "pathParams": {
+        "roleId": "10.01."
+      }
+    }
+  ]
+}

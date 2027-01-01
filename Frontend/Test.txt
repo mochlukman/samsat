@@ -1,0 +1,25 @@
+Commit: Menyimpan perubahan di repo local.
+
+document.querySelector("#data-publik > div.data-public > div.data-public__stats > div:nth-child(1)")
+
+document.querySelector("#data-publik > div.data-public > div.data-public__stats > div:nth-child(2) > p")
+
+document.querySelector("#data-publik > div.data-public > div.data-public__stats > div:nth-child(3)")
+
+
+Elemen Wajib
+Hak Cipta: © [Nama Bisnis] [Tahun]. Melindungi konten dan menunjukkan kepemilikan.
+Kebijakan Privasi & Syarat Layanan: Tautan ke dokumen hukum ini penting, terutama jika mengumpulkan data pengguna.
+Navigasi Sekunder: Tautan ke halaman penting lain (tentang kami, FAQ, kontak, peta situs) untuk membantu pengunjung dan mesin pencari.
+Informasi Kontak: Email, telepon, atau alamat fisik untuk membangun kepercayaan.
+Ikon Media Sosial: Tautan ke profil media sosial untuk keterlibatan lebih lanjut. 
+Prinsip Desain & Pengalaman Pengguna (UX)
+Minimalis & Rapi: Hindari terlalu banyak elemen; fokus pada informasi yang paling penting agar mudah dipindai.
+Konsisten: Gunakan skema warna dan gaya visual yang sama dengan sisa website Anda.
+Kontras & Mudah Dibaca: Teks harus kontras dengan latar belakang (misal: teks terang di latar gelap) agar mudah dibaca.
+Responsif: Tampilan harus proporsional dan fungsional di semua perangkat (desktop, tablet, mobile).
+Fungsional: Pastikan semua tautan berfungsi dan mudah diklik. 
+Tips Tambahan
+Call to Action (CTA): Bisa berupa ajakan untuk berlangganan newsletter atau mengikuti media sosial.
+Testimoni/Penghargaan: Menambah kredibilitas jika relevan.
+Hindari "Fake Footer": Jangan gunakan pembalikan warna yang ekstrem jika tidak ingin pengunjung mengira sudah akhir halaman. 

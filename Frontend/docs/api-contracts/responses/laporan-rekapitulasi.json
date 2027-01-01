@@ -1,0 +1,104 @@
+{
+  "api": "laporan-rekapitulasi",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/laporan-rekapitulasi",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "periode": "2026-01",
+              "uptd": "UPTD TERNATE",
+              "jumlah_transaksi": 120,
+              "total": 156000000,
+              "status": "Final"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "periode": "2026-01",
+          "uptd": "UPTD TERNATE",
+          "jumlah_transaksi": 120,
+          "total": 156000000,
+          "status": "Final"
+        }
+      }
+    },
+    {
+      "name": "export",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "file_name": "laporan-rekapitulasi-2026-01.pdf",
+          "mime_type": "application/pdf",
+          "download_url": "/api/v1/laporan-rekapitulasi/export?format=pdf"
+        }
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "periode",
+        "label": "Periode",
+        "font": "mono"
+      },
+      {
+        "key": "uptd",
+        "label": "UPTD"
+      },
+      {
+        "key": "jumlah_transaksi",
+        "label": "Jumlah Transaksi",
+        "align": "center"
+      },
+      {
+        "key": "total",
+        "label": "Total"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "periode": "2026-01",
+        "uptd": "UPTD TERNATE",
+        "jumlah_transaksi": 120,
+        "total": 156000000,
+        "status": "Final"
+      },
+      {
+        "id": 2,
+        "periode": "2026-01",
+        "uptd": "UPTD SOFIFI",
+        "jumlah_transaksi": 82,
+        "total": 98000000,
+        "status": "Final"
+      }
+    ]
+  }
+}

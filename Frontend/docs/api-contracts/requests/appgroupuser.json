@@ -1,0 +1,82 @@
+{
+  "api": "appgroupuser",
+  "basePath": "/api/v1/appgroupuser",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "query": {
+        "search_key": "kdgroup",
+        "search_value": "ADMIN",
+        "is_match": true
+      }
+    },
+    {
+      "name": "getById",
+      "method": "GET",
+      "path": "/{groupId}",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "pathParams": {
+        "groupId": "ADMIN"
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Authorization": "Bearer <access_token>",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "kdgroup": "OPERATOR",
+        "nmgroup": "Operator",
+        "ket": "Operator UPTD",
+        "stinsert": "Y",
+        "stupdate": "Y",
+        "stdelete": "N",
+        "stview": "Y",
+        "created_by": "admin",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{groupId}",
+      "headers": {
+        "Authorization": "Bearer <access_token>",
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "groupId": "OPERATOR"
+      },
+      "body": {
+        "nmgroup": "Operator",
+        "ket": "Operator layanan",
+        "stinsert": "Y",
+        "stupdate": "Y",
+        "stdelete": "N",
+        "stview": "Y",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "remove",
+      "method": "DELETE",
+      "path": "/{groupId}",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "pathParams": {
+        "groupId": "OPERATOR"
+      }
+    }
+  ]
+}

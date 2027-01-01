@@ -1,0 +1,34 @@
+{
+  "api": "jnskendaraan",
+  "basePath": "/api/v1/jnskendaraan",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "page": 1,
+        "limit": 20,
+        "search": "motor"
+      }
+    },
+    {
+      "name": "dropdown",
+      "method": "GET",
+      "path": "/dropdown",
+      "query": {
+        "page": 1,
+        "limit": 20,
+        "search": "motor"
+      }
+    },
+    {
+      "name": "getById",
+      "method": "GET",
+      "path": "/{jnskendid}",
+      "pathParams": {
+        "jnskendid": "101"
+      }
+    }
+  ]
+}

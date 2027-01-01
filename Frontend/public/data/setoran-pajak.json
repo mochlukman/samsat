@@ -1,0 +1,35 @@
+{
+  "columns": [
+    {
+      "key": "id",
+      "label": "No",
+      "align": "center"
+    },
+    {
+      "key": "nama",
+      "label": "Nama"
+    },
+    {
+      "key": "status",
+      "label": "Status",
+      "align": "center"
+    }
+  ],
+  "data": [
+    {
+      "id": 1,
+      "nama": "Data setoran-pajak 1",
+      "status": "Aktif"
+    },
+    {
+      "id": 2,
+      "nama": "Data setoran-pajak 2",
+      "status": "Aktif"
+    },
+    {
+      "id": 3,
+      "nama": "Data setoran-pajak 3",
+      "status": "Non Aktif"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "api": "laporan-induk",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/laporan-induk",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "idkabkota": 1,
+        "status": "1",
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "export",
+      "method": "GET",
+      "path": "/export",
+      "query": {
+        "format": "pdf",
+        "page": 1,
+        "limit": 10
+      }
+    }
+  ]
+}

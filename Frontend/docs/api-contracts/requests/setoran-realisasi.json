@@ -1,0 +1,84 @@
+{
+  "api": "setoran-realisasi",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/setoran-realisasi",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "tahun": 2026,
+        "bulan": 1,
+        "idupt": 1,
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "uptd": "UPTD TERNATE",
+        "target": 100000000,
+        "realisasi": 78500000,
+        "persen": 78.5,
+        "status": "On Track"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "On Track",
+        "uptd": "UPTD TERNATE",
+        "target": 100000000,
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "method": "PATCH",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "On Track",
+        "uptd": "UPTD TERNATE",
+        "target": 100000000,
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    }
+  ]
+}

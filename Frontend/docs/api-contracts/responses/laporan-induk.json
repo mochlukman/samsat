@@ -1,0 +1,103 @@
+{
+  "api": "laporan-induk",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/laporan-induk",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "nopol": "DG 1234 AB",
+              "pemilik": "BUDI SANTOSO",
+              "alamat": "Jl. Contoh",
+              "jenis": "SEPEDA MOTOR",
+              "status": "Aktif"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "nopol": "DG 1234 AB",
+          "pemilik": "BUDI SANTOSO",
+          "alamat": "Jl. Contoh",
+          "jenis": "SEPEDA MOTOR",
+          "status": "Aktif"
+        }
+      }
+    },
+    {
+      "name": "export",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "file_name": "laporan-induk-2026-01.pdf",
+          "mime_type": "application/pdf",
+          "download_url": "/api/v1/laporan-induk/export?format=pdf"
+        }
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "nopol",
+        "label": "No Polisi",
+        "font": "mono"
+      },
+      {
+        "key": "pemilik",
+        "label": "Pemilik"
+      },
+      {
+        "key": "alamat",
+        "label": "Alamat"
+      },
+      {
+        "key": "jenis",
+        "label": "Jenis"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "nopol": "DG 1234 AB",
+        "pemilik": "BUDI SANTOSO",
+        "alamat": "Jl. Contoh",
+        "jenis": "SEPEDA MOTOR",
+        "status": "Aktif"
+      },
+      {
+        "id": 2,
+        "nopol": "DG 7788 CL",
+        "pemilik": "SITI AMINAH",
+        "alamat": "Jl. Baru",
+        "jenis": "MINIBUS",
+        "status": "Aktif"
+      }
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "columns": [
+    { "key": "id", "label": "No", "align": "center" },
+    { "key": "kode", "label": "Kode Jenis" },
+    { "key": "nama", "label": "Jenis Kendaraan" },
+    { "key": "roda", "label": "Jml Roda" },
+    { "key": "kategori", "label": "Kategori" },
+    { "key": "status", "label": "Status", "align": "center" }
+  ],
+  "data": [
+    {
+      "id": 1,
+      "kode": "J01",
+      "nama": "SEPEDA MOTOR",
+      "roda": "2",
+      "kategori": "Penumpang",
+      "status": "Aktif"
+    },
+    {
+      "id": 2,
+      "kode": "J02",
+      "nama": "SEDAN",
+      "roda": "4",
+      "kategori": "Penumpang",
+      "status": "Aktif"
+    },
+    {
+      "id": 3,
+      "kode": "J03",
+      "nama": "JEEP",
+      "roda": "4",
+      "kategori": "Penumpang",
+      "status": "Aktif"
+    },
+    {
+      "id": 4,
+      "kode": "J05",
+      "nama": "TRUCK",
+      "roda": ">4",
+      "kategori": "Barang",
+      "status": "Aktif"
+    }
+  ]
+}

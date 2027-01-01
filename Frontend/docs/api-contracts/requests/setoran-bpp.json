@@ -1,0 +1,84 @@
+{
+  "api": "setoran-bpp",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/setoran-bpp",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "tanggal_awal": "2026-01-01",
+        "tanggal_akhir": "2026-01-31",
+        "idbend": 1,
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "no_bpp": "BPP-2026-001",
+        "bendahara": "Bendahara Penerimaan",
+        "tanggal": "2026-01-10",
+        "jumlah": 5350000,
+        "status": "Terbit"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Terbit",
+        "no_bpp": "BPP-2026-001",
+        "bendahara": "Bendahara Penerimaan",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "method": "PATCH",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Terbit",
+        "no_bpp": "BPP-2026-001",
+        "bendahara": "Bendahara Penerimaan",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "api": "transaksi-penagihan",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/transaksi-penagihan",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "nopol": "DG 1234 AB",
+              "pemilik": "BUDI SANTOSO",
+              "nominal": 1250000,
+              "jatuh_tempo": "2026-02-01",
+              "status": "Belum Tagih"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "nopol": "DG 1234 AB",
+          "pemilik": "BUDI SANTOSO",
+          "nominal": 1250000,
+          "jatuh_tempo": "2026-02-01",
+          "status": "Belum Tagih"
+        }
+      }
+    },
+    {
+      "name": "create",
+      "status": 201,
+      "body": {
+        "status": "success",
+        "message": "Created",
+        "data": {
+          "id": 1,
+          "nopol": "DG 1234 AB",
+          "pemilik": "BUDI SANTOSO",
+          "nominal": 1250000,
+          "jatuh_tempo": "2026-02-01",
+          "status": "Belum Tagih"
+        }
+      }
+    },
+    {
+      "name": "update",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "nopol": "DG 1234 AB",
+          "pemilik": "BUDI SANTOSO",
+          "nominal": 1250000,
+          "jatuh_tempo": "2026-02-01",
+          "status": "Belum Tagih",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "nopol": "DG 1234 AB",
+          "pemilik": "BUDI SANTOSO",
+          "nominal": 1250000,
+          "jatuh_tempo": "2026-02-01",
+          "status": "Belum Tagih",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "nopol",
+        "label": "No Polisi",
+        "font": "mono"
+      },
+      {
+        "key": "pemilik",
+        "label": "Pemilik"
+      },
+      {
+        "key": "nominal",
+        "label": "Nominal"
+      },
+      {
+        "key": "jatuh_tempo",
+        "label": "Jatuh Tempo"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "nopol": "DG 1234 AB",
+        "pemilik": "BUDI SANTOSO",
+        "nominal": 1250000,
+        "jatuh_tempo": "2026-02-01",
+        "status": "Belum Tagih"
+      },
+      {
+        "id": 2,
+        "nopol": "DG 7788 CL",
+        "pemilik": "SITI AMINAH",
+        "nominal": 840000,
+        "jatuh_tempo": "2026-02-04",
+        "status": "Diproses"
+      }
+    ]
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "api": "appuser",
+  "basePath": "/api/v1/appuser",
+  "endpoints": [
+    {
+      "name": "login",
+      "method": "POST",
+      "path": "/login",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "userid": "admin",
+        "pwd": "admin"
+      }
+    },
+    {
+      "name": "me",
+      "method": "GET",
+      "path": "/me",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      }
+    },
+    {
+      "name": "logout",
+      "method": "POST",
+      "path": "/logout",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      }
+    },
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "query": {
+        "search_key": "nama",
+        "search_value": "admin",
+        "is_match": false
+      }
+    },
+    {
+      "name": "getById",
+      "method": "GET",
+      "path": "/{userid}",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "pathParams": {
+        "userid": "admin"
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Authorization": "Bearer <access_token>",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "userid": "operator01",
+        "kdtahap": "1",
+        "kdgroup": "OPERATOR",
+        "idupt": 1,
+        "pwd": "secret",
+        "idpeg": 11,
+        "nik": "8200000000000001",
+        "nama": "Operator 01",
+        "email": "operator01@example.test",
+        "masaaktif": "2026-12-31",
+        "status": "1",
+        "created_by": "admin",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{userid}",
+      "headers": {
+        "Authorization": "Bearer <access_token>",
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "userid": "operator01"
+      },
+      "body": {
+        "kdtahap": "1",
+        "kdgroup": "OPERATOR",
+        "idupt": 1,
+        "pwd": "new-secret",
+        "idpeg": 11,
+        "nik": "8200000000000001",
+        "nama": "Operator 01",
+        "email": "operator01@example.test",
+        "masaaktif": "2026-12-31",
+        "status": "1",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "remove",
+      "method": "DELETE",
+      "path": "/{userid}",
+      "headers": {
+        "Authorization": "Bearer <access_token>"
+      },
+      "pathParams": {
+        "userid": "operator01"
+      }
+    }
+  ]
+}

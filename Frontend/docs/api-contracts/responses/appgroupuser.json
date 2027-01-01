@@ -1,0 +1,48 @@
+{
+  "api": "appgroupuser",
+  "basePath": "/api/v1/appgroupuser",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": [
+        {
+          "idgroup": 1,
+          "kdgroup": "ADMIN",
+          "nmgroup": "Administrator",
+          "ket": "Full access",
+          "stinsert": "Y",
+          "stupdate": "Y",
+          "stdelete": "Y",
+          "stview": "Y",
+          "created_at": "2026-01-01T00:00:00Z",
+          "created_by": "system",
+          "updated_at": "2026-01-02T00:00:00Z",
+          "updated_by": "admin"
+        }
+      ]
+    },
+    {
+      "name": "getByIdCreateUpdate",
+      "status": 200,
+      "body": {
+        "idgroup": 2,
+        "kdgroup": "OPERATOR",
+        "nmgroup": "Operator",
+        "ket": "Operator UPTD",
+        "stinsert": "Y",
+        "stupdate": "Y",
+        "stdelete": "N",
+        "stview": "Y"
+      }
+    },
+    {
+      "name": "remove",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ]
+}

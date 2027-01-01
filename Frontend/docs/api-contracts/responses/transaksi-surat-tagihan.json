@@ -1,0 +1,150 @@
+{
+  "api": "transaksi-surat-tagihan",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/transaksi-surat-tagihan",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "nomor_surat": "STG-2026-001",
+              "nopol": "DG 1234 AB",
+              "pemilik": "BUDI SANTOSO",
+              "tanggal": "2026-01-10",
+              "status": "Terbit"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "nomor_surat": "STG-2026-001",
+          "nopol": "DG 1234 AB",
+          "pemilik": "BUDI SANTOSO",
+          "tanggal": "2026-01-10",
+          "status": "Terbit"
+        }
+      }
+    },
+    {
+      "name": "create",
+      "status": 201,
+      "body": {
+        "status": "success",
+        "message": "Created",
+        "data": {
+          "id": 1,
+          "nomor_surat": "STG-2026-001",
+          "nopol": "DG 1234 AB",
+          "pemilik": "BUDI SANTOSO",
+          "tanggal": "2026-01-10",
+          "status": "Terbit"
+        }
+      }
+    },
+    {
+      "name": "update",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "nomor_surat": "STG-2026-001",
+          "nopol": "DG 1234 AB",
+          "pemilik": "BUDI SANTOSO",
+          "tanggal": "2026-01-10",
+          "status": "Terbit",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "nomor_surat": "STG-2026-001",
+          "nopol": "DG 1234 AB",
+          "pemilik": "BUDI SANTOSO",
+          "tanggal": "2026-01-10",
+          "status": "Terbit",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "nomor_surat",
+        "label": "Nomor Surat",
+        "font": "mono"
+      },
+      {
+        "key": "nopol",
+        "label": "No Polisi",
+        "font": "mono"
+      },
+      {
+        "key": "pemilik",
+        "label": "Pemilik"
+      },
+      {
+        "key": "tanggal",
+        "label": "Tanggal"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "nomor_surat": "STG-2026-001",
+        "nopol": "DG 1234 AB",
+        "pemilik": "BUDI SANTOSO",
+        "tanggal": "2026-01-10",
+        "status": "Terbit"
+      },
+      {
+        "id": 2,
+        "nomor_surat": "STG-2026-002",
+        "nopol": "DG 7788 CL",
+        "pemilik": "SITI AMINAH",
+        "tanggal": "2026-01-12",
+        "status": "Draft"
+      }
+    ]
+  }
+}

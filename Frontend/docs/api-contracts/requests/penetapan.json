@@ -1,0 +1,52 @@
+{
+  "api": "penetapan",
+  "basePath": "/api/v1/penetapan",
+  "endpoints": [
+    {
+      "name": "pendingList",
+      "method": "GET",
+      "path": "",
+      "query": {
+        "nopol": "DG1234AB",
+        "is_match": false,
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{idpendataan}/detail",
+      "pathParams": {
+        "idpendataan": 501
+      }
+    },
+    {
+      "name": "process",
+      "method": "POST",
+      "path": "/process",
+      "body": {
+        "idpendataan": 501,
+        "idwpdata": 1001,
+        "tglpenetapan": "2026-01-10",
+        "tgljatuhtempo": "2027-01-01",
+        "pajakprovinsi": {
+          "pkb": 500000,
+          "bbnkb": 0,
+          "opsenpkb": 0,
+          "opsenbbnkb": 0,
+          "totalprovinsi": 500000,
+          "totalopsen": 0,
+          "grandtotal": 500000
+        },
+        "pajakpokok": {
+          "pokokpkb": 500000,
+          "pokokbbnkb": 0,
+          "pokokswdkljj": 35000,
+          "pokokpnbp": 0,
+          "total": 535000
+        }
+      }
+    }
+  ]
+}

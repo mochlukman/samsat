@@ -1,0 +1,73 @@
+{
+  "api": "appuser",
+  "basePath": "/api/v1/appuser",
+  "endpoints": [
+    {
+      "name": "login",
+      "status": 200,
+      "body": {
+        "access_token": "eyJhbGciOi...",
+        "token_type": "bearer",
+        "userid": "admin",
+        "nama": "Administrator"
+      }
+    },
+    {
+      "name": "me",
+      "status": 200,
+      "body": {
+        "userid": "admin",
+        "idupt": 1,
+        "nmkabkota": "KOTA TERNATE",
+        "kdtahap": "1",
+        "idpeg": 10,
+        "pegawai_nama": "Administrator",
+        "kdgroup": "ADMIN",
+        "nik": "8200000000000000",
+        "nama": "Administrator",
+        "email": "admin@example.test",
+        "masaaktif": "2026-12-31",
+        "status": "1",
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "system",
+        "updated_at": "2026-01-02T00:00:00Z",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "list",
+      "status": 200,
+      "body": [
+        {
+          "userid": "admin",
+          "idupt": 1,
+          "kdgroup": "ADMIN",
+          "nama": "Administrator",
+          "email": "admin@example.test",
+          "masaaktif": "2026-12-31",
+          "status": "1"
+        }
+      ]
+    },
+    {
+      "name": "getByIdCreateUpdate",
+      "status": 200,
+      "body": {
+        "userid": "operator01",
+        "idupt": 1,
+        "kdgroup": "OPERATOR",
+        "nama": "Operator 01",
+        "status": "1",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "logoutOrDelete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "OK"
+      }
+    }
+  ]
+}

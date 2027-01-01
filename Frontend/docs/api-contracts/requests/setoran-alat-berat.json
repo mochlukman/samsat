@@ -1,0 +1,83 @@
+{
+  "api": "setoran-alat-berat",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/setoran-alat-berat",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "tahun": 2026,
+        "idupt": 1,
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "no_setoran": "AB-2026-001",
+        "pemilik": "PT HALMAHERA MINING",
+        "jenis_alat": "Excavator",
+        "jumlah": 12500000,
+        "status": "Lunas"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Lunas",
+        "no_setoran": "AB-2026-001",
+        "pemilik": "PT HALMAHERA MINING",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "method": "PATCH",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Lunas",
+        "no_setoran": "AB-2026-001",
+        "pemilik": "PT HALMAHERA MINING",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    }
+  ]
+}

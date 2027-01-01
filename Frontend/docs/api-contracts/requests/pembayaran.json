@@ -1,0 +1,99 @@
+{
+  "api": "pembayaran",
+  "basePath": "/api/v1/pembayaran",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "",
+      "query": {
+        "nopol": "DG1234AB",
+        "nokohir": "KOHIR-001",
+        "nomor_lama": "DG1234AB",
+        "nama_pemilik": "BUDI",
+        "alamat_pemilik": "Jl. Contoh",
+        "skp": "SKP-001",
+        "tglpenetapan": "2026-01-10",
+        "tgljatuhtempo": "2027-01-01",
+        "tglproses_awal": "2026-01-01",
+        "tglproses_akhir": "2026-01-31",
+        "tglbayar": "2026-01-10",
+        "noseri": "NS001",
+        "kodebayar": "KB001",
+        "kode_ntpd": "NTPD001",
+        "kb_aktif": true,
+        "kb_expired": false,
+        "is_match": false,
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{idpenetapan}/detail",
+      "pathParams": {
+        "idpenetapan": 701
+      },
+      "query": {
+        "is_calculate_all_skp": true
+      }
+    },
+    {
+      "name": "updateNoSeri",
+      "method": "PATCH",
+      "path": "/update-noseri",
+      "body": {
+        "idbayar": 801,
+        "noseri": "NS001"
+      }
+    },
+    {
+      "name": "validasiJr",
+      "method": "PATCH",
+      "path": "/{idpenetapan}/validasi-jr",
+      "pathParams": {
+        "idpenetapan": 701
+      }
+    },
+    {
+      "name": "validasiPolisi",
+      "method": "PATCH",
+      "path": "/{idpenetapan}/validasi-polisi",
+      "pathParams": {
+        "idpenetapan": 701
+      }
+    },
+    {
+      "name": "process",
+      "method": "POST",
+      "path": "/process",
+      "body": {
+        "idpenetapan": 701,
+        "idkohir": 9001,
+        "tglbayar": "2026-01-10",
+        "jmlbayar": 535000,
+        "noseri": "NS001",
+        "idbendahara": 1,
+        "is_calculate_all_skp": true
+      }
+    },
+    {
+      "name": "cetak",
+      "method": "POST",
+      "path": "/cetak",
+      "body": {
+        "kodebayar": "KB001",
+        "tipecetak": "sspd"
+      }
+    },
+    {
+      "name": "batal",
+      "method": "POST",
+      "path": "/{idpenetapan}/batal",
+      "pathParams": {
+        "idpenetapan": 701
+      }
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "api": "transaksi-hapus",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/transaksi-hapus",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "kode_ntpd": "NTPD001",
+        "status": "DIAJUKAN",
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "kode_ntpd": "NTPD001",
+        "alasan": "Koreksi pembayaran",
+        "diajukan_oleh": "OPERATOR 01",
+        "tanggal": "2026-01-10",
+        "status": "Diajukan"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Diajukan",
+        "kode_ntpd": "NTPD001",
+        "alasan": "Koreksi pembayaran",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "method": "PATCH",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Diajukan",
+        "kode_ntpd": "NTPD001",
+        "alasan": "Koreksi pembayaran",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    }
+  ]
+}

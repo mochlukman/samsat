@@ -1,0 +1,84 @@
+{
+  "api": "kendaraan-migrasi",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/kendaraan-migrasi",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "batch": "MIG-2026-001",
+        "status": "PROSES",
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "batch": "MIG-2026-001",
+        "sumber": "Legacy",
+        "jumlah_data": 120,
+        "berhasil": 118,
+        "gagal": 2,
+        "status": "Selesai"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Selesai",
+        "batch": "MIG-2026-001",
+        "sumber": "Legacy",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "method": "PATCH",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Selesai",
+        "batch": "MIG-2026-001",
+        "sumber": "Legacy",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    }
+  ]
+}

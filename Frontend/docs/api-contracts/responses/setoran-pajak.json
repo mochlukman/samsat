@@ -1,0 +1,109 @@
+{
+  "api": "setoran-pajak",
+  "basePath": "/api/v1/setoran-pajak",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "nosts": "STS-001",
+              "penyetor": "Bendahara Penerimaan",
+              "tglsts": "2026-01-10",
+              "idupt": 1,
+              "nmupt": "UPTD TERNATE",
+              "uptd_penyetor": "UPTD TERNATE",
+              "jumlah": 535000
+            }
+          ],
+          "total": 1,
+          "page": 1,
+          "limit": 10,
+          "total_pages": 1
+        }
+      }
+    },
+    {
+      "name": "bendahara",
+      "status": 200,
+      "body": [
+        {
+          "idbend": 1,
+          "nama": "Bendahara Penerimaan",
+          "jabatan": "Bendahara",
+          "nipbend": "198001012006041001"
+        }
+      ]
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "idsts": 1,
+          "nosts": "STS-001",
+          "tglsts": "2026-01-10",
+          "keterangan": "Setoran harian",
+          "uptd_penyetor": "UPTD TERNATE",
+          "penyetor": "Bendahara Penerimaan",
+          "statbayar": "1",
+          "details": [
+            {
+              "idstsdet": 11,
+              "skp": "SKP-001",
+              "noseri": "NS001",
+              "masa_stnk": "2026-2027",
+              "jenis_kendaraan": "SEPEDA MOTOR",
+              "nopol": "DG 1234 AB",
+              "nama_pemilik": "BUDI SANTOSO",
+              "tarif_pajak": 500000,
+              "denda": 0
+            }
+          ],
+          "rekap": [
+            {
+              "kdrek": "4.1.01",
+              "jenis_pajak": "PKB",
+              "jumlah": 535000
+            }
+          ],
+          "total_setoran": 535000
+        }
+      }
+    },
+    {
+      "name": "availablePayments",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": [
+          {
+            "idbayar": 801,
+            "noseri": "NS001",
+            "skp": "SKP-001",
+            "masa_stnk": "2026-2027",
+            "nopol": "DG 1234 AB",
+            "pemilik": "BUDI SANTOSO",
+            "kdrek": "4.1.01",
+            "jenis_kendaraan": "SEPEDA MOTOR",
+            "jenis_tarif": "PKB",
+            "jumlah": 535000
+          }
+        ]
+      }
+    },
+    {
+      "name": "mutation",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "OK"
+      }
+    }
+  ]
+}

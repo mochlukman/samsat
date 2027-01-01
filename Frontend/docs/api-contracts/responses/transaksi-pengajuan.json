@@ -1,0 +1,149 @@
+{
+  "api": "transaksi-pengajuan",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/transaksi-pengajuan",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "no_pengajuan": "PGJ-2026-001",
+              "jenis": "Pengesahan",
+              "pemohon": "BUDI SANTOSO",
+              "tanggal": "2026-01-10",
+              "status": "Diajukan"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "no_pengajuan": "PGJ-2026-001",
+          "jenis": "Pengesahan",
+          "pemohon": "BUDI SANTOSO",
+          "tanggal": "2026-01-10",
+          "status": "Diajukan"
+        }
+      }
+    },
+    {
+      "name": "create",
+      "status": 201,
+      "body": {
+        "status": "success",
+        "message": "Created",
+        "data": {
+          "id": 1,
+          "no_pengajuan": "PGJ-2026-001",
+          "jenis": "Pengesahan",
+          "pemohon": "BUDI SANTOSO",
+          "tanggal": "2026-01-10",
+          "status": "Diajukan"
+        }
+      }
+    },
+    {
+      "name": "update",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "no_pengajuan": "PGJ-2026-001",
+          "jenis": "Pengesahan",
+          "pemohon": "BUDI SANTOSO",
+          "tanggal": "2026-01-10",
+          "status": "Diajukan",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "no_pengajuan": "PGJ-2026-001",
+          "jenis": "Pengesahan",
+          "pemohon": "BUDI SANTOSO",
+          "tanggal": "2026-01-10",
+          "status": "Diajukan",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "no_pengajuan",
+        "label": "No Pengajuan",
+        "font": "mono"
+      },
+      {
+        "key": "jenis",
+        "label": "Jenis"
+      },
+      {
+        "key": "pemohon",
+        "label": "Pemohon"
+      },
+      {
+        "key": "tanggal",
+        "label": "Tanggal"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "no_pengajuan": "PGJ-2026-001",
+        "jenis": "Pengesahan",
+        "pemohon": "BUDI SANTOSO",
+        "tanggal": "2026-01-10",
+        "status": "Diajukan"
+      },
+      {
+        "id": 2,
+        "no_pengajuan": "PGJ-2026-002",
+        "jenis": "Mutasi",
+        "pemohon": "NUR AISYAH",
+        "tanggal": "2026-01-11",
+        "status": "Verifikasi"
+      }
+    ]
+  }
+}

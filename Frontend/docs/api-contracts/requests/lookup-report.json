@@ -1,0 +1,45 @@
+{
+  "api": "lookup-report",
+  "basePath": "/api/v1",
+  "endpoints": [
+    {
+      "name": "infopemda",
+      "method": "GET",
+      "path": "/infopemda/"
+    },
+    {
+      "name": "kabKotaTransparansi",
+      "method": "GET",
+      "path": "/masterkabkota/transparansi",
+      "query": {
+        "idprovinsi": 82,
+        "status": "1",
+        "top": 10
+      }
+    },
+    {
+      "name": "simeriPendaftaran",
+      "method": "GET",
+      "path": "/simeri/pendaftaran",
+      "query": {
+        "objekbadanno": "DG1234AB"
+      }
+    },
+    {
+      "name": "reportMasterWpList",
+      "method": "GET",
+      "path": "{VITE_API_BASE_URL}/report/masterwp",
+      "query": {
+        "search": "DG1234AB"
+      }
+    },
+    {
+      "name": "reportMasterWpDetail",
+      "method": "GET",
+      "path": "{VITE_API_BASE_URL}/report/masterwp/{idwp}",
+      "pathParams": {
+        "idwp": 1001
+      }
+    }
+  ]
+}

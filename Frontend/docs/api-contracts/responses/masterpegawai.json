@@ -1,0 +1,24 @@
+{
+  "api": "masterpegawai",
+  "basePath": "/api/v1/masterpegawai",
+  "endpoints": [
+    {
+      "name": "listOrDetail",
+      "status": 200,
+      "body": {
+        "idpegawai": 10,
+        "idktp": 100,
+        "nip": "198001012006041001",
+        "nik": "8200000000000000",
+        "nama": "Nama Pegawai",
+        "idupt": 1,
+        "status": "1",
+        "jabatan": "Kepala UPTD",
+        "pangkat": "Pembina",
+        "golongan": "IV/a",
+        "uid": "pegawai-10",
+        "telepon": "08123456789"
+      }
+    }
+  ]
+}

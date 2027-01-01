@@ -1,0 +1,31 @@
+{
+  "api": "masterbendahara",
+  "basePath": "/api/v1/masterbendahara",
+  "endpoints": [
+    {
+      "name": "listOrDetail",
+      "status": 200,
+      "body": {
+        "idbend": 1,
+        "idpegawai": 10,
+        "idbank": 1,
+        "norek": "123456789",
+        "namarek": "Bendahara Penerimaan",
+        "jnsbend": "PENERIMA",
+        "status": "1",
+        "jabatan": "Bendahara",
+        "pangkat": "Penata",
+        "telepon": "08123456789",
+        "ket": "Aktif"
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ]
+}

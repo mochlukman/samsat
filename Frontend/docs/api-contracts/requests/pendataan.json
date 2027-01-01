@@ -1,0 +1,76 @@
+{
+  "api": "pendataan",
+  "basePath": "/api/v1/pendataan",
+  "endpoints": [
+    {
+      "name": "historyList",
+      "method": "GET",
+      "path": "",
+      "query": {
+        "id_wp": 1001,
+        "page": 1,
+        "limit": 10,
+        "sort": "tglpendataan",
+        "order": "desc"
+      }
+    },
+    {
+      "name": "flowList",
+      "method": "GET",
+      "path": "/flow"
+    },
+    {
+      "name": "antreanList",
+      "method": "GET",
+      "path": "/antrean",
+      "query": {
+        "nopol": "DG1234AB",
+        "is_match": false,
+        "luar_wilayah": false,
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "kendaraanDetail",
+      "method": "GET",
+      "path": "/kendaraan",
+      "query": {
+        "idwp": 1001
+      }
+    },
+    {
+      "name": "calculateTax",
+      "method": "POST",
+      "path": "/calculate",
+      "body": {
+        "idwp": 1001,
+        "idwpdata": 1001,
+        "kdflow": "1",
+        "is_luar_wilayah": false,
+        "is_match": true
+      }
+    },
+    {
+      "name": "save",
+      "method": "POST",
+      "path": "/",
+      "body": {
+        "idwp": 1001,
+        "idwpdata": 1001,
+        "kdflow": "1",
+        "spt": "SPT-001",
+        "is_luar_wilayah": false,
+        "masa_pajak_details": [
+          {
+            "awal": "2026-01-01",
+            "akhir": "2027-01-01",
+            "pajak": 500000,
+            "denda": 0,
+            "status": "CURRENT"
+          }
+        ]
+      }
+    }
+  ]
+}

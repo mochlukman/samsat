@@ -1,0 +1,84 @@
+{
+  "api": "transaksi-penagihan",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/transaksi-penagihan",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/",
+      "query": {
+        "nopol": "DG1234AB",
+        "nama_pemilik": "BUDI",
+        "status": "BELUM_TAGIH",
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "nopol": "DG 1234 AB",
+        "pemilik": "BUDI SANTOSO",
+        "nominal": 1250000,
+        "jatuh_tempo": "2026-02-01",
+        "status": "Belum Tagih"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Belum Tagih",
+        "nopol": "DG 1234 AB",
+        "pemilik": "BUDI SANTOSO",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "method": "PATCH",
+      "path": "/{id}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "pathParams": {
+        "id": 1
+      },
+      "body": {
+        "status": "Belum Tagih",
+        "nopol": "DG 1234 AB",
+        "pemilik": "BUDI SANTOSO",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{id}",
+      "pathParams": {
+        "id": 1
+      }
+    }
+  ]
+}

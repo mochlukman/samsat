@@ -1,0 +1,35 @@
+{
+  "columns": [
+    {
+      "key": "id",
+      "label": "No",
+      "align": "center"
+    },
+    {
+      "key": "nama",
+      "label": "Nama"
+    },
+    {
+      "key": "status",
+      "label": "Status",
+      "align": "center"
+    }
+  ],
+  "data": [
+    {
+      "id": 1,
+      "nama": "Data setup-running-text 1",
+      "status": "Aktif"
+    },
+    {
+      "id": 2,
+      "nama": "Data setup-running-text 2",
+      "status": "Aktif"
+    },
+    {
+      "id": 3,
+      "nama": "Data setup-running-text 3",
+      "status": "Non Aktif"
+    }
+  ]
+}

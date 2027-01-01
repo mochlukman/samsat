@@ -1,0 +1,76 @@
+{
+  "api": "masterkabkota",
+  "basePath": "/api/v1/masterkabkota",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "name": "dropdown",
+      "method": "GET",
+      "path": "/dropdown",
+      "query": {
+        "page": 1,
+        "limit": 20,
+        "search": "ternate"
+      }
+    },
+    {
+      "name": "getById",
+      "method": "GET",
+      "path": "/{idkabkota}",
+      "pathParams": {
+        "idkabkota": 1
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/",
+      "body": {
+        "idprovinsi": 82,
+        "nmkabkota": "KOTA TERNATE",
+        "akronim": "TTE",
+        "ibukota": "TERNATE",
+        "status": "1",
+        "bpkbid": "8201",
+        "kdkabkota": "8271",
+        "created_by": "admin",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "update",
+      "method": "PUT",
+      "path": "/{idkabkota}",
+      "pathParams": {
+        "idkabkota": 1
+      },
+      "body": {
+        "nmkabkota": "KOTA TERNATE",
+        "status": "1",
+        "updated_by": "admin"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{idkabkota}",
+      "pathParams": {
+        "idkabkota": 1
+      }
+    },
+    {
+      "name": "transparansi",
+      "method": "GET",
+      "path": "/transparansi",
+      "query": {
+        "idprovinsi": 82,
+        "status": "1",
+        "top": 10
+      }
+    }
+  ]
+}

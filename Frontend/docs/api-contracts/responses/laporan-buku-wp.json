@@ -1,0 +1,104 @@
+{
+  "api": "laporan-buku-wp",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/laporan-buku-wp",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "nik": "8200000000000000",
+              "pemilik": "BUDI SANTOSO",
+              "jumlah_kendaraan": 2,
+              "alamat": "Jl. Contoh",
+              "status": "Aktif"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "nik": "8200000000000000",
+          "pemilik": "BUDI SANTOSO",
+          "jumlah_kendaraan": 2,
+          "alamat": "Jl. Contoh",
+          "status": "Aktif"
+        }
+      }
+    },
+    {
+      "name": "export",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "file_name": "laporan-buku-wp-2026-01.pdf",
+          "mime_type": "application/pdf",
+          "download_url": "/api/v1/laporan-buku-wp/export?format=pdf"
+        }
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "nik",
+        "label": "NIK",
+        "font": "mono"
+      },
+      {
+        "key": "pemilik",
+        "label": "Pemilik"
+      },
+      {
+        "key": "jumlah_kendaraan",
+        "label": "Jumlah Kendaraan",
+        "align": "center"
+      },
+      {
+        "key": "alamat",
+        "label": "Alamat"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "nik": "8200000000000000",
+        "pemilik": "BUDI SANTOSO",
+        "jumlah_kendaraan": 2,
+        "alamat": "Jl. Contoh",
+        "status": "Aktif"
+      },
+      {
+        "id": 2,
+        "nik": "8200000000000001",
+        "pemilik": "SITI AMINAH",
+        "jumlah_kendaraan": 1,
+        "alamat": "Jl. Baru",
+        "status": "Aktif"
+      }
+    ]
+  }
+}

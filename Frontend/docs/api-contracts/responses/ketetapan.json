@@ -1,0 +1,79 @@
+{
+  "api": "ketetapan",
+  "basePath": "/api/v1/ketetapan",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "total": 1,
+          "page": 1,
+          "limit": 10,
+          "items": [
+            {
+              "idpenetapan": 701,
+              "idkohir": 9001,
+              "nokohir": "KOHIR-001",
+              "nopol": "DG 1234 AB",
+              "tnk": "2026",
+              "pemilik": "BUDI SANTOSO",
+              "jenis": "SEPEDA MOTOR",
+              "tglpenetapan": "2026-01-10",
+              "tgljatuhtempo": "2027-01-01",
+              "lokasi": "UPTD TERNATE",
+              "denda": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "idpenetapan": 701,
+          "idkohir": 9001,
+          "nokohir": "KOHIR-001",
+          "nopol": "DG 1234 AB",
+          "pemilik": "BUDI SANTOSO",
+          "tglpenetapan": "2026-01-10",
+          "tgljatuhtempo": "2027-01-01",
+          "tgldenda": null,
+          "tarifpajak": 500000,
+          "denda": 0,
+          "statbayar": "0",
+          "skp": "SKP-001",
+          "data_kendaraan": {
+            "jnskendid": "101",
+            "jnskend": "SEPEDA MOTOR",
+            "merk": "HONDA",
+            "tipe": "VARIO"
+          }
+        }
+      }
+    },
+    {
+      "name": "updateDenda",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "idpenetapan": 701,
+          "denda": 25000
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ]
+}

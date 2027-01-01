@@ -1,0 +1,116 @@
+{
+  "api": "pembayaran",
+  "basePath": "/api/v1/pembayaran",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "total": 1,
+          "page": 1,
+          "limit": 10,
+          "items": [
+            {
+              "idpenetapan": 701,
+              "idkohir": 9001,
+              "nokohir": "KOHIR-001",
+              "nopol": "DG 1234 AB",
+              "pemilik": "BUDI SANTOSO",
+              "jenis": "SEPEDA MOTOR",
+              "tgljatuhtempo": "2027-01-01",
+              "skp": "SKP-001",
+              "statbayar": "0",
+              "status": "BELUM BAYAR",
+              "validjr": "N",
+              "validpol": "N",
+              "lokasi": "UPTD TERNATE",
+              "noseri": null,
+              "kodebayar": null,
+              "kodentpd": null,
+              "hitung": "535000",
+              "idbank": "1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "idbayar": 801,
+          "kodebayar": "KB001",
+          "ntpd": "NTPD001",
+          "penyetor": "BUDI SANTOSO",
+          "idpenetapan": 701,
+          "idkohir": 9001,
+          "nokohir": "KOHIR-001",
+          "nopol": "DG 1234 AB",
+          "pemilik": "BUDI SANTOSO",
+          "pajakdetail": [
+            {
+              "tanggal": "2026-01-10",
+              "tbp": "TBP001",
+              "jenis": "PKB",
+              "pokok": 500000,
+              "denda": 0,
+              "noseri": "NS001"
+            }
+          ],
+          "total_bayar": 535000,
+          "statbayar": "0"
+        }
+      }
+    },
+    {
+      "name": "updateNoSeri",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "idbayar": 801,
+          "noseri": "NS001"
+        }
+      }
+    },
+    {
+      "name": "validasi",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "idpenetapan": 701,
+          "field": "validjr",
+          "value": "Y",
+          "validated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "process",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "idpenetapan": 701,
+          "kodebayar": "KB001",
+          "tglbayar": "2026-01-10",
+          "jmlbayar": 535000,
+          "statbayar": "1"
+        }
+      }
+    },
+    {
+      "name": "batal",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Pembayaran dibatalkan"
+      }
+    }
+  ]
+}

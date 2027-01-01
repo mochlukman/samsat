@@ -1,0 +1,149 @@
+{
+  "api": "kendaraan-pengesahan",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/kendaraan-pengesahan",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "nopol": "DG 7712 TF",
+              "pemilik": "MAYA LESTARI",
+              "tanggal_pengesahan": "2026-01-12",
+              "petugas": "OPERATOR 01",
+              "status": "Sah"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "nopol": "DG 7712 TF",
+          "pemilik": "MAYA LESTARI",
+          "tanggal_pengesahan": "2026-01-12",
+          "petugas": "OPERATOR 01",
+          "status": "Sah"
+        }
+      }
+    },
+    {
+      "name": "create",
+      "status": 201,
+      "body": {
+        "status": "success",
+        "message": "Created",
+        "data": {
+          "id": 1,
+          "nopol": "DG 7712 TF",
+          "pemilik": "MAYA LESTARI",
+          "tanggal_pengesahan": "2026-01-12",
+          "petugas": "OPERATOR 01",
+          "status": "Sah"
+        }
+      }
+    },
+    {
+      "name": "update",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "nopol": "DG 7712 TF",
+          "pemilik": "MAYA LESTARI",
+          "tanggal_pengesahan": "2026-01-12",
+          "petugas": "OPERATOR 01",
+          "status": "Sah",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "nopol": "DG 7712 TF",
+          "pemilik": "MAYA LESTARI",
+          "tanggal_pengesahan": "2026-01-12",
+          "petugas": "OPERATOR 01",
+          "status": "Sah",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "nopol",
+        "label": "No Polisi",
+        "font": "mono"
+      },
+      {
+        "key": "pemilik",
+        "label": "Pemilik"
+      },
+      {
+        "key": "tanggal_pengesahan",
+        "label": "Tanggal Pengesahan"
+      },
+      {
+        "key": "petugas",
+        "label": "Petugas"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "nopol": "DG 7712 TF",
+        "pemilik": "MAYA LESTARI",
+        "tanggal_pengesahan": "2026-01-12",
+        "petugas": "OPERATOR 01",
+        "status": "Sah"
+      },
+      {
+        "id": 2,
+        "nopol": "DG 9034 AM",
+        "pemilik": "RIDWAN SALEH",
+        "tanggal_pengesahan": "2026-01-14",
+        "petugas": "OPERATOR 02",
+        "status": "Sah"
+      }
+    ]
+  }
+}

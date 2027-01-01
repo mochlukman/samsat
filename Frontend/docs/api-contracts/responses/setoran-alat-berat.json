@@ -1,0 +1,149 @@
+{
+  "api": "setoran-alat-berat",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/setoran-alat-berat",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "no_setoran": "AB-2026-001",
+              "pemilik": "PT HALMAHERA MINING",
+              "jenis_alat": "Excavator",
+              "jumlah": 12500000,
+              "status": "Lunas"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "no_setoran": "AB-2026-001",
+          "pemilik": "PT HALMAHERA MINING",
+          "jenis_alat": "Excavator",
+          "jumlah": 12500000,
+          "status": "Lunas"
+        }
+      }
+    },
+    {
+      "name": "create",
+      "status": 201,
+      "body": {
+        "status": "success",
+        "message": "Created",
+        "data": {
+          "id": 1,
+          "no_setoran": "AB-2026-001",
+          "pemilik": "PT HALMAHERA MINING",
+          "jenis_alat": "Excavator",
+          "jumlah": 12500000,
+          "status": "Lunas"
+        }
+      }
+    },
+    {
+      "name": "update",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "no_setoran": "AB-2026-001",
+          "pemilik": "PT HALMAHERA MINING",
+          "jenis_alat": "Excavator",
+          "jumlah": 12500000,
+          "status": "Lunas",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "no_setoran": "AB-2026-001",
+          "pemilik": "PT HALMAHERA MINING",
+          "jenis_alat": "Excavator",
+          "jumlah": 12500000,
+          "status": "Lunas",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "no_setoran",
+        "label": "No Setoran",
+        "font": "mono"
+      },
+      {
+        "key": "pemilik",
+        "label": "Pemilik"
+      },
+      {
+        "key": "jenis_alat",
+        "label": "Jenis Alat"
+      },
+      {
+        "key": "jumlah",
+        "label": "Jumlah"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "no_setoran": "AB-2026-001",
+        "pemilik": "PT HALMAHERA MINING",
+        "jenis_alat": "Excavator",
+        "jumlah": 12500000,
+        "status": "Lunas"
+      },
+      {
+        "id": 2,
+        "no_setoran": "AB-2026-002",
+        "pemilik": "PT OBI NICKEL",
+        "jenis_alat": "Bulldozer",
+        "jumlah": 9800000,
+        "status": "Draft"
+      }
+    ]
+  }
+}

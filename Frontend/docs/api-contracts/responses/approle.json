@@ -1,0 +1,53 @@
+{
+  "api": "approle",
+  "basePath": "/api/v1/approle",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": [
+        {
+          "roleid": "00.",
+          "idapp": 1,
+          "role": "Dashboard",
+          "role_type": "menu",
+          "menuid": "dashboard",
+          "parentid": null,
+          "bantuan": null,
+          "link": "/homepage/dashboard",
+          "icon": "LayoutDashboard",
+          "kdlevel": 1,
+          "is_show": 1,
+          "created_at": "2026-01-01T00:00:00Z",
+          "created_by": "system",
+          "updated_at": "2026-01-02T00:00:00Z",
+          "updated_by": "admin"
+        }
+      ]
+    },
+    {
+      "name": "getByIdCreateUpdate",
+      "status": 200,
+      "body": {
+        "roleid": "10.01.",
+        "idapp": 1,
+        "role": "Setup Merk",
+        "role_type": "menu",
+        "menuid": "setup-merk",
+        "parentid": "10.",
+        "link": "/setup/setup-merk",
+        "icon": "Badge",
+        "kdlevel": 2,
+        "is_show": 1
+      }
+    },
+    {
+      "name": "remove",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ]
+}

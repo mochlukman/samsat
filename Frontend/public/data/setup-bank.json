@@ -1,0 +1,36 @@
+{
+  "columns": [
+    { "key": "id", "label": "No", "align": "center" },
+    { "key": "kode", "label": "Kode Bank" },
+    { "key": "nama", "label": "Nama Bank" },
+    { "key": "cabang", "label": "Cabang" },
+    { "key": "norek", "label": "No. Rekening" },
+    { "key": "status", "label": "Status", "align": "center" }
+  ],
+  "data": [
+    {
+      "id": 1,
+      "kode": "001",
+      "nama": "BANK JATIM",
+      "cabang": "SURABAYA UTAMA",
+      "norek": "0011000555",
+      "status": "Aktif"
+    },
+    {
+      "id": 2,
+      "kode": "002",
+      "nama": "BANK BRI",
+      "cabang": "KCU SURABAYA",
+      "norek": "1234567890",
+      "status": "Aktif"
+    },
+    {
+      "id": 3,
+      "kode": "003",
+      "nama": "BANK BNI",
+      "cabang": "GRAHA PANGERAN",
+      "norek": "0987654321",
+      "status": "Aktif"
+    }
+  ]
+}

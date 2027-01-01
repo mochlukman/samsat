@@ -1,0 +1,104 @@
+{
+  "api": "laporan-tunggakan",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/laporan-tunggakan",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "nopol": "DG 1234 AB",
+              "pemilik": "BUDI SANTOSO",
+              "tahun_tunggakan": 2,
+              "nominal": 1450000,
+              "status": "Belum Lunas"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "nopol": "DG 1234 AB",
+          "pemilik": "BUDI SANTOSO",
+          "tahun_tunggakan": 2,
+          "nominal": 1450000,
+          "status": "Belum Lunas"
+        }
+      }
+    },
+    {
+      "name": "export",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "file_name": "laporan-tunggakan-2026-01.pdf",
+          "mime_type": "application/pdf",
+          "download_url": "/api/v1/laporan-tunggakan/export?format=pdf"
+        }
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "nopol",
+        "label": "No Polisi",
+        "font": "mono"
+      },
+      {
+        "key": "pemilik",
+        "label": "Pemilik"
+      },
+      {
+        "key": "tahun_tunggakan",
+        "label": "Tahun Tunggakan",
+        "align": "center"
+      },
+      {
+        "key": "nominal",
+        "label": "Nominal"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "nopol": "DG 1234 AB",
+        "pemilik": "BUDI SANTOSO",
+        "tahun_tunggakan": 2,
+        "nominal": 1450000,
+        "status": "Belum Lunas"
+      },
+      {
+        "id": 2,
+        "nopol": "DG 7788 CL",
+        "pemilik": "SITI AMINAH",
+        "tahun_tunggakan": 1,
+        "nominal": 720000,
+        "status": "Belum Lunas"
+      }
+    ]
+  }
+}

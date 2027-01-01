@@ -1,0 +1,55 @@
+{
+  "api": "ketetapan",
+  "basePath": "/api/v1/ketetapan",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "",
+      "query": {
+        "nopol": "DG1234AB",
+        "idkohir": "9001",
+        "nokohir": "KOHIR-001",
+        "nomor_lama": "DG1234AB",
+        "nama_pemilik": "BUDI",
+        "alamat_pemilik": "Jl. Contoh",
+        "tglpenetapan": "2026-01-10",
+        "tgljatuhtempo": "2027-01-01",
+        "tglproses_awal": "2026-01-01",
+        "tglproses_akhir": "2026-01-31",
+        "is_match": false,
+        "page": 1,
+        "limit": 10
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{idpenetapan}/detail",
+      "pathParams": {
+        "idpenetapan": 701
+      }
+    },
+    {
+      "name": "updateDenda",
+      "method": "PATCH",
+      "path": "/{idpenetapan}",
+      "pathParams": {
+        "idpenetapan": 701
+      },
+      "body": {
+        "denda": 25000,
+        "tgldenda": "2026-02-01",
+        "keterangan": "Denda keterlambatan"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/{idpenetapan}",
+      "pathParams": {
+        "idpenetapan": 701
+      }
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "api": "setoran-bpp",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/setoran-bpp",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "no_bpp": "BPP-2026-001",
+              "bendahara": "Bendahara Penerimaan",
+              "tanggal": "2026-01-10",
+              "jumlah": 5350000,
+              "status": "Terbit"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "no_bpp": "BPP-2026-001",
+          "bendahara": "Bendahara Penerimaan",
+          "tanggal": "2026-01-10",
+          "jumlah": 5350000,
+          "status": "Terbit"
+        }
+      }
+    },
+    {
+      "name": "create",
+      "status": 201,
+      "body": {
+        "status": "success",
+        "message": "Created",
+        "data": {
+          "id": 1,
+          "no_bpp": "BPP-2026-001",
+          "bendahara": "Bendahara Penerimaan",
+          "tanggal": "2026-01-10",
+          "jumlah": 5350000,
+          "status": "Terbit"
+        }
+      }
+    },
+    {
+      "name": "update",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "no_bpp": "BPP-2026-001",
+          "bendahara": "Bendahara Penerimaan",
+          "tanggal": "2026-01-10",
+          "jumlah": 5350000,
+          "status": "Terbit",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "no_bpp": "BPP-2026-001",
+          "bendahara": "Bendahara Penerimaan",
+          "tanggal": "2026-01-10",
+          "jumlah": 5350000,
+          "status": "Terbit",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "no_bpp",
+        "label": "No BPP",
+        "font": "mono"
+      },
+      {
+        "key": "bendahara",
+        "label": "Bendahara"
+      },
+      {
+        "key": "tanggal",
+        "label": "Tanggal"
+      },
+      {
+        "key": "jumlah",
+        "label": "Jumlah"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "no_bpp": "BPP-2026-001",
+        "bendahara": "Bendahara Penerimaan",
+        "tanggal": "2026-01-10",
+        "jumlah": 5350000,
+        "status": "Terbit"
+      },
+      {
+        "id": 2,
+        "no_bpp": "BPP-2026-002",
+        "bendahara": "Bendahara Pembantu",
+        "tanggal": "2026-01-11",
+        "jumlah": 4125000,
+        "status": "Draft"
+      }
+    ]
+  }
+}

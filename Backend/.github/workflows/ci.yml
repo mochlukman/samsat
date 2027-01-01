@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  unit-test-and-deploy:
+    runs-on: ubuntu-latest
+    env:
+      FTP_HOST: "127.0.0.1"
+      FTP_PORT: "21"
+      FTP_USER: "CHANGE_ME"
+      FTP_PASSWORD: "CHANGE_ME"
+      FTP_TARGET_DIR: "samsat/api"
+    steps:
+      - name: Auto unit testing
+        uses: ./.github/actions/auto-unit-test
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ env.FTP_HOST }}
+          port: ${{ env.FTP_PORT }}
+          username: ${{ env.FTP_USER }}
+          password: ${{ env.FTP_PASSWORD }}
+          server-dir: ${{ env.FTP_TARGET_DIR }}
+          local-dir: ./

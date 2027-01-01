@@ -1,0 +1,135 @@
+{
+  "api": "setoran-pajak",
+  "basePath": "/api/v1/setoran-pajak",
+  "endpoints": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "",
+      "query": {
+        "page": 1,
+        "limit": 10,
+        "tahun": 2026,
+        "idupt": 1,
+        "sort_by": "tglsts",
+        "sort_dir": "desc",
+        "nosts": "STS-001",
+        "penyetor": "BUDI",
+        "tglsts": "2026-01-10",
+        "kdrek": "4.1.01",
+        "is_match": false
+      }
+    },
+    {
+      "name": "bendahara",
+      "method": "GET",
+      "path": "/bendahara",
+      "query": {
+        "idbend": 1,
+        "nama": "Bendahara"
+      }
+    },
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "",
+      "body": {
+        "tglsts": "2026-01-10",
+        "keterangan": "Setoran harian",
+        "idupt": 1,
+        "idbend": 1
+      }
+    },
+    {
+      "name": "detail",
+      "method": "GET",
+      "path": "/{idsts}/detail",
+      "pathParams": {
+        "idsts": 1
+      }
+    },
+    {
+      "name": "availablePayments",
+      "method": "GET",
+      "path": "/{idsts}/available-payments",
+      "pathParams": {
+        "idsts": 1
+      },
+      "query": {
+        "tglbayar": "2026-01-10"
+      }
+    },
+    {
+      "name": "saveDetailsBulk",
+      "method": "POST",
+      "path": "/{idsts}/detail",
+      "pathParams": {
+        "idsts": 1
+      },
+      "body": {
+        "items": [
+          {
+            "idjnsd": 1,
+            "nilaists": 535000,
+            "idbayar": 801
+          }
+        ]
+      }
+    },
+    {
+      "name": "updateHeader",
+      "method": "PUT",
+      "path": "/{idsts}",
+      "pathParams": {
+        "idsts": 1
+      },
+      "body": {
+        "tglsts": "2026-01-10",
+        "keterangan": "Setoran harian revisi",
+        "idupt": 1,
+        "idbend": 1
+      }
+    },
+    {
+      "name": "deleteHeader",
+      "method": "DELETE",
+      "path": "/{idsts}",
+      "pathParams": {
+        "idsts": 1
+      }
+    },
+    {
+      "name": "updateDetailLine",
+      "method": "PUT",
+      "path": "/{idsts}/detail/{idstsdet}",
+      "pathParams": {
+        "idsts": 1,
+        "idstsdet": 11
+      },
+      "body": {
+        "idrekd": 1,
+        "nilaists": 535000,
+        "jenis": "PKB"
+      }
+    },
+    {
+      "name": "pegawai",
+      "method": "GET",
+      "path": "/pegawai"
+    },
+    {
+      "name": "cetak",
+      "method": "GET",
+      "path": "/{idsts}/cetak",
+      "pathParams": {
+        "idsts": 1
+      },
+      "query": {
+        "format": "sts",
+        "user_signature_name": "Nama Pejabat",
+        "user_signature_nip": "198001012006041001",
+        "is_add_an": true
+      }
+    }
+  ]
+}

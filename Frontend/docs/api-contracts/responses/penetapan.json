@@ -1,0 +1,75 @@
+{
+  "api": "penetapan",
+  "basePath": "/api/v1/penetapan",
+  "endpoints": [
+    {
+      "name": "pendingList",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "total": 1,
+          "page": 1,
+          "limit": 10,
+          "items": [
+            {
+              "idpendataan": 501,
+              "idwpdata": 1001,
+              "nopol": "DG 1234 AB",
+              "pemilik": "BUDI SANTOSO",
+              "wilayah": "KOTA TERNATE",
+              "masaawal": "2026-01-01",
+              "masaakhir": "2027-01-01",
+              "tglpendataan": "2026-01-10",
+              "uptd": "UPTD TERNATE"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "idpendataan": 501,
+          "idwpdata": 1001,
+          "nopol": "DG 1234 AB",
+          "spt": "SPT-001",
+          "kdflow": "1",
+          "namabadan": "BUDI SANTOSO",
+          "alamat": "Jl. Contoh",
+          "data_kendaraan": {
+            "jnskendid": "101",
+            "merk": "HONDA",
+            "tipe": "VARIO"
+          },
+          "pajakprovinsi": {
+            "pkb": 500000,
+            "totalprovinsi": 500000,
+            "totalopsen": 0,
+            "grandtotal": 500000
+          },
+          "pajakpokok": {
+            "pokokpkb": 500000,
+            "pokokswdkljj": 35000,
+            "total": 535000
+          }
+        }
+      }
+    },
+    {
+      "name": "process",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "idpenetapan": 701,
+          "idkohir": 9001,
+          "nokohir": "KOHIR-001"
+        }
+      }
+    }
+  ]
+}

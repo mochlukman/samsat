@@ -1,0 +1,148 @@
+{
+  "api": "setoran-realisasi",
+  "integrationStatus": "not_integrated",
+  "basePath": "/api/v1/setoran-realisasi",
+  "endpoints": [
+    {
+      "name": "list",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "items": [
+            {
+              "id": 1,
+              "uptd": "UPTD TERNATE",
+              "target": 100000000,
+              "realisasi": 78500000,
+              "persen": 78.5,
+              "status": "On Track"
+            }
+          ],
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "detail",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "data": {
+          "id": 1,
+          "uptd": "UPTD TERNATE",
+          "target": 100000000,
+          "realisasi": 78500000,
+          "persen": 78.5,
+          "status": "On Track"
+        }
+      }
+    },
+    {
+      "name": "create",
+      "status": 201,
+      "body": {
+        "status": "success",
+        "message": "Created",
+        "data": {
+          "id": 1,
+          "uptd": "UPTD TERNATE",
+          "target": 100000000,
+          "realisasi": 78500000,
+          "persen": 78.5,
+          "status": "On Track"
+        }
+      }
+    },
+    {
+      "name": "update",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "uptd": "UPTD TERNATE",
+          "target": 100000000,
+          "realisasi": 78500000,
+          "persen": 78.5,
+          "status": "On Track",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "partialUpdate",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Updated",
+        "data": {
+          "id": 1,
+          "uptd": "UPTD TERNATE",
+          "target": 100000000,
+          "realisasi": 78500000,
+          "persen": 78.5,
+          "status": "On Track",
+          "updated_by": "admin"
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Deleted"
+      }
+    }
+  ],
+  "dummyData": {
+    "columns": [
+      {
+        "key": "id",
+        "label": "No",
+        "align": "center"
+      },
+      {
+        "key": "uptd",
+        "label": "UPTD"
+      },
+      {
+        "key": "target",
+        "label": "Target"
+      },
+      {
+        "key": "realisasi",
+        "label": "Realisasi"
+      },
+      {
+        "key": "persen",
+        "label": "Persen"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "align": "center"
+      }
+    ],
+    "data": [
+      {
+        "id": 1,
+        "uptd": "UPTD TERNATE",
+        "target": 100000000,
+        "realisasi": 78500000,
+        "persen": 78.5,
+        "status": "On Track"
+      },
+      {
+        "id": 2,
+        "uptd": "UPTD SOFIFI",
+        "target": 80000000,
+        "realisasi": 45200000,
+        "persen": 56.5,
+        "status": "Perlu Perhatian"
+      }
+    ]
+  }
+}
