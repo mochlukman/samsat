@@ -1,12 +1,19 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
+
+KdmerkValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^.{2}$"),
+]
+NmmerkValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30),
+]
 
 
 class MasterMerkCreate(BaseModel):
-    kdmerk: Optional[str] = None
-    nmmerk: str
+    kdmerk: KdmerkValue
+    nmmerk: NmmerkValue
     keterangan: Optional[str] = None
     status: Optional[str] = None
     created_by: Optional[str] = None
@@ -14,8 +21,8 @@ class MasterMerkCreate(BaseModel):
 
 
 class MasterMerkUpdate(BaseModel):
-    kdmerk: Optional[str] = None
-    nmmerk: Optional[str] = None
+    kdmerk: KdmerkValue | None = None
+    nmmerk: NmmerkValue | None = None
     keterangan: Optional[str] = None
     status: Optional[str] = None
     updated_by: Optional[str] = None

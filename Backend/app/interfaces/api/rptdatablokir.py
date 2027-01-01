@@ -1,11 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
 from sqlalchemy import text
+from sqlalchemy.orm import Session
+
 from app.core.database import SessionLocal
+from app.interfaces.api.appuser import get_current_appuser
+from app.interfaces.api.regional_access import report_area
 
 router = APIRouter(
     prefix="/api/v1/report/datablokir",
-    tags=["rptdatablokir"]
+    tags=["rptdatablokir"],
 )
 
 
@@ -19,76 +22,54 @@ def get_db():
 
 @router.get("/")
 def get_datablokir_report(
-    periode: int | None = Query(None, description="Filter tahun waktu Blokir"),
-    jnskendid: str | None = Query(None, description="Filter jenis kendaraan"),
-    roda: int | None = Query(None, description="Filter jumlah roda (Roda 2 atau Roda 4)"),
-    idkabkota: int | None = Query(None, description="Filter wilayah"),
-    limit: int | None = Query(None, description="Jumlah data"),
-    db: Session = Depends(get_db)
+    p_idbuat: int = Query(..., ge=1, description="ID pegawai pembuat/penandatangan"),
+    p_bln: int = Query(0, ge=0, le=12, description="Nomor bulan blokir; 0 untuk tahun berjalan sampai bulan ini"),
+    p_thn: int = Query(..., ge=1900, le=2200, description="Tahun tanggal blokir"),
+    p_idkabkota: int | None = Query(None, description="ID Kabupaten/Kota"),
+    p_idkecamatan: int | None = Query(None, description="ID Kecamatan"),
+    p_idkelurahan: int | None = Query(None, description="ID Kelurahan"),
+    p_kdplat: str | None = Query(None, min_length=1, max_length=1, description="Filter TNK plat: H/K/M (NULL=semua)"),
+    p_idmerk: int | None = Query(None, description="Filter ID Merk kendaraan (NULL=semua)"),
+    p_roda: int | None = Query(None, description="Filter roda: 2 atau 4 (NULL=semua)"),
+    p_jnskendid: str | None = Query(None, description="Filter jenis kendaraan (NULL=semua)"),
+    user=Depends(get_current_appuser),
+    db: Session = Depends(get_db),
 ):
+    p_idkabkota = report_area(user, p_idkabkota, induk=True)
     try:
-        query = """
-        SELECT 
-            e.roda,
-            a.objekbadanno AS nopolisi,
-            a.jnskendid,
-            'Kendaraan ' || COALESCE(RTRIM(a.jnskendid)) || ' ' || COALESCE(RTRIM(d.jnskend)) AS groupjeniskend,
-	        a.idkabkokta,
-            CASE 
-                WHEN a.kdplat = 'H' THEN 'Pribadi'
-                WHEN a.kdplat = 'M' THEN 'Pemerintah'
-                ELSE 'Umum'
-            END AS tnk,
-            a.namabadan AS namapemilik,
-            'Kec ' || RTRIM(b.nmkecamatan) || ', ' || COALESCE(RTRIM(a.alamat),'') AS alamat,
-            a.nobpkb,
-            c.nmmerk as merk,
-			a.tahunbuat as tahun,
-            (select namatarif from mastertarif m where a.tipe=m.tipe and a.tahunbuat=m.thnbuat limit 1) as tipe,
-            a.norangka,
-            a.nomesin,
-            a.warna,
-            a.sdstnk, 
-            a.tglblokir
-        FROM masterwp a
-        LEFT JOIN masterkecamatan b 
-            ON a.idkecamatan = b.idkecamatan
-        LEFT JOIN mastermerk c
-			ON a.idmerk=c.idmerk
-        LEFT OUTER JOIN jnskendaraan d 
-			ON a.jnskendid=D.jnskendid
-        LEFT JOIN jnsjr e
-			ON d.jnsjrid=e.jnsjrid
-        WHERE 1=1 AND tglblokir is not null
-        """
-
-        params = {}
-
-        if periode:
-            query += " AND EXTRACT(YEAR FROM a.tglblokir) = :periode"
-            params["periode"] = periode
-
-        if jnskendid:
-            query += " AND a.jnskendid = :jnskendid"
-            params["jnskendid"] = jnskendid
-            
-        if roda is not None:
-            query += " AND e.roda = :roda"
-            params["roda"] = roda
-
-        if idkabkota:
-            query += " AND a.idkabkokta = :idkabkota"
-            params["idkabkota"] = idkabkota
-
-        query += " ORDER BY a.tahunbuat DESC LIMIT :limit"
-        params["limit"] = limit
-
-        result = db.execute(text(query), params)
-
-        return [dict(row._mapping) for row in result]
-
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Database Error: {str(e)}"
+        result = db.execute(
+            text("""
+                SELECT *
+                FROM public.sp_induk_blokir(
+                    :p_idbuat,
+                    :p_bln,
+                    :p_thn,
+                    :p_idkabkota,
+                    :p_idkecamatan,
+                    :p_idkelurahan,
+                    :p_kdplat,
+                    :p_idmerk,
+                    :p_roda,
+                    :p_jnskendid
+                )
+            """),
+            {
+                "p_idbuat": p_idbuat,
+                "p_idkecamatan": p_idkecamatan,
+                "p_idkelurahan": p_idkelurahan,
+                "p_idkabkota": p_idkabkota,
+                "p_kdplat": p_kdplat,
+                "p_idmerk": p_idmerk,
+                "p_roda": p_roda,
+                "p_jnskendid": p_jnskendid,
+                "p_thn": p_thn,
+                "p_bln": p_bln,
+            },
         )
+        return [dict(row) for row in result.mappings().all()]
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Database Error: {str(e)}")

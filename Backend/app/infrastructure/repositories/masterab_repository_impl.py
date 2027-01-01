@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.infrastructure.repositories.master_checks import check_equipment_edit, merged
 from app.domain.entities.masterab import MasterAb
 from app.domain.repositories.masterab_repository import MasterAbRepository
 from app.infrastructure.orm.models import MasterAb as MasterAbModel
@@ -27,6 +28,8 @@ class MasterAbRepositoryImpl(MasterAbRepository):
         db_master_ab = self.get_by_id(idab)
         if not db_master_ab:
             return None
+
+        check_equipment_edit(merged(db_master_ab, master_ab))
 
         for key, value in master_ab.__dict__.items():
             if key == "idab":

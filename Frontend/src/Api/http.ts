@@ -24,9 +24,9 @@ export const handleUnauthorized = () => {
   if (typeof window === 'undefined' || unauthorizedHandled) return
   unauthorizedHandled = true
 
-  window.localStorage.removeItem(USER_STORAGE_KEY)
-  window.localStorage.removeItem(TOKEN_STORAGE_KEY)
-  window.localStorage.removeItem(TOKEN_TYPE_STORAGE_KEY)
+  window.sessionStorage.removeItem(USER_STORAGE_KEY)
+  window.sessionStorage.removeItem(TOKEN_STORAGE_KEY)
+  window.sessionStorage.removeItem(TOKEN_TYPE_STORAGE_KEY)
   clearStoredAccess()
   window.sessionStorage.setItem('samsat-session-expired', '1')
 
@@ -69,7 +69,8 @@ export const apiFetchJson = async <T>(
   const headers = new Headers(options?.headers ?? undefined)
 
   if (!headers.has('Accept')) headers.set('Accept', 'application/json')
-  if (options?.body && !headers.has('Content-Type')) {
+  const isFormDataBody = typeof FormData !== 'undefined' && options?.body instanceof FormData
+  if (options?.body && !isFormDataBody && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
 
@@ -80,6 +81,7 @@ export const apiFetchJson = async <T>(
 
   const response = await fetch(url, {
     ...options,
+    credentials: 'include',
     headers,
   })
 

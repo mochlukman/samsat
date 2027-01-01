@@ -1,12 +1,28 @@
 from datetime import datetime
-from typing import Optional
+from typing import Annotated, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints, model_validator
+
+KodekioskValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9](?:\.[0-9]{2}){0,2}\.?$"),
+]
+DatakioskValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+]
 
 
-class MasterKioskCreate(BaseModel):
-    kodekiosk: str
-    datakiosk: str
+class KioskRequest(BaseModel):
+    @model_validator(mode="after")
+    def check_code_level(self):
+        if self.kodekiosk and self.level is not None:
+            if str(len(self.kodekiosk.rstrip(".").split("."))) != self.level:
+                raise ValueError("Jumlah bagian kode tidak sesuai level kiosk.")
+        return self
+
+
+class MasterKioskCreate(KioskRequest):
+    kodekiosk: KodekioskValue
+    datakiosk: DatakioskValue
     level: str
     status: str
     idparent: Optional[int] = None
@@ -14,9 +30,9 @@ class MasterKioskCreate(BaseModel):
     updated_by: Optional[str] = None
 
 
-class MasterKioskUpdate(BaseModel):
-    kodekiosk: Optional[str] = None
-    datakiosk: Optional[str] = None
+class MasterKioskUpdate(KioskRequest):
+    kodekiosk: KodekioskValue | None = None
+    datakiosk: DatakioskValue | None = None
     level: Optional[str] = None
     status: Optional[str] = None
     idparent: Optional[int] = None

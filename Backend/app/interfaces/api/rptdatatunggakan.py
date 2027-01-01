@@ -1,7 +1,11 @@
+from datetime import date
+from app.interfaces.api.periode_induk import periode_induk
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from app.core.database import SessionLocal
+from app.interfaces.api.appuser import get_current_appuser
+from app.interfaces.api.regional_access import report_area
 
 router = APIRouter(
     prefix="/api/v1/report/datatunggakan",
@@ -19,7 +23,7 @@ def get_db():
 
 @router.get("/")
 def get_datatunggakan_report(
-    periode: int | None = Query(None, description="Filter tahun pembuatan kendaraan"),
+    periode: int | None = Query(None, description="Batas tahun tunggakan"),
     akhirskp: str | None = Query(None, description="Alias periode dari frontend"),
     jnskendid: str | None = Query(None, description="Filter jenis kendaraan"),
     roda: int | None = Query(None, description="Filter jumlah roda (Roda 2 atau Roda 4)"),
@@ -30,8 +34,11 @@ def get_datatunggakan_report(
     idkelurahan: int | None = Query(None, description="Filter kelurahan"),
     rekap: bool = Query(False, description="Tampilkan rekapitulasi"),
     limit: int | None = Query(None, description="Filter Data yang ditampilkan"),
+    rentang: tuple = Depends(periode_induk),
+    user=Depends(get_current_appuser),
     db: Session = Depends(get_db)
 ):
+    idkabkota = report_area(user, idkabkota, induk=True)
     try:
         selected_year = periode
         if selected_year is None and akhirskp:
@@ -40,117 +47,37 @@ def get_datatunggakan_report(
             except ValueError:
                 selected_year = None
 
-        select_clause = """
-        SELECT
-            EXTRACT(YEAR FROM a.masaakhir)::int AS tahuntunggakan,
-            COALESCE(jr.keterangan, e.jnskend, '-') AS kelompokkendaraan,
-            COUNT(*) AS fisik,
-            SUM(COALESCE(a.dendapkb, 0)) AS dendapkb,
-            SUM(COALESCE(a.pokokpkb, 0)) AS pokokpkb,
-            SUM(COALESCE(a.dendapkb, 0) + COALESCE(a.pokokpkb, 0)) AS pkb,
-            SUM(COALESCE(a.pokokswd, 0)) AS swdkljj
-        """ if rekap else """
-        SELECT
-            g.roda,
-            EXTRACT(YEAR FROM a.masaakhir)::int AS tahuntunggakan,
-            b.objekbadanno AS nopolisi,
-            b.jnskendid,
-            COALESCE(jr.keterangan, e.jnskend, '-') AS kelompokkendaraan,
-            'Kendaraan ' || COALESCE(RTRIM(b.jnskendid), '') || ' ' || COALESCE(RTRIM(e.jnskend), '') AS groupjeniskend,
-            b.idkabkokta,
-            CASE
-                WHEN b.kdplat = 'H' THEN 'Pribadi'
-                WHEN b.kdplat = 'M' THEN 'Pemerintah'
-                ELSE 'Umum'
-            END AS tnk,
-            b.namabadan AS namapemilik,
-            'Kec ' || RTRIM(c.nmkecamatan) || ', ' || COALESCE(RTRIM(b.alamat),'') AS alamat,
-            b.nobpkb,
-            d.nmmerk AS merk,
-            (SELECT namatarif FROM mastertarif m WHERE b.tipe = m.tipe AND b.tahunbuat = m.thnbuat LIMIT 1) AS tipe,
-            b.tahunbuat AS tahun,
-            b.telepon,
-            b.notelppemilik,
-            b.norangka,
-            b.nomesin,
-            b.warna,
-            f.nama AS petugaspenagih,
-            a.pokokpkb AS pokokpkb,
-            a.dendapkb AS dendapkb,
-            a.pokokswd AS swdkljj,
-            b.sdstnk AS sdstnk,
-            a.masaakhir AS pajaksd
-        """
-
-        query = """
-        {select_clause}
-        FROM transpenagihan a
-		LEFT JOIN masterwp b
-			ON a.idwp=b.idwp
-        LEFT JOIN masterkecamatan c 
-            ON b.idkecamatan = c.idkecamatan
-		LEFT JOIN mastermerk d
-			ON b.idmerk=d.idmerk
-        LEFT OUTER JOIN jnskendaraan e 
-			ON b.jnskendid=e.jnskendid
-		LEFT OUTER JOIN masterpegawai f
-			ON a.petugas=f.idpegawai
-        LEFT OUTER JOIN jnsjr g
-			ON e.jnsjrid=g.jnsjrid
-        LEFT OUTER JOIN jnsjr jr
-            ON e.jnsjrid=jr.jnsjrid
-        WHERE 1=1 
-        """.format(select_clause=select_clause)
-
-        params = {}
-
-        if selected_year:
-            query += " AND EXTRACT(YEAR FROM a.masaakhir)::int <= :periode"
-            params["periode"] = selected_year
-
-        if jnskendid:
-            query += " AND b.jnskendid = :jnskendid"
-            params["jnskendid"] = jnskendid
-            
-        if roda is not None:
-            query += " AND g.roda = :roda"
-            params["roda"] = roda
-
-        if kodeplat:
-            query += " AND b.kdplat = :kodeplat"
-            params["kodeplat"] = kodeplat
-
-        if idmerk:
-            query += " AND b.idmerk = :idmerk"
-            params["idmerk"] = idmerk
-
-        if idkabkota:
-            query += " AND b.idkabkokta = :idkabkota"
-            params["idkabkota"] = idkabkota
-
-        if idkecamatan:
-            query += " AND b.idkecamatan = :idkecamatan"
-            params["idkecamatan"] = idkecamatan
-
-        if idkelurahan:
-            query += " AND b.idkelurahan = :idkelurahan"
-            params["idkelurahan"] = idkelurahan
-
-        if rekap:
-            query += """
-            GROUP BY EXTRACT(YEAR FROM a.masaakhir)::int, COALESCE(jr.keterangan, e.jnskend, '-')
-            ORDER BY EXTRACT(YEAR FROM a.masaakhir)::int, COALESCE(jr.keterangan, e.jnskend, '-')
-            """
-        else:
-            query += " ORDER BY EXTRACT(YEAR FROM a.masaakhir)::int, b.objekbadanno"
-
-        if limit:
-            query += " LIMIT :limit"
-            params["limit"] = limit
-
-        result = db.execute(text(query), params)
-
-        return [dict(row._mapping) for row in result]
+        sampai = rentang[1]
+        if sampai is None and selected_year:
+            sampai = date(selected_year + 1, 1, 1)
+        function_name = "sp_datatunggakan_rekap_tnk_sampai" if rekap else "sp_datatunggakan_sampai"
+        result = db.execute(
+            text(f"""
+                SELECT * FROM public.{function_name}(
+                    CAST(:sampai AS date),
+                    CAST(:jnskendid AS text),
+                    CAST(:roda AS integer),
+                    CAST(:kodeplat AS text),
+                    CAST(:idmerk AS bigint),
+                    CAST(:idkabkota AS bigint),
+                    CAST(:idkecamatan AS bigint),
+                    CAST(:idkelurahan AS bigint),
+                    CAST(:limit AS integer)
+                )
+            """),
+            {
+                "sampai": sampai,
+                "jnskendid": jnskendid or None,
+                "roda": roda,
+                "kodeplat": kodeplat or None,
+                "idmerk": idmerk or None,
+                "idkabkota": idkabkota or None,
+                "idkecamatan": idkecamatan or None,
+                "idkelurahan": idkelurahan or None,
+                "limit": limit or None,
+            },
+        )
+        return [dict(row) for row in result.mappings().all()]
 
     except Exception as e:
         raise HTTPException(

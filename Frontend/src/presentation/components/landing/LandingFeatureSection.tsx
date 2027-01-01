@@ -1,9 +1,10 @@
-import { Globe, ShieldCheck, Truck, Zap } from 'lucide-react'
+import { Globe, ShieldCheck, Truck, Car } from 'lucide-react'
+import { REGION_NAME } from '../../../shared/config/env'
 
 const features = [
   {
     icon: <Globe />,
-    title: 'E-Samsat Maluku Utara',
+    title: `E-Samsat ${REGION_NAME}`,
     desc: 'Pembayaran pajak via ATM/Mobile Banking.',
   },
   {
@@ -12,7 +13,7 @@ const features = [
     desc: 'Layanan jemput bola ke berbagai daerah.',
   },
   {
-    icon: <Zap />,
+    icon: <Car />,
     title: 'Drive Thru',
     desc: 'Bayar pajak cepat tanpa turun kendaraan.',
   },
@@ -33,34 +34,27 @@ export const LandingFeatureSection = ({
   return (
     <section
       id="layanan"
-      className={`py-16 transition-colors ${
+      className={`py-10 md:py-14 ${
         isDarkMode ? 'bg-slate-800/50' : 'bg-gray-50'
       }`}
     >
       <div className="max-w-7xl mx-auto px-6">
-        <div className="text-center mb-12">
+        <div className="mb-7">
           <h2
             className={`text-2xl font-bold mb-2 ${
               isDarkMode ? 'text-white' : 'text-slate-900'
             }`}
           >
-            Layanan Unggulan
+            Layanan SAMSAT {REGION_NAME}
           </h2>
-          <p className={isDarkMode ? 'text-slate-400' : 'text-gray-500'}>
-            Inovasi pelayanan untuk kemudahan masyarakat Maluku Utara
-          </p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-9">
           {features.map((feat) => (
             <div
               key={feat.title}
-              className={`p-6 rounded-xl border transition-all hover:shadow-md ${
-                isDarkMode
-                  ? 'bg-slate-800 border-slate-700 hover:border-slate-600'
-                  : 'bg-white border-slate-200 hover:border-blue-200'
-              }`}
+              className="grid grid-cols-[auto_1fr] gap-x-4 content-start"
             >
-              <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center mb-4">
+              <div aria-hidden="true" className="row-span-2 text-blue-700">
                 {feat.icon}
               </div>
               <h3

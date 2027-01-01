@@ -35,3 +35,11 @@ class JnsMilikRepository(ABC):
     @abstractmethod
     def delete(self, kdmilik: str) -> bool:
         pass
+
+    @abstractmethod
+    def get_by_milik(self, milik: str) -> Optional[JnsMilik]:
+        pass
+
+    @abstractmethod
+    def get_by_bpkpid(self, bpkpid: int) -> Optional[JnsMilik]:
+        pass

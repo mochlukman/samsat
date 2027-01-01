@@ -1,7 +1,8 @@
-from sqlalchemy import String, cast, or_
+from sqlalchemy import String, cast, delete, or_
+from app.core.session_store import APPUSER_SESSIONS, LoginSession
 from sqlalchemy.orm import Session
-from app.domain.entities.appuser import AppUser
-from app.domain.entities.appuser import AppUserRead
+from datetime import timedelta
+from app.domain.entities.appuser import AppUser, AppUserRead
 from app.domain.repositories.appuser_repository import AppUserRepository
 from app.infrastructure.orm.models import AppUser as AppUserModel
 from app.infrastructure.orm.models import AppGroupUser as AppGroupUserModel
@@ -26,7 +27,6 @@ class AppUserRepositoryImpl(AppUserRepository):
             "userid": AppUserModel.userid,
             "idupt": AppUserModel.idupt,
             "kdtahap": AppUserModel.kdtahap,
-            "pwd": AppUserModel.pwd,
             "idpeg": AppUserModel.idpeg,
             "kdgroup": AppGroupUserModel.nmgroup,
             "nik": AppUserModel.nik,
@@ -58,6 +58,7 @@ class AppUserRepositoryImpl(AppUserRepository):
         search_key: str | None = None,
         search_value: str | None = None,
         is_match: bool = False,
+        userid: str | None = None,
     ) -> list[AppUserRead]:
         query = (
             self.db.query(AppUserModel)
@@ -66,6 +67,8 @@ class AppUserRepositoryImpl(AppUserRepository):
             .outerjoin(MasterUptModel, AppUserModel.idupt == MasterUptModel.idupt)
             .outerjoin(MasterKabKotaModel, MasterUptModel.idkabkota == MasterKabKotaModel.idkabkota)
         )
+        if userid is not None:
+            query = query.filter(AppUserModel.userid == userid)
         query = self._apply_search(query, search_key, search_value, is_match)
         rows = (
             query.add_columns(
@@ -92,16 +95,29 @@ class AppUserRepositoryImpl(AppUserRepository):
             .add_columns(
                 MasterPegawaiModel.nama.label("pegawai_nama"),
                 MasterKabKotaModel.nmkabkota.label("nmkabkota"),
+                MasterKabKotaModel.idkabkota.label("idkabkota"),
             )
             .filter(AppUserModel.userid == userid)
             .first()
         )
         if not row:
             return None
-        user, pegawai_nama, nmkabkota = row
+        user, pegawai_nama, nmkabkota, idkabkota = row
         setattr(user, "pegawai_nama", pegawai_nama)
         setattr(user, "nmkabkota", nmkabkota)
+        setattr(user, "idkabkota", idkabkota)
         return user
+
+    def issue_session(self, userid: str, password_hash: str, ttl: timedelta) -> str | None:
+        # Serialize session issuance with concurrent credential changes.
+        user = self.db.query(AppUserModel.userid).filter(
+            AppUserModel.userid == userid, AppUserModel.pwd == password_hash,
+        ).with_for_update().first()
+        if not user:
+            return None
+        token = APPUSER_SESSIONS.issue(self.db, userid, ttl)
+        self.db.commit()
+        return token
 
     def create(self, app_user: AppUser) -> AppUserRead:
         db_user = AppUserModel(**app_user.__dict__)
@@ -121,6 +137,8 @@ class AppUserRepositoryImpl(AppUserRepository):
             if value is not None:
                 setattr(db_user, key, value)
 
+        self.db.flush()
+        self.db.execute(delete(LoginSession).where(LoginSession.userid == userid))
         self.db.commit()
         self.db.refresh(db_user)
         return self.get_by_id(userid) or db_user
@@ -130,5 +148,7 @@ class AppUserRepositoryImpl(AppUserRepository):
         if not db_user:
             return False
         self.db.delete(db_user)
+        self.db.flush()
+        self.db.execute(delete(LoginSession).where(LoginSession.userid == userid))
         self.db.commit()
         return True

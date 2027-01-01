@@ -1,16 +1,15 @@
-from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Optional
+from pydantic import BaseModel, Field
 
 
-@dataclass
-class MasterWp:
+class MasterWp(BaseModel):
     idwp: Optional[int]
-    objekbadanno: str
-    namabadan: str
+    objekbadanno: Optional[str] = None
+    namabadan: Optional[str] = None
     insidentil: Optional[str]
-    nopollama: str
-    kdplat: str
+    nopollama: Optional[str] = None
+    kdplat: Optional[str] = None
     idgroupusaha: Optional[str] = None
     kodepolisi: Optional[str] = None
     kodelokasi: Optional[str] = None

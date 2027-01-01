@@ -1,5 +1,6 @@
+import { vehicleAllowed, type VehicleAction } from "../../shared/auth/vehicle";
 import type { ComponentType, ReactNode } from "react";
-import { createElement, useEffect, useMemo, useState } from "react";
+import { createElement, useCallback, useEffect, useMemo, useState } from "react";
 import { Outlet, matchPath, useLocation, useNavigate } from "react-router-dom";
 import { Truck } from "lucide-react";
 import * as LucideIcons from "lucide-react";
@@ -102,6 +103,11 @@ const getPageHeaderOverride = (pathname: string): PageHeaderOverride | null => {
       pageTitle: "Form Master Kendaraan",
     },
     {
+      pattern: "/kendaraan/kendaraan-master/detail/:idwp",
+      moduleLabel: "Kendaraan",
+      pageTitle: "Detail Master Kendaraan",
+    },
+    {
       pattern: "/kendaraan/kendaraan-master/edit/:idwp",
       moduleLabel: "Kendaraan",
       pageTitle: "Edit Master Kendaraan",
@@ -157,9 +163,39 @@ const getPageHeaderOverride = (pathname: string): PageHeaderOverride | null => {
       pageTitle: "Form Penetapan",
     },
     {
+      pattern: "/transaksi/transaksi-ketetapan/edit/:idwp",
+      moduleLabel: "Transaksi",
+      pageTitle: "Form Ketetapan",
+    },
+    {
       pattern: "/transaksi/transaksi-pembayaran/proses/:idpenetapan",
       moduleLabel: "Transaksi",
       pageTitle: "Form Pembayaran",
+    },
+    {
+      pattern: "/transaksi/transaksi-hitung/proses/:idwp",
+      moduleLabel: "Transaksi",
+      pageTitle: "Form Hitung",
+    },
+    {
+      pattern: "/transaksi/transaksi-surat-tagihan/detail-baru/:idwp",
+      moduleLabel: "Transaksi",
+      pageTitle: "Detail Surat Tagihan Baru",
+    },
+    {
+      pattern: "/transaksi/transaksi-surat-tagihan/detail-baru/:idwp/form",
+      moduleLabel: "Transaksi",
+      pageTitle: "Detail Surat Tagihan Baru Form",
+    },
+    {
+      pattern: "/transaksi/transaksi-penagihan/laporan-bulanan",
+      moduleLabel: "Transaksi",
+      pageTitle: "Laporan Bulanan Penagihan",
+    },
+    {
+      pattern: "/transaksi/transaksi-surat-tagihan/cetak-laporan",
+      moduleLabel: "Transaksi",
+      pageTitle: "Cetak Daftar Surat Tagihan",
     },
     {
       pattern: "/kendaraan/kendaraan-nopol/edit/:idwp",
@@ -167,24 +203,29 @@ const getPageHeaderOverride = (pathname: string): PageHeaderOverride | null => {
       pageTitle: "Edit Perubahan Nopol ",
     },
     {
-      pattern: "/form-setoran-pajak-tambah",
+      pattern: "/setoran/setoran-pajak/tambah",
       moduleLabel: "Setoran Pajak",
       pageTitle: "Form Tambah Setoran Pajak (STS)",
     },
     {
-      pattern: "/form-setoran-pajak-edit/:idsetoran",
+      pattern: "/setoran/setoran-pajak/form-setoran-pajak-edit/:idsetoran",
       moduleLabel: "Setoran Pajak",
       pageTitle: "Form Edit Setoran Pajak (STS)",
     },
     {
-      pattern: "/detail-setoran-pajak/:idsetoran",
+      pattern: "/setoran/setoran-pajak/detail-setoran-pajak/:idsetoran",
       moduleLabel: "Setoran Pajak",
       pageTitle: "Detail Setoran Pajak (STS)",
     },
     {
-      pattern: "/form-setoran-pajak-tambah-detail/:idsetoran",
+      pattern: "/setoran/setoran-pajak/form-setoran-pajak-tambah-detail/:idsetoran",
       moduleLabel: "Setoran Pajak",
       pageTitle: "Form Detail Setoran Pajak (STS)",
+    },
+    {
+      pattern: "/setoran/setoran-pajak/form-cetak-setoran-pajak/:idsetoran",
+      moduleLabel: "Setoran Pajak",
+      pageTitle: "Form Cetak Setoran Pajak (STS)",
     },
   ];
 
@@ -303,8 +344,13 @@ const buildModulesFromRoles = (
       .map(normalizePath),
   );
 
+  const vehicleRoles: Record<string, VehicleAction> = {
+    "03.02.": "history", "03.03.": "block", "03.04.": "police", "03.05.": "transferList",
+    "03.06.": "transferList", "03.07.": "remove", "03.08.": "police", "03.09.": "police", "03.10.": "police",
+  };
   const isAllowedDetailRole = (r: AppRoleRead) => {
-    if (access?.isAdmin) return true;
+    const action = vehicleRoles[getRoleId(r)];
+    if (action && !vehicleAllowed(action)) return false;
     if (allowedRoleIds.size === 0 && allowedPaths.size === 0) return false;
     const rid = getRoleId(r);
     if (rid && allowedRoleIds.has(rid.toUpperCase())) return true;
@@ -469,12 +515,16 @@ export const MainLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { isDarkMode, toggleTheme } = useThemeMode();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+  useEffect(() => {
+    if (window.innerWidth < 1024) closeSidebar();
+  }, [location.pathname, closeSidebar]);
   const [modules, setModules] = useState<MenuConfig[]>([]);
   const [currentUser, setCurrentUser] = useState<string | null>(() =>
     typeof window === "undefined"
       ? null
-      : window.localStorage.getItem(USER_STORAGE_KEY),
+      : window.sessionStorage.getItem(USER_STORAGE_KEY),
   );
 
   const menuEntries = useMemo(() => flattenMenus(modules), [modules]);
@@ -487,14 +537,7 @@ export const MainLayout = () => {
       ) !== null,
   );
 
-  const [expandedModules, setExpandedModules] = useState<
-    Record<string, boolean>
-  >(() =>
-    menuConfig.reduce<Record<string, boolean>>((acc, module) => {
-      acc[module.label] = false;
-      return acc;
-    }, {}),
-  );
+  const [expandedModule, setExpandedModule] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -590,35 +633,16 @@ export const MainLayout = () => {
     };
   }, []);
 
-  const resolvedExpandedModules: Record<string, boolean> = (() => {
-    const next: Record<string, boolean> = {};
-    modules.forEach((m) => {
-      next[m.label] = expandedModules[m.label] ?? false;
-    });
-    return next;
-  })();
+  const activeModule = activeEntry?.module.label;
+  useEffect(() => {
+    if (activeModule) setExpandedModule(activeModule);
+  }, [activeModule, location.pathname]);
 
   useEffect(() => {
-    if (!activeEntry?.module?.label) return;
-
-    setExpandedModules((prev) => {
-      if (prev[activeEntry.module.label]) return prev;
-      return { ...prev, [activeEntry.module.label]: true };
-    });
-  }, [activeEntry?.module?.label]);
-
-
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth < 1024) {
-        setSidebarOpen(false);
-      } else {
-        setSidebarOpen(true);
-      }
-    };
-    window.addEventListener("resize", handleResize);
-    handleResize();
-    return () => window.removeEventListener("resize", handleResize);
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const handleResize = () => setSidebarOpen(desktop.matches);
+    desktop.addEventListener("change", handleResize);
+    return () => desktop.removeEventListener("change", handleResize);
   }, []);
 
   const handleLogout = () => {
@@ -629,14 +653,18 @@ export const MainLayout = () => {
   };
 
   const handleModuleToggle = (label: string) => {
-    if (!sidebarOpen) {
-      setSidebarOpen(true);
-      return;
-    }
-    setExpandedModules((prev) => ({ ...prev, [label]: !prev[label] }));
+    setSidebarOpen(true);
+    setExpandedModule((current) => sidebarOpen && current === label ? null : label);
   };
 
   const headerOverride = getPageHeaderOverride(location.pathname);
+  const tabTitle = headerOverride?.pageTitle ?? activeEntry?.item.label ??
+    menuConfig.flatMap(group => group.children ?? [group])
+      .find(item => matchPath(item.route, location.pathname))?.label ??
+    location.pathname.split("/").filter(part => !/^\d+$/.test(part)).at(-1)?.replaceAll("-", " ");
+  useEffect(() => {
+    document.title = [tabTitle, "e-SAMSAT"].filter(Boolean).join(" | ");
+  }, [tabTitle]);
   const currentModuleLabel =
     headerOverride?.moduleLabel ??
     (activeEntry?.module.label
@@ -656,9 +684,10 @@ export const MainLayout = () => {
       isDarkMode={isDarkMode}
       sidebar={
         <AppSidebar
+          isDarkMode={isDarkMode}
           isOpen={sidebarOpen}
           modules={modules}
-          expandedModules={resolvedExpandedModules}
+          expandedModule={expandedModule}
           onToggleModule={handleModuleToggle}
           currentUser={currentUser}
           onLogout={handleLogout}
@@ -668,6 +697,7 @@ export const MainLayout = () => {
       }
       header={
         <AppHeader
+          sidebarOpen={sidebarOpen}
           isDarkMode={isDarkMode}
           onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
           onToggleTheme={toggleTheme}
@@ -684,7 +714,7 @@ export const MainLayout = () => {
       overlay={
         <SidebarOverlay
           isVisible={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
+          onClose={closeSidebar}
         />
       }
     >

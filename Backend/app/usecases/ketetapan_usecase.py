@@ -1,9 +1,14 @@
 from decimal import Decimal
+from typing import Callable
 
 from fastapi import HTTPException, status
 
+from app.core.exceptions import NotFoundError
 from app.domain.repositories.ketetapan_repository import KetetapanRepository
 from app.schemas.ketetapan_schema import (
+    CalculateAssessmentDendaResponse,
+    CalculateDendaRequest,
+    CalculateDendaResponse,
     KetetapanDetailDTO,
     KetetapanListItemDTO,
     PaginatedResponse,
@@ -27,7 +32,11 @@ class KetetapanUsecase:
         tgljatuhtempo=None,
         is_match: bool = False,
         page: int = 1,
-        limit: int = 10,
+        limit: int = 30,
+        kode_wilayah=None,
+        tglproses_awal=None,
+        tglproses_akhir=None,
+        kdgroup: str | None = None,
     ) -> PaginatedResponse[KetetapanListItemDTO]:
         return self.ketetapan_repository.get_ketetapan_list(
             nopol=nopol,
@@ -40,16 +49,20 @@ class KetetapanUsecase:
             is_match=is_match,
             page=page,
             limit=limit,
+            kode_wilayah=kode_wilayah,
+            tglproses_awal=tglproses_awal,
+            tglproses_akhir=tglproses_akhir,
+            kdgroup=kdgroup,
         )
 
-    def get_detail(self, idpenetapan: int) -> KetetapanDetailDTO:
+    def get_detail(self, idpenetapan: int, *, kdgroup: str | None = None) -> KetetapanDetailDTO:
         if not idpenetapan:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Must provide idpenetapan.",
             )
         detail = self.ketetapan_repository.get_ketetapan_detail(
-            idpenetapan=idpenetapan
+            idpenetapan=idpenetapan, kdgroup=kdgroup,
         )
         if not detail:
             raise HTTPException(
@@ -58,8 +71,56 @@ class KetetapanUsecase:
             )
         return detail
 
+    def calculate_denda_pkb(
+        self, idpenetapan: int, request: CalculateDendaRequest
+    ) -> CalculateDendaResponse:
+        return self.ketetapan_repository.calculate_denda_pkb(
+            idpenetapan=idpenetapan,
+            tgl_hitung=request.tgl_hitung,
+        )
+
+    def calculate_denda_swd(
+        self, idpenetapan: int, request: CalculateDendaRequest
+    ) -> CalculateDendaResponse:
+        return self.ketetapan_repository.calculate_denda_swd(
+            idpenetapan=idpenetapan,
+            tgl_hitung=request.tgl_hitung,
+        )
+
+    def calculate_denda(
+        self, idpenetapan: int, request: CalculateDendaRequest, *, kdgroup: str | None = None,
+    ) -> CalculateAssessmentDendaResponse:
+        return self.ketetapan_repository.calculate_denda(idpenetapan, request.tgl_hitung, kdgroup=kdgroup)
+
     def update_denda(
         self,
+        idpenetapan: int,
+        request: UpdateDendaRequest,
+        current_user: str,
+    ) -> UpdateDendaResponse:
+        return self._update_denda(
+            self.ketetapan_repository.update_denda,
+            idpenetapan,
+            request,
+            current_user,
+        )
+
+    def update_denda_pkb(
+        self,
+        idpenetapan: int,
+        request: UpdateDendaRequest,
+        current_user: str,
+    ) -> UpdateDendaResponse:
+        return self._update_denda(
+            self.ketetapan_repository.update_denda_pkb,
+            idpenetapan,
+            request,
+            current_user,
+        )
+
+    def _update_denda(
+        self,
+        repository_update: Callable[..., UpdateDendaResponse],
         idpenetapan: int,
         request: UpdateDendaRequest,
         current_user: str,
@@ -70,14 +131,17 @@ class KetetapanUsecase:
                 detail="Denda must be >= 0.",
             )
         try:
-            return self.ketetapan_repository.update_denda(
+            return repository_update(
                 idpenetapan=idpenetapan,
                 denda=request.denda,
                 tgldenda=request.tgldenda,
                 keterangan=request.keterangan,
                 current_user=current_user,
+                kenaikan=request.kenaikan,
+                jmlkurangbayar=request.jmlkurangbayar,
+                penagih=request.penagih,
             )
-        except HTTPException:
+        except (HTTPException, NotFoundError):
             raise
         except Exception as e:
             raise HTTPException(

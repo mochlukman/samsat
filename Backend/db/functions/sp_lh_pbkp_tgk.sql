@@ -139,7 +139,7 @@ BEGIN
         op.obn::varchar AS obn,
         op.vwplat::varchar AS vwplat
     FROM transpembayaran sp
-    LEFT JOIN report_penetapanomzet_cache op ON sp.nokohir = op.nokohir AND sp.idkohir = op.idkohir
+    LEFT JOIN vw_penetapanomzet op ON sp.nokohir = op.nokohir AND sp.idkohir = op.idkohir
     LEFT JOIN masterjnspendapatan j ON j.kdrek = op.koderek
     LEFT JOIN masterjnspendapatan jh ON j.parentid = jh.idjnsd
     LEFT JOIN temp_tgk_pd dtl ON sp.nokohir = dtl.nokohir
@@ -198,7 +198,7 @@ BEGIN
         op.obn::varchar AS obn,
         op.vwplat::varchar AS vwplat
     FROM transpembayaran sp
-    LEFT JOIN report_penetapanomzet_cache op ON sp.nokohir = op.nokohir AND sp.idkohir = op.idkohir
+    LEFT JOIN vw_penetapanomzet op ON sp.nokohir = op.nokohir AND sp.idkohir = op.idkohir
     LEFT JOIN masterjnspendapatan j ON op.idjnsd = j.idjnsd
     LEFT JOIN masterjnspendapatan jd ON j.rekeningdenda = jd.idjnsd::varchar
     LEFT JOIN masterjnspendapatan jh ON jd.parentid = jh.idjnsd
@@ -275,17 +275,6 @@ BEGIN
 
     UPDATE temp_tgk_tpa
     SET obn = public.vnp(obn) || CASE WHEN obn LIKE '%lama' THEN ' nopol lama' ELSE '' END;
-
-    UPDATE temp_tgk_tpa t
-    SET
-        namabadan = coalesce(o.namabadan, t.namabadan),
-        vwau = coalesce(o.vwau, t.vwau)
-    FROM public.report_rekap_hari_override o
-    WHERE o.report_date = p_harini::date
-      AND o.notice = t.notice
-      AND o.skp = t.skp
-      AND o.obn = t.obn
-      AND o.jph = t.jph;
 
     CREATE TEMP TABLE temp_tgk_tp ON COMMIT DROP AS
     SELECT

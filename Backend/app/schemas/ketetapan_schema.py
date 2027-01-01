@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Generic, List, Optional, TypeVar
 
-from pydantic import BaseModel, validator
+from pydantic import BaseModel, Field
 
 T = TypeVar("T")
 
@@ -28,8 +28,16 @@ class KetetapanListItemDTO(BaseModel):
     jenis: Optional[str] = None          # jnskendid.jnskend
     tglpenetapan: Optional[date] = None
     tgljatuhtempo: Optional[date] = None
-    lokasi: Optional[str] = None         # idkabkota.akronim
+    lokasi: Optional[str] = None
     denda: Optional[Decimal] = Decimal("0")
+    koderek: Optional[str] = None
+    vwvjr: Optional[str] = None
+    vwvpol: Optional[str] = None
+    vwplat: Optional[str] = None
+    urplat: str
+    nmplat: str
+    jt: str
+    highlight_umum: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -71,15 +79,12 @@ class KetetapanDetailDTO(BaseModel):
 # ---------------------------------------------------------------------------
 
 class UpdateDendaRequest(BaseModel):
-    denda: Decimal
-    tgldenda: datetime                      # stored as tglkurangbayar
-    keterangan: Optional[str] = None        # optional note on TransDataKohir
-
-    @validator("denda")
-    def denda_non_negative(cls, v):
-        if v < 0:
-            raise ValueError("denda must be >= 0")
-        return v
+    denda: Decimal = Field(ge=0, max_digits=18, decimal_places=2)
+    tgldenda: datetime
+    keterangan: Optional[str] = Field(default=None, max_length=256)
+    kenaikan: Optional[Decimal] = Field(default=None, ge=0, max_digits=18, decimal_places=2)
+    jmlkurangbayar: Optional[Decimal] = Field(default=None, max_digits=18, decimal_places=2)
+    penagih: Optional[str] = Field(default=None, max_length=2)
 
 
 class UpdateDendaResponse(BaseModel):
@@ -87,3 +92,27 @@ class UpdateDendaResponse(BaseModel):
     denda: Decimal
 
 
+class CalculateDendaRequest(BaseModel):
+    tgl_hitung: date
+
+
+class CalculateDendaResponse(BaseModel):
+    idpenetapan: int
+    tgl_hitung: date
+    denda: Decimal
+
+
+class DendaTariffContext(BaseModel):
+    bobot: Decimal | None = None
+    jnsumum: str = "DUmOrg"
+    opsdnumpkb: Decimal | None = None
+    opsdnumbbn: Decimal | None = None
+    dnumpkb: Decimal | None = None
+    dnumbbn: Decimal | None = None
+    dumorg: Decimal | None = None
+    dumbrg: Decimal | None = None
+    thnawal: int | None = None
+
+
+class CalculateAssessmentDendaResponse(CalculateDendaResponse):
+    tarif: DendaTariffContext

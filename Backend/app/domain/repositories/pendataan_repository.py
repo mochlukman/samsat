@@ -1,30 +1,64 @@
 from abc import ABC, abstractmethod
+from datetime import date
 from decimal import Decimal
-from typing import List, Optional, Any
+from typing import List, Optional, TypedDict
+from uuid import UUID
 
 from app.domain.entities.transpendataan import TransPendataan
-from app.infrastructure.orm.models import MasterWp, MasterWpData, MasterTarif
+from app.domain.entities.masterflow import MasterFlow
+from app.domain.entities.mastertarif import ComponentTariff
+from app.infrastructure.orm.models import JnsPlat, MasterWp, MasterWpData, MasterTarif
 from app.schemas.pendataan_schema import (
+    CalculateTaxVehicleContextDTO,
     PendataanAntreanDTO,
     PendataanFlowDTO,
     PendataanKendaraanDTO,
     PendataanHistoryDTO,
+    PendataanNopolSearchDTO,
+    PendataanTaxPeriodDTO,
     PaginatedResponse,
 )
+
+
+class PendataanComponentDetail(TypedDict):
+    transid: str
+    nourut: int
+    usahaid: int
+    detail_amount: Decimal
+    tarifpjk: Decimal
+    jmlomzetawal: Decimal
+
+
+class PendataanComponentRecord(TypedDict):
+    tarifpjk: Decimal
+    jmlomzetawal: Decimal
+    components: list[PendataanComponentDetail]
 
 
 class PendataanRepository(ABC):
 
     @abstractmethod
     def get_antrean(
-        self, 
+        self,
         current_user: str,
-        nopol: Optional[str] = None, 
-        is_match: bool = False, 
-        luar_wilayah: bool = False,
-        page: int = 1, 
-        limit: int = 10
+        page: int = 1,
+        limit: int = 10,
     ) -> PaginatedResponse[PendataanAntreanDTO]:
+        pass
+
+    @abstractmethod
+    def get_pengajuan_pendataan(
+        self,
+        current_user: str,
+        page: int = 1,
+        limit: int = 10,
+    ) -> PaginatedResponse[PendataanAntreanDTO]:
+        pass
+
+    @abstractmethod
+    def search_by_nopol(
+        self, nopol: str, *, current_user: str, luar_wilayah: bool = False
+    ) -> Optional[PendataanNopolSearchDTO]:
         pass
 
     @abstractmethod
@@ -39,7 +73,13 @@ class PendataanRepository(ABC):
         limit: int = 10,
         sort: str = "uruttgl",
         order: str = "desc",
+        *,
+        objekbadanid: int | None = None,
     ) -> PaginatedResponse[PendataanHistoryDTO]:
+        pass
+
+    @abstractmethod
+    def get_calculation_periods(self, objekbadanid: int) -> list[PendataanTaxPeriodDTO]:
         pass
 
     @abstractmethod
@@ -47,7 +87,31 @@ class PendataanRepository(ABC):
         pass
 
     @abstractmethod
-    def get_mastertarif(self, idmerk: int, tipe: str, thnbuat: int) -> Optional[MasterTarif]:
+    def get_mastertarif(self, idmerk: int, namatarif: str, thnbuat: int, jnskendid: str) -> Optional[MasterTarif]:
+        pass
+
+    @abstractmethod
+    def get_plate_tax_rates(self, kdplat: str) -> JnsPlat:
+        pass
+
+    @abstractmethod
+    def get_masterflow(self, kdflow: str) -> Optional[MasterFlow]:
+        pass
+
+    @abstractmethod
+    def get_swdkllj_tariff(self, wp: MasterWp) -> dict[str, Decimal]:
+        pass
+
+    @abstractmethod
+    def get_pnbp_tariff(self, wp: MasterWp) -> dict[str, Decimal]:
+        pass
+
+    @abstractmethod
+    def get_swdkllj_tariff_entries(self, wp: MasterWp) -> dict[str, ComponentTariff]:
+        pass
+
+    @abstractmethod
+    def get_pnbp_tariff_entries(self, wp: MasterWp) -> dict[str, ComponentTariff]:
         pass
 
     @abstractmethod
@@ -55,11 +119,27 @@ class PendataanRepository(ABC):
         pass
 
     @abstractmethod
-    def get_masterwp_with_details(self, idwp: int) -> tuple[Optional[MasterWp], Optional[Any], Optional[Any], Optional[Any]]:
+    def get_pkb_rates(self, jnskendid: Optional[str]) -> dict[int, Decimal]:
+        pass
+
+    @abstractmethod
+    def get_calculation_vehicle(
+        self, idwp: int | None, objekbadanid: int | None
+    ) -> tuple[MasterWp, CalculateTaxVehicleContextDTO] | None:
+        pass
+
+    @abstractmethod
+    def get_calculation_progresif(
+        self, wp: MasterWp, *, kdrek: str | None, rodakend: int | None
+    ) -> Decimal:
         pass
 
     @abstractmethod
     def get_masterwpdata_with_wp(self, idwp: int) -> tuple[Optional[MasterWpData], Optional[MasterWp]]:
+        pass
+
+    @abstractmethod
+    def has_saved_tax_period(self, idwpdata: int, awal: date, akhir: date) -> bool:
         pass
         
     @abstractmethod
@@ -75,10 +155,9 @@ class PendataanRepository(ABC):
         self,
         idwpdata: int,
         kdflow: str,
-        spt: str,
         masa_pajak_details: list,
+        component_records: list[PendataanComponentRecord],
         status: str,
         created_by: str,
-        jmlomzetawal: float,
-    ) -> int:
+    ) -> list[tuple[int, str]]:
         pass

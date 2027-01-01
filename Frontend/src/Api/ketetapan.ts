@@ -90,6 +90,12 @@ export type UpdateDendaResponseData = {
   denda: number | string
 }
 
+export type CalculateDendaResponse = ApiEnvelope<{
+  idpenetapan: number
+  tgl_hitung: string
+  denda: number | string
+}>
+
 export type KetetapanListResponse = ApiEnvelope<KetetapanPaginated<KetetapanListItemDTO>>
 export type KetetapanDetailResponse = ApiEnvelope<KetetapanDetailDTO>
 export type UpdateDendaResponse = ApiEnvelope<UpdateDendaResponseData>
@@ -152,6 +158,21 @@ export const ketetapanApi = {
       signal: options?.signal,
     })
   },
+
+  calculateDenda: async (
+    idpenetapan: number,
+    tglHitung: string,
+    options?: { auth?: KetetapanAuth; signal?: AbortSignal },
+  ): Promise<CalculateDendaResponse> =>
+    await apiFetchJson<CalculateDendaResponse>(
+      joinUrl(KETETAPAN_API_BASE_URL, `${idpenetapan}/hitung_denda`),
+      {
+        method: 'POST',
+        headers: withAuthHeaders(options?.auth),
+        body: JSON.stringify({ tgl_hitung: tglHitung }),
+        signal: options?.signal,
+      },
+    ),
 
   updateDenda: async (
     idpenetapan: number,

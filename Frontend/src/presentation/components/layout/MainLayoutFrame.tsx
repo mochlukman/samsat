@@ -19,16 +19,16 @@ export const MainLayoutFrame = ({
 }: MainLayoutFrameProps) => {
   return (
     <div
-      className={`flex h-screen font-sans transition-colors duration-300 ${
+      className={`workspace flex h-dvh font-sans ${
         isDarkMode ? 'bg-slate-900 text-slate-100' : 'bg-gray-100 text-gray-800'
       }`}
     >
       {sidebar}
 
-      <div className="flex-1 flex flex-col h-full overflow-hidden">
+      <div className="min-w-0 flex-1 flex flex-col h-full overflow-hidden">
         {header}
 
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-5 xl:p-7">
           {pageHeader}
           {children}
         </main>

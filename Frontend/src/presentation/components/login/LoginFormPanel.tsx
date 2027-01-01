@@ -49,7 +49,7 @@ export const LoginFormPanel = ({
     const usernameTrimmed = username.trim()
     const passwordTrimmed = password.trim()
     if (!usernameTrimmed || !passwordTrimmed) {
-      setApiError(!usernameTrimmed ? 'Username wajib diisi.' : 'Kata Sandi wajib diisi.')
+      setApiError('')
       return
     }
 
@@ -76,37 +76,37 @@ export const LoginFormPanel = ({
     }
   }
 
-  const usernameError = !username.trim() ? 'Username wajib diisi.' : ''
-  const passwordError = !password.trim() ? 'Kata Sandi wajib diisi.' : ''
+  const usernameError = !username.trim() ? 'Nama pengguna wajib diisi.' : ''
+  const passwordError = !password.trim() ? 'Kata sandi wajib diisi.' : ''
   const showUsernameError = (submitted || touched.username) && usernameError
   const showPasswordError = (submitted || touched.password) && passwordError
 
   return (
     <div
-      className={`w-full md:w-1/2 flex items-center justify-center p-8 ${
+      className={`w-full md:w-1/2 flex items-center justify-center px-5 py-10 sm:p-10 ${
         isDarkMode ? 'bg-slate-900' : 'bg-white'
       }`}
     >
       <div className="w-full max-w-md">
         <div className="mb-8">
-          <h2
-            className={`text-2xl font-bold ${
+          <h1
+            className={`text-3xl font-bold tracking-tight mb-2 ${
               isDarkMode ? 'text-white' : 'text-gray-800'
             }`}
           >
-            Login Pegawai
-          </h2>
+            Masuk pegawai
+          </h1>
           <p className="text-gray-500 text-sm">Masuk untuk mengelola data SAMSAT.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
-            <label
+            <label htmlFor="username"
               className={`block text-xs font-bold uppercase tracking-wider mb-2 ${
                 isDarkMode ? 'text-gray-400' : 'text-gray-500'
               }`}
             >
-              Username
+              Nama pengguna
             </label>
             <div className="relative">
               <User
@@ -115,6 +115,9 @@ export const LoginFormPanel = ({
               />
               <input
                 type="text"
+                id="username" autoComplete="username"
+                aria-invalid={Boolean(showUsernameError)}
+                aria-describedby={showUsernameError ? 'username-error' : undefined}
                 value={username}
                 onChange={(event) => {
                   setApiError('')
@@ -126,22 +129,22 @@ export const LoginFormPanel = ({
                     ? 'bg-slate-800 border-slate-700 text-white'
                     : 'bg-gray-50 border-gray-300 text-gray-900'
                 }`}
-                placeholder="Masukkan Username Anda"
+                placeholder="Nama pengguna"
               />
             </div>
             {showUsernameError ? (
-              <div className={`mt-1 text-xs ${isDarkMode ? 'text-rose-300' : 'text-rose-600'}`}>
+              <div id="username-error" role="alert" className={`mt-1 text-sm ${isDarkMode ? 'text-rose-300' : 'text-rose-700'}`}>
                 {usernameError}
               </div>
             ) : null}
           </div>
           <div>
-            <label
+            <label htmlFor="password"
               className={`block text-xs font-bold uppercase tracking-wider mb-2 ${
                 isDarkMode ? 'text-gray-400' : 'text-gray-500'
               }`}
             >
-              Password
+              Kata sandi
             </label>
             <div className="relative">
               <Lock
@@ -150,6 +153,9 @@ export const LoginFormPanel = ({
               />
               <input
                 type={showPassword ? 'text' : 'password'}
+                id="password" autoComplete="current-password"
+                aria-invalid={Boolean(showPasswordError)}
+                aria-describedby={showPasswordError ? 'password-error' : undefined}
                 value={password}
                 onChange={(event) => {
                   setApiError('')
@@ -166,13 +172,14 @@ export const LoginFormPanel = ({
               <button
                 type="button"
                 onClick={onTogglePassword}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                className="absolute right-1 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
             {showPasswordError ? (
-              <div className={`mt-1 text-xs ${isDarkMode ? 'text-rose-300' : 'text-rose-600'}`}>
+              <div id="password-error" role="alert" className={`mt-1 text-sm ${isDarkMode ? 'text-rose-300' : 'text-rose-700'}`}>
                 {passwordError}
               </div>
             ) : null}
@@ -197,9 +204,9 @@ export const LoginFormPanel = ({
             <div className="text-sm">
               <a
                 href="#"
-                className="font-bold text-blue-600 hover:text-blue-500 text-xs uppercase tracking-wider"
+                className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline text-sm"
               >
-                Lupa Password?
+                Lupa kata sandi?
               </a>
             </div>
           </div>

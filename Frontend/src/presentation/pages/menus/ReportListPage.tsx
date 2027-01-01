@@ -148,6 +148,7 @@ export const ReportListPage = ({ title, menuId }: ReportListPageProps) => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value))
@@ -276,7 +277,7 @@ export const ReportListPage = ({ title, menuId }: ReportListPageProps) => {
                   : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             <button
               onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
@@ -287,7 +288,7 @@ export const ReportListPage = ({ title, menuId }: ReportListPageProps) => {
                   : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

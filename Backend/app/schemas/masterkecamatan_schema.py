@@ -1,29 +1,33 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
+
+KdkecamatanValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{2}\.?[0-9]{2}\.?$"),
+]
 
 
 class MasterKecamatanCreate(BaseModel):
     idkabkota: int
-    nmkecamatan: str
-    alamat: str
-    telepon: str
+    nmkecamatan: Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)]
+    alamat: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+    telepon: Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)]
     status: str
-    kdkecamatan: Optional[str] = None
-    fax: Optional[str] = None
+    kdkecamatan: KdkecamatanValue
+    fax: Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)] | None = None
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
 
 
 class MasterKecamatanUpdate(BaseModel):
     idkabkota: Optional[int] = None
-    nmkecamatan: Optional[str] = None
-    alamat: Optional[str] = None
-    telepon: Optional[str] = None
+    nmkecamatan: Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)] | None = None
+    alamat: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
+    telepon: Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)] | None = None
     status: Optional[str] = None
-    kdkecamatan: Optional[str] = None
-    fax: Optional[str] = None
+    kdkecamatan: KdkecamatanValue | None = None
+    fax: Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)] | None = None
     updated_by: Optional[str] = None
 
 

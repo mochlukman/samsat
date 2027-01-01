@@ -1,6 +1,7 @@
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.infrastructure.repositories.master_checks import check_vehicle_tariff, merged
 from app.domain.entities.mastertarif import MasterTarif
 from app.domain.repositories.mastertarif_repository import MasterTarifRepository
 from app.infrastructure.orm.models import JnsTarif as JnsTarifModel
@@ -77,6 +78,8 @@ class MasterTarifRepositoryImpl(MasterTarifRepository):
         )
 
     def create(self, master_tarif: MasterTarif):
+        check_vehicle_tariff(self.db, master_tarif)
+
         db_master_tarif = MasterTarifModel(**master_tarif.__dict__)
         self.db.add(db_master_tarif)
         self.db.commit()
@@ -87,6 +90,8 @@ class MasterTarifRepositoryImpl(MasterTarifRepository):
         db_master_tarif = self.get_by_id(idtarif)
         if not db_master_tarif:
             return None
+
+        check_vehicle_tariff(self.db, merged(db_master_tarif, master_tarif))
 
         for key, value in master_tarif.__dict__.items():
             if key == "idtarif":

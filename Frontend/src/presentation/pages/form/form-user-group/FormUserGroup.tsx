@@ -113,7 +113,11 @@ export const FormUserGroup = () => {
 
   const validationErrors = useMemo(() => {
     const next: Partial<Record<'kdgroup' | 'nmgroup', string>> = {}
-    if (!formState.kdgroup.trim()) next.kdgroup = 'Group ID wajib diisi.'
+    const code = formState.kdgroup.trim().toLowerCase()
+    if (!code) next.kdgroup = 'Group ID wajib diisi.'
+    else if (code.length > 10 && !['administrator', 'pendaftaran'].includes(code)) {
+      next.kdgroup = 'Group ID maksimal 10 karakter.'
+    }
     if (!formState.nmgroup.trim()) next.nmgroup = 'Nama Group User wajib diisi.'
     return next
   }, [formState.kdgroup, formState.nmgroup])
@@ -214,8 +218,9 @@ export const FormUserGroup = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className={headerClass}>Group ID</label>
+            <label htmlFor="group-kdgroup" className={headerClass}>Group ID</label>
             <input
+              id="group-kdgroup"
               value={formState.kdgroup}
               onChange={(e) => {
                 const value = e.target.value
@@ -234,8 +239,10 @@ export const FormUserGroup = () => {
             ) : null}
           </div>
           <div>
-            <label className={headerClass}>Nama Group User</label>
+            <label htmlFor="group-nmgroup" className={headerClass}>Nama Group User</label>
             <input
+              id="group-nmgroup"
+              maxLength={30}
               value={formState.nmgroup}
               onChange={(e) => {
                 const value = e.target.value
@@ -301,8 +308,10 @@ export const FormUserGroup = () => {
           </div>
 
           <div className="md:col-span-2">
-            <label className={headerClass}>Keterangan</label>
+            <label htmlFor="group-keterangan" className={headerClass}>Keterangan</label>
             <textarea
+              id="group-keterangan"
+              maxLength={50}
               value={formState.keterangan}
               onChange={(e) => setFormState((p) => ({ ...p, keterangan: e.target.value }))}
               className={`${inputClass} min-h-[90px]`}

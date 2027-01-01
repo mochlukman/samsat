@@ -439,7 +439,7 @@ export const SetupJenisTarifPage = () => {
     return Array.from({ length: maxVisible }, (_, idx) => start + idx)
   }, [currentPage, totalPages])
 
-  const subtitleContent = `Manajemen data ${title} aktif`
+  const subtitleContent = `Kelola ${title} dan statusnya`
   const isEditing = editingId !== null
 
   const loadData = async () => {
@@ -548,7 +548,7 @@ export const SetupJenisTarifPage = () => {
     return (
       <div className="space-y-6">
         <SectionCard
-          title={`Input Data ${title}`}
+          title={`${isEditing ? 'Edit' : 'Tambah'} ${title}`}
           subtitle={isEditing ? 'Perbarui data yang dipilih' : 'Formulir entri data baru'}
           isDarkMode={isDarkMode}
         >
@@ -560,6 +560,7 @@ export const SetupJenisTarifPage = () => {
                 </label>
                 <input
                   type="text"
+                  maxLength={3}
                   value={formState.kdjnstarif}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, kdjnstarif: event.target.value }))
@@ -579,6 +580,7 @@ export const SetupJenisTarifPage = () => {
                 </label>
                 <input
                   type="text"
+                  maxLength={100}
                   value={formState.nmjnstarif}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, nmjnstarif: event.target.value }))
@@ -716,6 +718,7 @@ export const SetupJenisTarifPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value))
@@ -839,7 +842,7 @@ export const SetupJenisTarifPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -863,7 +866,7 @@ export const SetupJenisTarifPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

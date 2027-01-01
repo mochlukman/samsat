@@ -41,9 +41,11 @@ export type MasterKtp = {
   updated_by?: string | null
 }
 
+export type MasterKtpDropdownItem = Pick<MasterKtp, 'idktp' | 'nik' | 'nama'>
+
 export type MasterKtpPaginatedResponse = {
   total: number
-  items: MasterKtp[]
+  items: MasterKtpDropdownItem[]
 }
 
 const BASE_URL = `${apiV1Url('masterktp')}/`

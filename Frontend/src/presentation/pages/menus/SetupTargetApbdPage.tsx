@@ -1,44 +1,16 @@
 import { ChevronDown, ChevronRight, Edit, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { apiFetchJson, joinUrl } from '../../../Api/http'
+import { getStoredAuth } from '../../../Api/auth'
+import { masterRekdApi, type MasterRekdRead } from '../../../Api/masterrekd'
+import { masterTargetPendapatanApi, type MasterTargetPendapatan, type MasterTargetPendapatanCreateRequest } from '../../../Api/mastertargetpendapatan'
 import { SectionCard, SortableHeader } from '../../../shared/ui'
 import type { SortConfig } from '../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
 
-type TargetPendapatanItem = {
-  idtargetd?: number | string | null
-  idtargetpendapatan?: number | string | null
-  idtarget?: number | string | null
-  id?: number | string | null
-  targetpendapatanid?: number | string | null
-  targetid?: number | string | null
-  target_pendapatan_id?: number | string | null
-  id_target_pendapatan?: number | string | null
-  idjnsd?: number | string | null
-  idrekd?: number | string | null
-  target?: number | string | null
-  targetnilai?: number | string | null
-  nominaltarget?: number | string | null
-  jumlahtarget?: number | string | null
-  nilai?: number | string | null
-  tahun?: number | string | null
-  thn?: number | string | null
-  tahunanggaran?: number | string | null
-  status?: string | number | null
-}
+type TargetPendapatanItem = MasterTargetPendapatan
 
-type MasterRekdItem = {
-  idrekd?: number | string | null
-  kdrek?: string | null
-  kdrekd?: string | null
-  koderek?: string | null
-  kdrekening?: string | null
-  nmrek?: string | null
-  namarek?: string | null
-  namarekening?: string | null
-  mtglevel?: number | string | null
-}
+type MasterRekdItem = MasterRekdRead
 
 type TargetRow = {
   id: string
@@ -66,27 +38,9 @@ type RekeningLookupNode = {
 }
 
 const title = 'Target APBD'
-const targetApiUrl = '/api/v1/targetpendapatan/'
-const masterRekdApiUrl = '/api/v1/masterrekd/'
 const LOOKUP_AUTO_EXPAND_LEVEL = 1
 const currentYear = new Date().getFullYear()
 const yearOptions = [currentYear - 1, currentYear, currentYear + 1]
-
-const unwrapList = <T,>(payload: unknown): T[] => {
-  if (Array.isArray(payload)) return payload as T[]
-  if (payload && typeof payload === 'object') {
-    const keys = ['data', 'results', 'items', 'value', 'payload'] as const
-    for (const key of keys) {
-      const value = (payload as Record<string, unknown>)[key]
-      if (Array.isArray(value)) return value as T[]
-      if (value && typeof value === 'object') {
-        const nested = unwrapList<T>(value)
-        if (nested.length > 0) return nested
-      }
-    }
-  }
-  return []
-}
 
 const toKey = (value: string | number | null | undefined) => {
   if (value === null || value === undefined) return ''
@@ -102,6 +56,7 @@ const toNumericString = (value: string | number | null | undefined) => {
 }
 
 const toNumberOrNull = (value: string) => {
+  if (!value.trim()) return null
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : null
 }
@@ -112,33 +67,16 @@ const formatNumber = (value: string | number | null | undefined) => {
   return new Intl.NumberFormat('id-ID').format(parsed)
 }
 
-const getTargetId = (item: TargetPendapatanItem) =>
-  toNumericString(
-    item.idtargetd ??
-      item.idtargetpendapatan ??
-      item.idtarget ??
-      item.targetpendapatanid ??
-      item.targetid ??
-      item.target_pendapatan_id ??
-      item.id_target_pendapatan ??
-      item.id,
-  )
-
-const buildTargetItemUrl = (baseUrl: string, id: string) =>
-  joinUrl(baseUrl, `${encodeURIComponent(id)}/`)
-
-const getTargetValue = (item: TargetPendapatanItem) =>
-  toKey(item.target ?? item.targetnilai ?? item.nominaltarget ?? item.jumlahtarget ?? item.nilai)
-
-const getTahunValue = (item: TargetPendapatanItem) =>
-  toKey(item.tahun ?? item.thn ?? item.tahunanggaran)
+const getTargetId = (item: TargetPendapatanItem) => toNumericString(item.idtargetd)
+const getTargetValue = (item?: TargetPendapatanItem | null) => toKey(item?.targetnilai)
+const getTahunValue = (item?: TargetPendapatanItem | null) => toKey(item?.tahun)
 
 const getRekdKode = (item?: MasterRekdItem) =>
-  toKey(item?.kdrek ?? item?.kdrekd ?? item?.koderek ?? item?.kdrekening) ||
+  toKey(item?.kdrek) ||
   toNumericString(item?.idrekd)
 
 const getRekdNama = (item?: MasterRekdItem) =>
-  toKey(item?.nmrek ?? item?.namarek ?? item?.namarekening)
+  toKey(item?.nmrek)
 
 const getRekdLevel = (item?: MasterRekdItem) => {
   const levelFromCode = getRekdKode(item)
@@ -240,9 +178,9 @@ const collectExpandedKeysByLevel = (
 }
 
 const buildFormState = (item?: TargetPendapatanItem | null): FormState => ({
-  idrekd: toNumericString(item?.idjnsd ?? item?.idrekd),
-  target: getTargetValue(item ?? {}),
-  tahun: getTahunValue(item ?? {}) || String(currentYear),
+  idrekd: toNumericString(item?.idjnsd),
+  target: getTargetValue(item),
+  tahun: getTahunValue(item) || String(currentYear),
   status:
     item?.status !== undefined && item?.status !== null ? String(item.status) : '1',
 })
@@ -288,7 +226,7 @@ export const SetupTargetApbdPage = () => {
   const rows = useMemo<TargetRow[]>(() => {
     return targetItems.map((item) => {
       const id = getTargetId(item)
-      const idrekd = toNumericString(item.idjnsd ?? item.idrekd)
+      const idrekd = toNumericString(item.idjnsd)
       const rekening = rekeningById.get(idrekd)
       const kodeRekening = getRekdKode(rekening)
       const namaRekening = getRekdNama(rekening)
@@ -385,8 +323,10 @@ export const SetupTargetApbdPage = () => {
     let nextLoadError: string | null = null
 
     try {
-      const rekeningPayload = await apiFetchJson<unknown>(masterRekdApiUrl)
-      setRekeningList(unwrapList<MasterRekdItem>(rekeningPayload))
+      const auth = getStoredAuth()
+      if (!auth) throw new Error('Sesi login tidak tersedia. Silakan masuk kembali.')
+      const rekeningPayload = await masterRekdApi.list(auth)
+      setRekeningList(rekeningPayload)
     } catch (error) {
       nextLoadError =
         error instanceof Error ? error.message : 'Gagal memuat data rekening.'
@@ -394,8 +334,8 @@ export const SetupTargetApbdPage = () => {
     }
 
     try {
-      const targetPayload = await apiFetchJson<unknown>(targetApiUrl)
-      setTargetItems(unwrapList<TargetPendapatanItem>(targetPayload))
+      const targetPayload = await masterTargetPendapatanApi.list()
+      setTargetItems(targetPayload)
     } catch (error) {
       if (!nextLoadError) {
         nextLoadError =
@@ -410,7 +350,6 @@ export const SetupTargetApbdPage = () => {
 
   useEffect(() => {
     void loadData()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -431,11 +370,6 @@ export const SetupTargetApbdPage = () => {
       document.removeEventListener('touchstart', handleOutsideClick)
     }
   }, [rekeningLookupOpen])
-
-  const editingItem = useMemo(
-    () => targetItems.find((item) => getTargetId(item) === editingId) ?? null,
-    [targetItems, editingId],
-  )
 
   const handleAdd = () => {
     setEditingId(null)
@@ -464,7 +398,7 @@ export const SetupTargetApbdPage = () => {
     setIsSubmitting(true)
     setSubmitError(null)
     try {
-      await apiFetchJson<void>(buildTargetItemUrl(targetApiUrl, id), { method: 'DELETE' })
+      await masterTargetPendapatanApi.remove(Number(id))
       await loadData()
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Gagal menghapus data.')
@@ -481,52 +415,25 @@ export const SetupTargetApbdPage = () => {
     const target = toNumberOrNull(formState.target)
     const tahun = toNumberOrNull(formState.tahun)
 
-    if (idrekd === null || target === null || tahun === null) {
+    if (idrekd === null || !Number.isInteger(idrekd) || idrekd <= 0 || target === null || tahun === null || !Number.isInteger(tahun) || tahun <= 0) {
       setSubmitError('Rekening, Target, dan Tahun wajib diisi dengan nilai valid.')
       return
     }
 
-    const payload: Record<string, unknown> = {
+    const payload: MasterTargetPendapatanCreateRequest = {
       idjnsd: idrekd,
-      idrekd,
-      target,
-      targetnilai: target,
+      targetnilai: formState.target.trim(),
       tahun,
       status: formState.status,
     }
 
     const isEditing = Boolean(editingId)
-    if (isEditing && editingItem) {
-      if (editingItem.idtargetd !== undefined && editingItem.idtargetd !== null) {
-        payload.idtargetd = editingItem.idtargetd
-      } else if (editingItem.idtargetpendapatan !== undefined && editingItem.idtargetpendapatan !== null) {
-        payload.idtargetpendapatan = editingItem.idtargetpendapatan
-      } else if (editingItem.idtarget !== undefined && editingItem.idtarget !== null) {
-        payload.idtarget = editingItem.idtarget
-      } else if (
-        editingItem.targetpendapatanid !== undefined &&
-        editingItem.targetpendapatanid !== null
-      ) {
-        payload.targetpendapatanid = editingItem.targetpendapatanid
-      } else if (editingItem.targetid !== undefined && editingItem.targetid !== null) {
-        payload.targetid = editingItem.targetid
-      } else if (editingItem.id !== undefined && editingItem.id !== null) {
-        payload.id = editingItem.id
-      }
-    }
-
     setIsSubmitting(true)
     try {
       if (isEditing && editingId) {
-        await apiFetchJson<void>(buildTargetItemUrl(targetApiUrl, editingId), {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        })
+        await masterTargetPendapatanApi.update(Number(editingId), payload)
       } else {
-        await apiFetchJson<void>(targetApiUrl, {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        })
+        await masterTargetPendapatanApi.create(payload)
       }
       await loadData()
       setViewMode('list')
@@ -592,7 +499,7 @@ export const SetupTargetApbdPage = () => {
     return (
       <div className="space-y-6">
         <SectionCard
-          title={`Input Data ${title}`}
+          title={`${isEditing ? 'Edit' : 'Tambah'} ${title}`}
           subtitle={isEditing ? 'Perbarui data yang dipilih' : 'Formulir entri data baru'}
           isDarkMode={isDarkMode}
         >
@@ -775,6 +682,7 @@ export const SetupTargetApbdPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value))
@@ -923,7 +831,7 @@ export const SetupTargetApbdPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -947,7 +855,7 @@ export const SetupTargetApbdPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

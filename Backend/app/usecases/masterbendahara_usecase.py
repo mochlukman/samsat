@@ -88,6 +88,8 @@ class MasterBendaharaUseCase:
         telepon: str | None,
         ket: str | None,
         updated_by: str | None,
+        *,
+        clear_coordinator: bool = False,
     ) -> MasterBendahara | None:
         master_bendahara = MasterBendahara(
             idbend=idbend,
@@ -106,7 +108,7 @@ class MasterBendaharaUseCase:
             ket=ket,
             updated_by=updated_by,
         )
-        return self.repository.update(idbend, master_bendahara)
+        return self.repository.update(idbend, master_bendahara, clear_coordinator=clear_coordinator)
 
     def delete(self, idbend: int) -> bool:
         return self.repository.delete(idbend)

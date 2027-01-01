@@ -8,7 +8,7 @@ from pydantic import BaseModel
 class TargetPendapatanCreate(BaseModel):
     idjnsd: int
     tahun: int
-    targetnilai: Optional[Decimal] = None
+    targetnilai: Decimal
     status: Optional[str] = None
     created_by: Optional[str] = None
     updated_by: Optional[str] = None

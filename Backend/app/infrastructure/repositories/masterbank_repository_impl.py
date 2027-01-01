@@ -17,11 +17,11 @@ class MasterBankRepositoryImpl(MasterBankRepository):
         return self.db.query(MasterBankModel).filter(MasterBankModel.idbank == idbank).first()
 
     def create(self, master_bank: MasterBank):
-        db_master_bank = MasterBankModel(**master_bank.__dict__)
-        self.db.add(db_master_bank)
+        db_record = MasterBankModel(**master_bank.__dict__)
+        self.db.add(db_record)
         self.db.commit()
-        self.db.refresh(db_master_bank)
-        return db_master_bank
+        self.db.refresh(db_record)
+        return db_record
 
     def update(self, idbank: int, master_bank: MasterBank):
         db_master_bank = self.get_by_id(idbank)

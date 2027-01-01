@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { getStoredAccess, isAppUserSuperadmin } from '../../../shared/auth/access'
+import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
@@ -6,8 +7,9 @@ import * as XLSX from 'xlsx'
 import { getStoredAuth } from '../../../Api/auth'
 import { masterBendaharaApi } from '../../../Api/masterbendahara'
 import { getSetoranBpp } from '../../../Api/setoranbpp'
-import { AppDialog, type AppDialogVariant } from '../../../shared/ui'
+import { AppDialog, SectionCard, type AppDialogVariant } from '../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
+import { REGION_NAME } from '../../../shared/config/env'
 
 const penandatanganMeta: Record<string, { jabatan: string; nip: string }> = {
   'Admin e-SAMSAT': {
@@ -108,13 +110,6 @@ const formatNumberReport = (value: string | number) => {
   return new Intl.NumberFormat('id-ID').format(parsed)
 }
 
-const formatPeriodeDisplay = (value: string) => {
-  if (!value) return ''
-  const [year, month, day] = value.split('-')
-  if (!year || !month || !day) return value
-  return `${day}/${month}/${year}`
-}
-
 const formatPeriodeFileName = (value: string) => {
   if (!value) return 'periode'
   return value.replaceAll('-', '')
@@ -213,7 +208,6 @@ const formatElapsedTime = (milliseconds: number) => {
 
 export const SetoranBppPage = () => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>()
-  const periodeInputRef = useRef<HTMLInputElement | null>(null)
   const [reportLoading, setReportLoading] = useState(false)
   const [reportFormat, setReportFormat] = useState('pdf')
   const [selectedPeriode, setSelectedPeriode] = useState(getTodayDateValue)
@@ -226,8 +220,10 @@ export const SetoranBppPage = () => {
   const [selectedBendaharaId, setSelectedBendaharaId] = useState('')
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const inputSurfaceClass = isDarkMode
-    ? 'bg-slate-900 border-slate-500 text-slate-100'
-    : 'bg-gray-100 border-gray-300 text-gray-700'
+    ? 'bg-slate-900 border-slate-700 text-white'
+    : 'bg-white border-gray-300 text-black'
+  const fieldClass = `w-full p-2 rounded border focus:ring-2 focus:ring-blue-500 outline-none text-sm ${inputSurfaceClass}`
+  const labelClass = `px-4 py-2.5 border-r font-semibold ${isDarkMode ? 'border-slate-600 bg-slate-900/30 text-gray-400' : 'border-gray-200 bg-gray-50 text-gray-500'}`
   const closeDialog = () => setDialog(null)
 
   const selectedBendahara = useMemo(
@@ -241,6 +237,7 @@ export const SetoranBppPage = () => {
     try {
       const stjnsdFilter = getStjnsdFilter(jenisPenerimaan)
       const response = await getSetoranBpp({
+        idbend: selectedBendaharaId ? Number(selectedBendaharaId) : undefined,
         akhirskp: selectedPeriode || undefined,
         tanggal: selectedPeriode || undefined,
         jenispenerimaan: jenisPenerimaan || undefined,
@@ -397,7 +394,7 @@ export const SetoranBppPage = () => {
         if (page === 1) {
           doc.setFont('helvetica', 'bold')
           doc.setFontSize(8)
-          doc.text('PEMERINTAH PROVINSI MALUKU UTARA', centerX, 27, { align: 'center' })
+          doc.text(`PEMERINTAH PROVINSI ${REGION_NAME}`, centerX, 27, { align: 'center' })
 
           if (showRincianObyek) {
             doc.text('BUKU PENERIMAAN DAN PENYETORAN', centerX, 38, { align: 'center' })
@@ -443,7 +440,7 @@ export const SetoranBppPage = () => {
       if (showRincianObyek) {
         const summaryX = 286
         const amountX = pageWidth - marginX
-        const summaryY = Math.max((tableState.lastAutoTable?.finalY ?? tableStartY) + 18, pageHeight - 174)
+        const summaryY = (tableState.lastAutoTable?.finalY ?? tableStartY) + 18
         doc.setFont('helvetica', 'bold')
         doc.setFontSize(8)
         doc.text('Jumlah Bulan Ini', summaryX, summaryY)
@@ -519,7 +516,7 @@ export const SetoranBppPage = () => {
           return
         }
 
-        const items = await masterBendaharaApi.list(auth, undefined, {
+        const items = await masterBendaharaApi.list(auth, { own_only: true, limit: 200 }, {
           signal: controller.signal,
         })
         const nextOptions = items
@@ -545,21 +542,40 @@ export const SetoranBppPage = () => {
   }, [])
 
   return (
-    <div className="w-full overflow-x-auto">
-      <div
-        className={`min-w-[860px] border rounded-md ${
-          isDarkMode ? 'border-slate-600 bg-slate-800' : 'border-gray-300 bg-white'
-        }`}
-      >
-        <div className={`grid grid-cols-[180px_1fr] text-xs ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${isDarkMode ? 'border-slate-600 bg-slate-700 text-slate-100' : 'border-gray-300 bg-gray-100 text-gray-700'}`}>
+    <div className={`-mb-6 -mt-3 flex min-h-0 flex-col gap-3 text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+      <section aria-label="Bpp Bendahara" className="[&>div]:mb-0">
+      <SectionCard title="Bpp Bendahara" subtitle="Informasi penerimaan bendahara dan pilihan format cetak" isDarkMode={isDarkMode} noPadding>
+      <div className="relative">
+        {reportLoading && (
+          <div
+            className={`absolute inset-0 z-10 flex items-center justify-center rounded-md ${
+              isDarkMode ? 'bg-slate-950/45' : 'bg-white/55'
+            }`}
+            role="status"
+            aria-live="polite"
+          >
+            <div
+              className={`flex items-center gap-3 rounded-md border px-4 py-3 shadow-md ${
+                isDarkMode
+                  ? 'border-slate-500 bg-slate-800 text-slate-100'
+                  : 'border-gray-300 bg-white text-gray-800'
+              }`}
+            >
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              <span className="text-xs font-semibold">Sedang memproses laporan...</span>
+            </div>
+          </div>
+        )}
+        <div className={`grid grid-cols-[120px_minmax(0,1fr)] sm:grid-cols-[180px_minmax(0,1fr)] text-xs ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
+          <div className={labelClass}>
             Jenis
           </div>
           <div className="px-2 py-1.5">
             <select
+            aria-label="Jenis penerimaan"
               value={jenisPenerimaan}
               onChange={(event) => setJenisPenerimaan(event.target.value)}
-              className={`h-6 min-w-[180px] px-1 border rounded-sm ${inputSurfaceClass}`}
+              className={`${fieldClass} max-w-[400px]`}
             >
               <option value="provinsi_opsen">Provinsi dan Opsen</option>
               <option value="provinsi">Penerimaan Provinsi</option>
@@ -568,64 +584,42 @@ export const SetoranBppPage = () => {
           </div>
         </div>
 
-        <div className={`grid grid-cols-[180px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${isDarkMode ? 'border-slate-600 bg-slate-700 text-slate-100' : 'border-gray-300 bg-gray-100 text-gray-700'}`}>
+        <div className={`grid grid-cols-[120px_minmax(0,1fr)] sm:grid-cols-[180px_minmax(0,1fr)] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
+          <div className={labelClass}>
             Tanggal
           </div>
-          <div className="px-2 py-1.5 flex items-center gap-2">
-            <div className="relative inline-flex items-center">
-              <input
-                type="text"
-                readOnly
-                value={formatPeriodeDisplay(selectedPeriode)}
-                className={`h-6 w-[106px] px-2 pr-7 border rounded-none text-xs ${inputSurfaceClass}`}
-              />
-              <input
-                ref={periodeInputRef}
-                type="date"
-                value={selectedPeriode}
-                onChange={(event) => setSelectedPeriode(event.target.value)}
-                className="pointer-events-none absolute right-0 top-0 h-0 w-0 opacity-0"
-                tabIndex={-1}
-                aria-hidden="true"
-              />
-              <button
-                type="button"
-                onClick={() => periodeInputRef.current?.showPicker?.()}
-                className={`absolute right-0 top-0 flex h-6 w-6 items-center justify-center border rounded-none ${
-                  isDarkMode
-                    ? 'border-slate-500 bg-slate-700 text-slate-100'
-                    : 'border-gray-300 bg-gray-100 text-gray-700'
-                }`}
-                aria-label="Pilih periode"
-              >
-                <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 fill-none stroke-current" aria-hidden="true">
-                  <rect x="2" y="3" width="12" height="11" rx="1" strokeWidth="1.2" />
-                  <path d="M5 2v3M11 2v3M2 6.5h12" strokeWidth="1.2" />
-                </svg>
-              </button>
-            </div>
+          <div className="px-2 py-1.5 flex flex-wrap items-center gap-3">
+            <input
+              id="bpp-tanggal"
+              type="date"
+              value={selectedPeriode}
+              onChange={(event) => setSelectedPeriode(event.target.value)}
+              aria-label="Tanggal"
+              className={`${fieldClass} max-w-[180px]`}
+              style={{ colorScheme: isDarkMode ? 'dark' : 'light' }}
+            />
             <label className={`inline-flex items-center gap-1.5 text-xs ${isDarkMode ? 'text-slate-100' : 'text-gray-700'}`}>
               <input
                 type="checkbox"
                 checked={showRincianObyek}
                 onChange={(event) => setShowRincianObyek(event.target.checked)}
-                className={`h-3.5 w-3.5 border ${isDarkMode ? 'border-slate-500 bg-slate-900' : 'border-gray-400 bg-white'}`}
+                className={`h-4 w-4 accent-blue-600 border ${isDarkMode ? 'border-slate-500 bg-slate-900' : 'border-gray-400 bg-white'}`}
               />
               <span>Rincian Obyek</span>
             </label>
           </div>
         </div>
 
-        <div className={`grid grid-cols-[180px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${isDarkMode ? 'border-slate-600 bg-slate-700 text-slate-100' : 'border-gray-300 bg-gray-100 text-gray-700'}`}>
+        <div className={`grid grid-cols-[120px_minmax(0,1fr)] sm:grid-cols-[180px_minmax(0,1fr)] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
+          <div className={labelClass}>
             Mengetahui
           </div>
           <div className="px-2 py-1.5">
             <select
+            aria-label="Penanda tangan"
               value={selectedPenandatangan}
               onChange={(event) => setSelectedPenandatangan(event.target.value)}
-              className={`h-6 min-w-[180px] px-1 border rounded-sm ${inputSurfaceClass}`}
+              className={`${fieldClass} max-w-[400px]`}
             >
               <option>Admin e-SAMSAT</option>
               <option>Astuty Djamin</option>
@@ -634,15 +628,16 @@ export const SetoranBppPage = () => {
           </div>
         </div>
 
-        <div className={`grid grid-cols-[180px_1fr] text-xs border-y ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${isDarkMode ? 'border-slate-600 bg-slate-700 text-slate-100' : 'border-gray-300 bg-gray-100 text-gray-700'}`}>
+        <div className={`grid grid-cols-[120px_minmax(0,1fr)] sm:grid-cols-[180px_minmax(0,1fr)] text-xs border-y ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
+          <div className={labelClass}>
             Bendahara
           </div>
           <div className="px-2 py-1.5">
             <select
+            aria-label="Bendahara"
               value={selectedBendaharaId}
               onChange={(event) => setSelectedBendaharaId(event.target.value)}
-              className={`h-6 min-w-[180px] px-1 border rounded-sm ${inputSurfaceClass}`}
+              className={`${fieldClass} max-w-[400px]`}
             >
               {bendaharaOptions.map((item) => (
                 <option key={item.value || 'empty'} value={item.value}>
@@ -653,11 +648,13 @@ export const SetoranBppPage = () => {
           </div>
         </div>
 
-        <div className="flex justify-end items-center gap-2 px-2 py-1.5">
+        <div className="flex flex-wrap justify-end items-center gap-2 px-4 py-3">
           <select
             value={reportFormat}
             onChange={(event) => setReportFormat(event.target.value)}
-            className={`h-6 px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
+            aria-label="Format cetak"
+            style={{ width: 112 }}
+            className={`${fieldClass} h-7 min-w-0 px-2 py-0 text-xs`}
           >
             <option value="pdf">pdf</option>
             <option value="xlsx">xlsx</option>
@@ -665,17 +662,18 @@ export const SetoranBppPage = () => {
           <button
             type="button"
             onClick={() => void handleCetakData()}
-            disabled={reportLoading}
-            className={`h-6 px-3 rounded-full border text-[11px] font-bold tracking-wide ${
-              isDarkMode
-                ? 'bg-slate-700 border-slate-500 text-slate-100'
-                : 'bg-gradient-to-b from-white to-gray-200 border-gray-400 text-gray-700'
-            } ${reportLoading ? 'opacity-60' : ''}`}
+            disabled={reportLoading || (!selectedBendaharaId && !isAppUserSuperadmin(getStoredAccess()?.kdgroup))}
+            className="inline-flex items-center justify-center gap-2 px-10 py-2 rounded-md text-xs font-bold tracking-widest text-white shadow-lg transition bg-green-600 hover:bg-green-700 disabled:cursor-wait disabled:opacity-60"
           >
-            {reportLoading ? 'MEMPROSES...' : 'CETAK DATA'}
+            {reportLoading && (
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            )}
+            <span>{reportLoading ? 'MEMPROSES...' : 'CETAK DATA'}</span>
           </button>
         </div>
       </div>
+      </SectionCard>
+      </section>
       <AppDialog
         open={Boolean(dialog)}
         isDarkMode={isDarkMode}

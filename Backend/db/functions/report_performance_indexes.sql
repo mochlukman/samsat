@@ -4,9 +4,6 @@ ON public.report_penetapanomzet_cache (ownerskr, nokohir, idkohir);
 CREATE INDEX IF NOT EXISTS idx_report_penetapanomzet_cache_ownerskr_kdflow
 ON public.report_penetapanomzet_cache (ownerskr, kdflow);
 
-CREATE INDEX IF NOT EXISTS idx_report_rekap_bln_result_override_lookup_channel
-ON public.report_rekap_bln_result_override (report_month, mode, channel);
-
 CREATE INDEX IF NOT EXISTS idx_transpembayaran_idkohir_text
 ON public.transpembayaran ((idkohir::character varying));
 

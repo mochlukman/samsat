@@ -72,3 +72,9 @@ class JnsMilikRepositoryImpl(JnsMilikRepository):
         self.db.delete(db_milik)
         self.db.commit()
         return True
+
+    def get_by_milik(self, milik: str):
+        return self.db.query(JnsMilikModel).filter(JnsMilikModel.milik.ilike(milik)).first()
+
+    def get_by_bpkpid(self, bpkpid: int):
+        return self.db.query(JnsMilikModel).filter(JnsMilikModel.bpkpid == bpkpid).first()

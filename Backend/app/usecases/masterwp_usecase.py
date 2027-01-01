@@ -1,14 +1,22 @@
 from datetime import date
-from typing import List
+from typing import List, Literal
 
+from app.core.exceptions import AccessDeniedError, DatabaseConflictError, NotFoundError, UnprocessableEntityError
 from app.domain.entities.masterwp import MasterWp
+from app.domain.entities.masterwpdata import MasterWpData
 from app.domain.repositories.masterwp_repository import MasterWpRepository
+from app.domain.repositories.masterwpdata_repository import MasterWpDataRepository
 
 
 class MasterWpUseCase:
 
-    def __init__(self, repository: MasterWpRepository):
+    def __init__(
+        self,
+        repository: MasterWpRepository,
+        masterwpdata_repository: MasterWpDataRepository | None = None,
+    ):
         self.repository = repository
+        self.masterwpdata_repository = masterwpdata_repository
 
     @staticmethod
     def _normalize_flag(value: str | None) -> str | None:
@@ -41,13 +49,123 @@ class MasterWpUseCase:
     def count_with_filters(self, filters: dict | None = None) -> int:
         return self.repository.count_with_filters(filters=filters)
 
+    def search_mutasi_keluar(self, nopol: str, idkabkota: int) -> List[MasterWp]:
+        return self.repository.search_mutasi_keluar(nopol, idkabkota)
+
+    def check_mutasi_keluar(self, wp: MasterWp, idkabkota: int) -> int:
+        if wp.idkabkokta != idkabkota:
+            raise NotFoundError("Data Kendaraan", wp.idwp)
+        accounts = self.repository.mutasi_keluar_accounts(wp.idwp)
+        if not accounts:
+            raise NotFoundError("Objek PKB", wp.idwp)
+        # The route identifies a vehicle, so an unpaid PKB account must not
+        # be hidden by a different, fully paid account for the same vehicle.
+        if any(unpaid for _, unpaid in accounts):
+            raise AccessDeniedError(f"Kendaraan {wp.objekbadanno} ini masih memiliki data Tunggakan")
+        return accounts[0][0]
+
+    @staticmethod
+    def mutasi_keluar_restriction(wp: MasterWp, *, cancel: bool = False) -> str | None:
+        if (wp.stblokir == "1" or wp.tglblokir or wp.tglhapus
+                or (wp.groupblokir or "").strip() or (wp.keteblokir or "").strip()):
+            return "Kendaraan diblokir."
+        if wp.tglvalidpolout is not None:
+            return "Mutasi keluar sudah diproses oleh Kepolisian."
+        if (wp.idklasifikasi not in (None, "", "00") or wp.insidentil not in ("N", "0")
+                or not (wp.jnskendid or "").strip() or not wp.tglstnk or not wp.sdstnk):
+            return "Kendaraan tidak memenuhi syarat mutasi keluar."
+        # A bad sequence number must not trap an existing UPT approval.
+        if not cancel and (wp.kendke is None or wp.kendke < 1):
+            return "Kendaraan Ke harus lebih dari 0. Perbaiki data di menu Master Kendaraan."
+        return None
+
+    def prepare_mutasi_keluar(
+        self, idwp: int, idkabkota: int, *, action: Literal["approve", "cancel", "police"]
+    ) -> MasterWp:
+        wp = self.repository.lock_mutasi_keluar(idwp)
+        if not wp:
+            raise NotFoundError("Data Kendaraan", idwp)
+        self.check_mutasi_keluar(wp, idkabkota)
+        restriction = self.mutasi_keluar_restriction(wp, cancel=action == "cancel")
+        if restriction:
+            raise AccessDeniedError(restriction)
+        if action in ("cancel", "police") and wp.idklasifikasi != "00":
+            raise DatabaseConflictError("Mutasi keluar belum divalidasi oleh UPT.")
+        if action == "approve" and wp.idklasifikasi == "00":
+            raise DatabaseConflictError("Mutasi keluar sudah divalidasi oleh UPT.")
+        return wp
+
+    def mutasi_destinations(self, origin: int) -> list[dict]:
+        return self.repository.mutasi_destinations(origin)
+
+    @staticmethod
+    def external_mutasi_restriction(wp: MasterWp) -> str | None:
+        # Legacy strLuarProp=0: the tax period must cover today.
+        today = date.today()
+        if not wp.awalskp or not wp.akhirskp or not wp.awalskp <= today <= wp.akhirskp:
+            return "Masa pajak harus mencakup hari ini untuk mutasi ke luar provinsi."
+        return None
+
+    def save_police_mutasi(
+        self, idwp: int, origin: int, userid: str, validation_date: date, *,
+        idkabkota: int | None, idkabkotaall: int | None, idkecamatan: int | None,
+        idkelurahan: int | None, namapemilik: str | None, alamat: str | None,
+    ) -> MasterWp:
+        wp = self.prepare_mutasi_keluar(idwp, origin, action="police")
+        changes = dict(tglvalidpolout=validation_date, idkabkokta=idkabkota,
+                       idkabkotaall=idkabkotaall, idrw=None, idrt=None)
+        if idkabkotaall is not None:
+            if any(value is not None for value in (idkabkota, idkecamatan, idkelurahan)):
+                raise UnprocessableEntityError({}, "Pilih satu wilayah tujuan mutasi.")
+            if not self.repository.external_mutasi_allowed(origin, idkabkotaall):
+                raise UnprocessableEntityError({}, "Tujuan luar provinsi tidak valid.")
+            restriction = self.external_mutasi_restriction(wp)
+            if restriction:
+                raise UnprocessableEntityError({"akhirskp": restriction}, restriction)
+            history_code = "mk2"
+            changes.update(idkecamatan=None, idkelurahan=None, objekbadanno=str(wp.idwp), insidentil="Y")
+        else:
+            if idkabkota == wp.idkabkokta:
+                message = "Gunakan Menu Master Kendaraan untuk pengeditan Alamat dalam Kabupaten/Kota yang sama"
+                raise UnprocessableEntityError({"idkabkota": message}, message)
+            if not idkabkota or not idkecamatan or not idkelurahan:
+                message = "Kabupaten/Kota, Kecamatan dan Kelurahan/Desa tujuan wajib diisi."
+                raise UnprocessableEntityError({"idkabkota": message}, message)
+            code = self.repository.local_mutasi_code(origin, idkabkota, idkecamatan, idkelurahan)
+            if not code or not code[:2].isdigit() or len(code) < 2:
+                message = "Kecamatan atau Kelurahan/Desa tidak sesuai dengan Kabupaten/Kota tujuan."
+                raise UnprocessableEntityError({"idkelurahan": message}, message)
+            history_code = "mk1"
+            changes.update(insidentil="N", idkecamatan=idkecamatan,
+                           idkelurahan=idkelurahan, idklasifikasi=code[:2])
+
+        name, address = (namapemilik or "").strip(), (alamat or "").strip()
+        if name in ("", "-", ".") or address in ("", "-", ".") or len(name) > 50 or len(address) > 255:
+            raise UnprocessableEntityError({}, "Lengkapi nama dan alamat pemilik tujuan mutasi keluar.")
+        changes.update(namapemilik=name, alamat=address)
+        return self.repository.save_police_mutasi(wp, changes, history_code, userid)
+
+    def save_mutasi_keluar_upt(self, idwp: int, idkabkota: int, userid: str, *, cancel: bool) -> MasterWp:
+        self.prepare_mutasi_keluar(idwp, idkabkota, action="cancel" if cancel else "approve")
+        return self.repository.save_mutasi_keluar_upt(idwp, userid, cancel)
+
+    def mutasi_keluar_details(self, wp: MasterWp, idkabkota: int, *, is_upt: bool) -> dict:
+        idwpdata = self.check_mutasi_keluar(wp, idkabkota)
+        details = self.repository.mutasi_keluar_details(wp, idwpdata)
+        details["external_mutasi_restriction"] = self.external_mutasi_restriction(wp)
+        details["mutasi_restriction"] = self.mutasi_keluar_restriction(
+            wp, cancel=is_upt and wp.idklasifikasi == "00"
+        )
+        return details
+
     def get_all(
         self,
         filters: dict | None = None,
         page: int | None = None,
         limit: int | None = None,
+        ordering: str = "-idwp",
     ) -> List[MasterWp]:
-        return self.repository.get_all(filters=filters, page=page, limit=limit)
+        return self.repository.get_all(filters=filters, page=page, limit=limit, ordering=ordering)
 
     def get_by_id(self, idwp: int) -> MasterWp | None:
         return self.repository.get_by_id(idwp)
@@ -55,12 +173,14 @@ class MasterWpUseCase:
     def get_by_objekbadanno(self, objekbadanno: str) -> MasterWp | None:
         return self.repository.get_by_objekbadanno(objekbadanno)
 
-    def deactivate_by_objekbadanno(
+    def deactivate_by_objekbadanno_after_registration_transfer(
         self,
+        idwp,
         objekbadanno: str,
         updated_by: str | None = None,
     ) -> int:
-        return self.repository.deactivate_by_objekbadanno(
+        return self.repository.deactivate_by_objekbadanno_after_registration_transfer(
+            idwp=idwp,
             objekbadanno=objekbadanno,
             updated_by=updated_by,
         )
@@ -83,7 +203,7 @@ class MasterWpUseCase:
         objekbadanno: str,
         namabadan: str,
         insidentil: str,
-        nopollama: str,
+        nopollama: str | None,
         kdplat: str,
         idgroupusaha: str | None = None,
         kodepolisi: str | None = None,
@@ -162,6 +282,9 @@ class MasterWpUseCase:
         validoutbypol: str | None = None,
         created_by: str | None = None,
         updated_by: str | None = None,
+        *,
+        userupdhist: str,
+        kdhist: str | None = "new",
     ) -> MasterWp:
         status = self._normalize_flag(status)
         if status is None:
@@ -176,7 +299,7 @@ class MasterWpUseCase:
             objekbadanno=objekbadanno,
             namabadan=namabadan,
             insidentil=insidentil,
-            nopollama=nopollama,
+            nopollama=nopollama or "",
             kdplat=kdplat,
             idgroupusaha=idgroupusaha,
             kodepolisi=kodepolisi,
@@ -256,7 +379,7 @@ class MasterWpUseCase:
             created_by=created_by,
             updated_by=updated_by,
         )
-        return self.repository.create(master_wp)
+        return self.repository.create(master_wp, userupdhist=userupdhist, kdhist=kdhist)
 
     def update(
         self,
@@ -343,6 +466,7 @@ class MasterWpUseCase:
         validoutbypol: str | None,
         updated_by: str | None,
         fields_set: set[str] | None = None,
+        change_prefix: str | None = None,
     ) -> MasterWp | None:
         status = self._normalize_flag(status)
         statint = self._normalize_flag(statint)
@@ -432,11 +556,39 @@ class MasterWpUseCase:
             validoutbypol=validoutbypol,
             updated_by=updated_by,
         )
-        return self.repository.update(
+        updated_master_wp = self.repository.update(
             idwp=idwp,
             master_wp=master_wp,
             fields_set=fields_set,
+            change_prefix=change_prefix,
         )
+
+        if updated_master_wp and idjnsd is not None and self.masterwpdata_repository:
+            existing_wpdata = self.masterwpdata_repository.get_first_by_idwp(idwp)
+            if existing_wpdata:
+                self.masterwpdata_repository.update(
+                    idwpdata=existing_wpdata.idwpdata,
+                    master_wpdata=MasterWpData(
+                        idwpdata=existing_wpdata.idwpdata,
+                        idjnsd=idjnsd,
+                        idwp=idwp,
+                        tglpendataan=getattr(existing_wpdata, "tglpendataan", None),
+                        updated_by=updated_by,
+                    ),
+                )
+            else:
+                self.masterwpdata_repository.create(
+                    MasterWpData(
+                        idwpdata=None,
+                        idjnsd=idjnsd,
+                        idwp=idwp,
+                        tglpendataan=None,
+                        created_by=updated_by,
+                        updated_by=updated_by,
+                    )
+                )
+
+        return updated_master_wp
 
     def delete(self, idwp: int) -> bool:
         return self.repository.delete(idwp)
@@ -452,6 +604,9 @@ class MasterWpUseCase:
         tglvalidpolin: date | None = None,
         validinbyupt: str | None = None,
         validinbypol: str | None = None,
+        idkabkokta: int | None = None,
+        idkecamatan: int | None = None,
+        idkelurahan: int | None = None,
     ) -> MasterWp | None:
         return self.repository.update_validation_dates(
             idwp=idwp,
@@ -463,7 +618,19 @@ class MasterWpUseCase:
             tglvalidpolin=tglvalidpolin,
             validinbyupt=validinbyupt,
             validinbypol=validinbypol,
+            idkabkokta=idkabkokta,
+            idkecamatan=idkecamatan,
+            idkelurahan=idkelurahan,
         )
 
     def clear_mutasi_masuk_validation(self, idwp: int) -> MasterWp | None:
         return self.repository.clear_mutasi_masuk_validation(idwp)
+
+    def restore_mutasi_masuk_from_history(
+        self, idwp: int, objekbadanno: str, updated_by: str
+    ) -> MasterWp | None:
+        return self.repository.restore_mutasi_masuk_from_history(
+            idwp=idwp,
+            objekbadanno=objekbadanno,
+            updated_by=updated_by,
+        )

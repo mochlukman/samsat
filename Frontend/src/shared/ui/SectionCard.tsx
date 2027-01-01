@@ -19,25 +19,25 @@ export const SectionCard = ({
 }: SectionCardProps) => {
   return (
     <div
-      className={`rounded-lg border shadow-sm mb-6 ${
+      className={`section-card rounded-xl border mb-5 ${
         isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200'
       }`}
     >
       {title || action ? (
         <div
-          className={`px-6 py-4 border-b flex justify-between items-center ${
+          className={`px-4 sm:px-6 py-4 border-b flex flex-wrap gap-3 justify-between items-center ${
             isDarkMode ? 'border-slate-700' : 'border-gray-200'
           }`}
         >
           <div>
             {title ? (
-              <h3
+              <h2
                 className={`text-base font-bold ${
                   isDarkMode ? 'text-white' : 'text-gray-800'
                 }`}
               >
                 {title}
-              </h3>
+              </h2>
             ) : null}
             {subtitle ? (
               typeof subtitle === 'string' ? (
@@ -59,10 +59,10 @@ export const SectionCard = ({
               )
             ) : null}
           </div>
-          {action ? <div>{action}</div> : null}
+          {action ? <div className="max-w-full">{action}</div> : null}
         </div>
       ) : null}
-      <div className={noPadding ? '' : 'p-6'}>{children}</div>
+      <div className={noPadding ? '' : 'p-4 sm:p-6'}>{children}</div>
     </div>
   )
 }

@@ -34,7 +34,9 @@ class MasterBendaharaRepository(ABC):
         pass
 
     @abstractmethod
-    def update(self, idbend: int, master_bendahara: MasterBendahara) -> Optional[MasterBendahara]:
+    def update(
+        self, idbend: int, master_bendahara: MasterBendahara, *, clear_coordinator: bool = False
+    ) -> Optional[MasterBendahara]:
         pass
 
     @abstractmethod

@@ -29,3 +29,17 @@ class JnsPajakResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class JnsPajakDropdownItem(BaseModel):
+    kdjnspjk: str
+    nmjnspjk: str
+    keterangan: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class JnsPajakDropdownPage(BaseModel):
+    total: int
+    items: list[JnsPajakDropdownItem]

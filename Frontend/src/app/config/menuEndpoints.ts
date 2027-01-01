@@ -126,6 +126,13 @@ export const MENU_ENDPOINTS: MenuEndpointConfig[] = [
     description: 'Daftar tarif berlaku per kategori.',
   },
   {
+    id: 'setup-promo-pajak',
+    label: 'Promo Pajak',
+    method: 'GET',
+    path: `${apiV1Url('tax-relief')}/programs`,
+    description: 'Program promo dan relief pajak kendaraan.',
+  },
+  {
     id: 'kendaraan-master',
     label: 'Master Kendaraan',
     method: 'GET',
@@ -213,7 +220,7 @@ export const MENU_ENDPOINTS: MenuEndpointConfig[] = [
     id: 'transaksi-penagihan',
     label: 'Penagihan',
     method: 'GET',
-    path: buildPlaceholderPath('transaksi-penagihan'),
+    path: apiV1Url('transaksi-penagihan/'),
     description: 'Penagihan tunggakan pajak.',
   },
   {
@@ -227,8 +234,8 @@ export const MENU_ENDPOINTS: MenuEndpointConfig[] = [
     id: 'transaksi-pengajuan',
     label: 'Pengajuan',
     method: 'GET',
-    path: buildPlaceholderPath('transaksi-pengajuan'),
-    description: 'Pengajuan layanan transaksi.',
+    path: apiV1Url('pengajuan/'),
+    description: 'Pengajuan kendaraan luar wilayah ke Pendataan.',
   },
   {
     id: 'transaksi-surat-tagihan',
@@ -301,6 +308,13 @@ export const MENU_ENDPOINTS: MenuEndpointConfig[] = [
     description: 'Laporan buku wajib pajak.',
   },
   {
+    id: 'jasa-raharja',
+    label: 'Jasa Raharja',
+    method: 'GET',
+    path: apiV1Url('report/jasa-raharja/preview'),
+    description: 'Laporan pembayaran dan konversi Jasa Raharja.',
+  },
+  {
     id: 'laporan-skp',
     label: 'Daftar SKP',
     method: 'GET',
@@ -322,11 +336,25 @@ export const MENU_ENDPOINTS: MenuEndpointConfig[] = [
     description: 'Laporan tunggakan pajak kendaraan.',
   },
   {
+    id: 'laporan-data-piutang',
+    label: 'Data Piutang',
+    method: 'GET',
+    path: '/api/v1/report/piutang/',
+    description: 'Laporan piutang dan penyisihan piutang.',
+  },
+  {
     id: 'laporan-data-tunggakan',
     label: 'Data Tunggakan',
     method: 'GET',
     path: '/api/v1/report/datatunggakan/',
     description: 'Laporan data tunggakan kendaraan.',
+  },
+  {
+    id: 'laporan-semua-tunggakan',
+    label: 'Semua Tunggakan',
+    method: 'GET',
+    path: '/api/v1/report/datatunggakan/',
+    description: 'Laporan seluruh tunggakan kendaraan dengan filter dan ekspor.',
   },
 ]
 

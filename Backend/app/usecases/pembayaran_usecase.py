@@ -1,14 +1,20 @@
 from fastapi import HTTPException, status
 
+from app.core.exceptions import AccessDeniedError
 from app.domain.repositories.pembayaran_repository import PembayaranRepository
+from app.schemas.ketetapan_schema import KetetapanDetailDTO
 from app.schemas.pembayaran_schema import (
     PaginatedResponse,
+    PembayaranCalculationDTO,
     PembayaranDetailDTO,
     PembayaranListItemDTO,
     ProcessPembayaranRequest,
     ProcessPembayaranResponse,
     ValidasiResponse,
     CetakPembayaranRequest,
+    SynchronizePembayaranRequest,
+    SynchronizePembayaranV2Request,
+    SynchronizePembayaranV2Response,
     UpdateNoseriRequest,
 )
 
@@ -27,6 +33,8 @@ class PembayaranUsecase:
         tgljatuhtempo=None,
         tglbayar=None,
         is_match: bool = False,
+        is_skp_lokal: bool = True,
+        idupt: int | None = None,
         page: int = 1,
         limit: int = 10,
     ) -> PaginatedResponse[PembayaranListItemDTO]:
@@ -39,15 +47,23 @@ class PembayaranUsecase:
             tgljatuhtempo=tgljatuhtempo,
             tglbayar=tglbayar,
             is_match=is_match,
+            is_skp_lokal=is_skp_lokal,
+            idupt=idupt,
             page=page,
             limit=limit,
         )
+
+    def calculate(self, nopol: str) -> list[PembayaranCalculationDTO]:
+        nopol = nopol.strip()
+        if not nopol:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Nopol wajib diisi.")
+        return self.pembayaran_repository.calculate_pembayaran(nopol)
 
     def get_detail(
         self,
         idpenetapan: int,
         current_user: str = "sysadmin",
-        is_calculate_all_skp: bool = False,
+        is_calculate_all_skp: bool = True,
     ) -> PembayaranDetailDTO:
         if not idpenetapan:
             raise HTTPException(
@@ -66,6 +82,22 @@ class PembayaranUsecase:
             )
         return detail
 
+    def validasi_jr(self, idpenetapan: int, current_user: str) -> KetetapanDetailDTO:
+        try:
+            return self.pembayaran_repository.validasi_jr(idpenetapan, current_user)
+        except (HTTPException, AccessDeniedError):
+            raise
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to validate Jr: {str(e)}",
+            )
+
+    def change_validation(
+        self, idpenetapan: int, current_user: str, component: str, cancel: bool,
+    ) -> ValidasiResponse:
+        return self.pembayaran_repository.change_validation(idpenetapan, current_user, component, cancel)
+
     def validasi_polisi(
         self, idpenetapan: int, current_user: str,
     ) -> ValidasiResponse:
@@ -74,7 +106,7 @@ class PembayaranUsecase:
                 idpenetapan=idpenetapan,
                 current_user=current_user,
             )
-        except HTTPException:
+        except (HTTPException, AccessDeniedError):
             raise
         except Exception as e:
             raise HTTPException(
@@ -115,11 +147,11 @@ class PembayaranUsecase:
             )
 
     def cetak_pembayaran(
-        self, request: CetakPembayaranRequest,
+        self, request: CetakPembayaranRequest, current_user: str,
     ) -> PembayaranDetailDTO:
         try:
             return self.pembayaran_repository.cetak_pembayaran(
-                request=request,
+                request=request, current_user=current_user,
             )
         except HTTPException:
             raise
@@ -131,8 +163,13 @@ class PembayaranUsecase:
                 detail=f"Failed to print payment: {str(e)}",
             )
         
+    def sinkronisasi_bank_v2(
+        self, request: SynchronizePembayaranV2Request, current_user: str,
+    ) -> SynchronizePembayaranV2Response:
+        return self.pembayaran_repository.sinkronisasi_bank_v2(request, current_user)
+
     def sinkronisasi_bank(
-            self, request: CetakPembayaranRequest,
+            self, request: SynchronizePembayaranRequest,
     ) -> None:
         try:
             self.pembayaran_repository.sinkronisasi_bank(

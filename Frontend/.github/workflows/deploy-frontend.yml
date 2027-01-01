@@ -1,153 +1,165 @@
-name: Deploy React Frontend
+# name: Deploy React Frontend
 
-on:
-  push:
-    branches:
-      - main # EDITABLE: branch trigger deploy
-  workflow_dispatch: # EDITABLE: allow manual run from GitHub Actions UI
+# on:
+#   push:
+#     branches:
+#       - main # EDITABLE: branch trigger deploy
+#   workflow_dispatch: # EDITABLE: allow manual run from GitHub Actions UI
 
-env:
-  # ===== Build settings (EDITABLE) =====
-  NODE_VERSION: '20' # EDITABLE: React/Node version
-  BUILD_COMMAND: npm run build # EDITABLE: build command (npm/yarn/pnpm)
-  BUILD_OUTPUT_DIR: dist # EDITABLE: React build output (dist or build)
+# env:
+#   # ===== Build settings (EDITABLE) =====
+#   NODE_VERSION: '20' # EDITABLE: React/Node version
+#   BUILD_COMMAND: npm run build # EDITABLE: build command (npm/yarn/pnpm)
+#   BUILD_OUTPUT_DIR: dist # EDITABLE: React build output (dist or build)
 
-  # ===== Deploy target settings (EDITABLE) =====
-  DEPLOY_URL: http://esamsatdemo.usadi.co.id/ # EDITABLE: URL for post-deploy health check
-  FTP_SERVER: esamsatdemo.usadi.co.id # EDITABLE: FTP host
-  FTP_PORT: '21' # EDITABLE: FTP port (21/990)
-  FTP_REMOTE_DIR: /stechsuite/esamsatdemo.usadi.co.id # EDITABLE: target directory on FTP server
-  FTP_USERNAME: ${{ secrets.FTP_USERNAME }} # EDITABLE/REQUIRED: set in repository secrets
-  FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }} # EDITABLE/REQUIRED: set in repository secrets
+#   # ===== Deploy target settings (EDITABLE) =====
+#   DEPLOY_URL: https://esamsatdemo.usadi.co.id/ # EDITABLE: URL for post-deploy health check
+#   FTP_SERVER: esamsatdemo.usadi.co.id # EDITABLE: FTP host
+#   FTP_PORT: '21' # EDITABLE: FTP port (21/990)
+#   FTP_REMOTE_DIR: /stechsuite/esamsatdemo.usadi.co.id # EDITABLE: target directory on FTP server
+#   FTP_USERNAME: ${{ secrets.FTP_USERNAME }} # EDITABLE/REQUIRED: set in repository secrets
+#   FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }} # EDITABLE/REQUIRED: set in repository secrets
 
-jobs:
-  deploy:
-    name: Build and Deploy (Python FTP)
-    runs-on: ubuntu-latest
+# jobs:
+#   deploy:
+#     name: Build and Deploy (Python FTP)
+#     runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build React app
-        run: ${{ env.BUILD_COMMAND }}
-
-      - name: Create version marker
-        run: |
-          mkdir -p "${{ env.BUILD_OUTPUT_DIR }}"
-          echo "Version: 1.0.${{ github.run_number }}" > "${{ env.BUILD_OUTPUT_DIR }}/version.txt"
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+#     steps:
+#       - name: Checkout repository
+#         uses: actions/checkout@v4
       
-      - name: Test FTP Port
-        run: |
-          nc -zv esamsatdemo.usadi.co.id 21
+#       - name: Diagnose FTP
+#         run: |
+#           echo "=== Runner public IP ==="
+#           curl -4 https://api.ipify.org
+#           echo
 
-      - name: Deploy to FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          port: 21
-          local-dir: dist/
-          server-dir: /frontend/
+#           echo "=== DNS ==="
+#           nslookup esamsatdemo.usadi.co.id
 
-      # - name: Deploy to FTP via Python
-      #   env:
-      #     FTP_SERVER: ${{ env.FTP_SERVER }}
-      #     FTP_PORT: ${{ env.FTP_PORT }}
-      #     FTP_REMOTE_DIR: ${{ env.FTP_REMOTE_DIR }}
-      #     FTP_USERNAME: ${{ env.FTP_USERNAME }}
-      #     FTP_PASSWORD: ${{ env.FTP_PASSWORD }}
-      #     LOCAL_DIR: ${{ env.BUILD_OUTPUT_DIR }}
-      #   run: |
-      #     python - <<'PY'
-      #     import os
-      #     from ftplib import FTP
+#           echo "=== TCP 21 ==="
+#           nc -vzw10 45.112.125.53 21
 
-      #     server = os.environ['FTP_SERVER']
-      #     port = int(os.environ.get('FTP_PORT', '21'))
-      #     username = os.environ['FTP_USERNAME']
-      #     password = os.environ['FTP_PASSWORD']
-      #     remote_dir = os.environ['FTP_REMOTE_DIR']
-      #     local_dir = os.environ['LOCAL_DIR']
+#       - name: Set up Node.js
+#         uses: actions/setup-node@v4
+#         with:
+#           node-version: ${{ env.NODE_VERSION }}
+#           cache: npm
 
-      #     ftp = FTP()
-      #     ftp.connect(server, port)
-      #     ftp.set_pasv(True)
+#       - name: Install dependencies
+#         run: npm ci
 
-      #     ftp.login(username, password)
+#       - name: Build React app
+#         run: ${{ env.BUILD_COMMAND }}
 
-      #     def ensure_dir(path: str):
-      #       parts = [p for p in path.strip('/').split('/') if p]
-      #       ftp.cwd('/')
-      #       for part in parts:
-      #         try:
-      #           ftp.cwd(part)
-      #         except Exception:
-      #           ftp.mkd(part)
-      #           ftp.cwd(part)
+#       - name: Create version marker
+#         run: |
+#           mkdir -p "${{ env.BUILD_OUTPUT_DIR }}"
+#           echo "Version: 1.0.${{ github.run_number }}" > "${{ env.BUILD_OUTPUT_DIR }}/version.txt"
 
-      #     def clear_remote(path: str):
-      #       ensure_dir(path)
-      #       ftp.cwd('/' + path.strip('/'))
-      #       for item in ftp.nlst():
-      #         name = item.split('/')[-1]
-      #         if name in {'.', '..'}:
-      #           continue
-      #         try:
-      #           ftp.delete(name)
-      #         except Exception:
-      #           clear_remote('/' + path.strip('/') + '/' + name)
-      #           ftp.cwd('/' + path.strip('/'))
-      #           ftp.rmd(name)
+#       - name: Set up Python
+#         uses: actions/setup-python@v5
+#         with:
+#           python-version: '3.12'
+      
+#       - name: Test FTP Port
+#         run: |
+#           nc -zv esamsatdemo.usadi.co.id 21
 
-      #     def upload_dir(local_path: str, remote_path: str):
-      #       ensure_dir(remote_path)
-      #       ftp.cwd('/' + remote_path.strip('/'))
-      #       for root, dirs, files in os.walk(local_path):
-      #         rel_root = os.path.relpath(root, local_path)
-      #         rel_root = '' if rel_root == '.' else rel_root.replace('\\', '/')
-      #         target_dir = remote_path if not rel_root else f"{remote_path.rstrip('/')}/{rel_root}"
-      #         ensure_dir(target_dir)
-      #         ftp.cwd('/' + target_dir.strip('/'))
+#       - name: Deploy to FTP
+#         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+#         with:
+#           server: ${{ secrets.FTP_SERVER }}
+#           username: ${{ secrets.FTP_USERNAME }}
+#           password: ${{ secrets.FTP_PASSWORD }}
+#           port: 21
+#           local-dir: dist/
+#           server-dir: /frontend/
 
-      #         for d in dirs:
-      #           try:
-      #             ftp.mkd(d)
-      #           except Exception:
-      #             pass
+#       # - name: Deploy to FTP via Python
+#       #   env:
+#       #     FTP_SERVER: ${{ env.FTP_SERVER }}
+#       #     FTP_PORT: ${{ env.FTP_PORT }}
+#       #     FTP_REMOTE_DIR: ${{ env.FTP_REMOTE_DIR }}
+#       #     FTP_USERNAME: ${{ env.FTP_USERNAME }}
+#       #     FTP_PASSWORD: ${{ env.FTP_PASSWORD }}
+#       #     LOCAL_DIR: ${{ env.BUILD_OUTPUT_DIR }}
+#       #   run: |
+#       #     python - <<'PY'
+#       #     import os
+#       #     from ftplib import FTP
 
-      #         for f in files:
-      #           local_file = os.path.join(root, f)
-      #           with open(local_file, 'rb') as fp:
-      #             ftp.storbinary(f"STOR {f}", fp)
+#       #     server = os.environ['FTP_SERVER']
+#       #     port = int(os.environ.get('FTP_PORT', '21'))
+#       #     username = os.environ['FTP_USERNAME']
+#       #     password = os.environ['FTP_PASSWORD']
+#       #     remote_dir = os.environ['FTP_REMOTE_DIR']
+#       #     local_dir = os.environ['LOCAL_DIR']
 
-      #     clear_remote(remote_dir)
-      #     upload_dir(local_dir, remote_dir)
-      #     ftp.quit()
-      #     print('Deploy completed successfully.')
-      #     PY
+#       #     ftp = FTP()
+#       #     ftp.connect(server, port)
+#       #     ftp.set_pasv(True)
 
-      - name: Validate deployment URL
-        run: |
-          echo "Checking ${{ env.DEPLOY_URL }} ..."
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${{ env.DEPLOY_URL }}")
-          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 400 ]; then
-            echo "ERROR: ${{ env.DEPLOY_URL }} returned $STATUS"
-            exit 1
-          fi
-          echo "OK: ${{ env.DEPLOY_URL }} is reachable"
+#       #     ftp.login(username, password)
+
+#       #     def ensure_dir(path: str):
+#       #       parts = [p for p in path.strip('/').split('/') if p]
+#       #       ftp.cwd('/')
+#       #       for part in parts:
+#       #         try:
+#       #           ftp.cwd(part)
+#       #         except Exception:
+#       #           ftp.mkd(part)
+#       #           ftp.cwd(part)
+
+#       #     def clear_remote(path: str):
+#       #       ensure_dir(path)
+#       #       ftp.cwd('/' + path.strip('/'))
+#       #       for item in ftp.nlst():
+#       #         name = item.split('/')[-1]
+#       #         if name in {'.', '..'}:
+#       #           continue
+#       #         try:
+#       #           ftp.delete(name)
+#       #         except Exception:
+#       #           clear_remote('/' + path.strip('/') + '/' + name)
+#       #           ftp.cwd('/' + path.strip('/'))
+#       #           ftp.rmd(name)
+
+#       #     def upload_dir(local_path: str, remote_path: str):
+#       #       ensure_dir(remote_path)
+#       #       ftp.cwd('/' + remote_path.strip('/'))
+#       #       for root, dirs, files in os.walk(local_path):
+#       #         rel_root = os.path.relpath(root, local_path)
+#       #         rel_root = '' if rel_root == '.' else rel_root.replace('\\', '/')
+#       #         target_dir = remote_path if not rel_root else f"{remote_path.rstrip('/')}/{rel_root}"
+#       #         ensure_dir(target_dir)
+#       #         ftp.cwd('/' + target_dir.strip('/'))
+
+#       #         for d in dirs:
+#       #           try:
+#       #             ftp.mkd(d)
+#       #           except Exception:
+#       #             pass
+
+#       #         for f in files:
+#       #           local_file = os.path.join(root, f)
+#       #           with open(local_file, 'rb') as fp:
+#       #             ftp.storbinary(f"STOR {f}", fp)
+
+#       #     clear_remote(remote_dir)
+#       #     upload_dir(local_dir, remote_dir)
+#       #     ftp.quit()
+#       #     print('Deploy completed successfully.')
+#       #     PY
+
+#       - name: Validate deployment URL
+#         run: |
+#           echo "Checking ${{ env.DEPLOY_URL }} ..."
+#           STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${{ env.DEPLOY_URL }}")
+#           if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 400 ]; then
+#             echo "ERROR: ${{ env.DEPLOY_URL }} returned $STATUS"
+#             exit 1
+#           fi
+#           echo "OK: ${{ env.DEPLOY_URL }} is reachable"

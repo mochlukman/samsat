@@ -11,8 +11,10 @@ class MasterJnsPendapatanUseCase:
     def __init__(self, repository: MasterJnsPendapatanRepository):
         self.repository = repository
 
-    def get_all(self) -> List[MasterJnsPendapatan]:
-        return self.repository.get_all()
+    def get_all(
+            self,
+            filters: dict | None = None,) -> List[MasterJnsPendapatan]:
+        return self.repository.get_all(filters=filters)
 
     def get_by_id(self, idjnsd: int) -> MasterJnsPendapatan | None:
         return self.repository.get_by_id(idjnsd)

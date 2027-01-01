@@ -13,7 +13,6 @@ import { jnsMilikApi, type JnsMilik } from "../../../../Api/jnsmilik";
 import { jnsGunaApi, type JnsGuna } from "../../../../Api/jnsguna";
 import { jnsModelApi, type JnsModel } from "../../../../Api/jnsmodel";
 import { masterKtpApi } from "../../../../Api/masterktp";
-import { getStoredUserId } from "../../../../Api/appuser";
 import { getStoredAccess, normalizeGroupCode } from "../../../../shared/auth/access";
 import {
   masterKabKotaApi,
@@ -47,6 +46,7 @@ type SearchableSelectProps<T extends number | string> = {
   selectedFallbackLabel?: string | null;
   loading?: boolean;
   inputClass: string;
+  required?: boolean;
   isDarkMode: boolean;
   onSelect: (nextId: T) => void;
 };
@@ -63,6 +63,7 @@ const SearchableSelect = <T extends number | string>({
   selectedFallbackLabel,
   loading = false,
   inputClass,
+  required = false,
   isDarkMode,
   onSelect,
 }: SearchableSelectProps<T>) => {
@@ -113,6 +114,7 @@ const SearchableSelect = <T extends number | string>({
     <div ref={rootRef} className="relative">
       <button
         type="button"
+        aria-required={required}
         className={`${inputClass} flex items-center justify-between gap-2 text-left`}
         onClick={() => setOpen((prev) => !prev)}
       >
@@ -150,10 +152,10 @@ const SearchableSelect = <T extends number | string>({
               placeholder={searchPlaceholder}
               value={searchValue}
               onChange={(e) => onSearchChange(e.target.value)}
-              className={`w-full border rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
+              className={`w-full p-2 rounded border outline-none focus:ring-2 focus:ring-blue-500 ${
                 isDarkMode
-                  ? "bg-slate-900 border-slate-600 text-white"
-                  : "bg-gray-50 border-gray-300 text-gray-800"
+                  ? "bg-slate-900 border-slate-700 text-white"
+                  : "bg-white border-gray-300 text-black"
               }`}
             />
           </div>
@@ -183,7 +185,7 @@ const SearchableSelect = <T extends number | string>({
             ) : options.length === 0 ? (
               <div
                 className={`px-3 py-2 text-sm ${
-                  isDarkMode ? "text-slate-300" : "text-gray-600"
+                  isDarkMode ? "text-gray-400" : "text-gray-500"
                 }`}
               >
                 Data tidak ditemukan.
@@ -212,29 +214,6 @@ const SearchableSelect = <T extends number | string>({
   );
 };
 
-const normalizeJnsPajakKey = (value: string) =>
-  value
-    .toUpperCase()
-    .replace(/\s+/g, " ")
-    .trim();
-
-const isOpsenPajak = (item: JnsPajak) =>
-  normalizeJnsPajakKey(item.nmjnspjk ?? "").startsWith("OPSEN");
-
-const getParentName = (item: JnsPajak) => {
-  const key = normalizeJnsPajakKey(item.nmjnspjk ?? "");
-  if (key.startsWith("OPSEN ")) return key.replace(/^OPSEN\s+/, "").trim();
-  return key;
-};
-
-const getJnsPajakLabel = (item: JnsPajak) => {
-  const keterangan =
-    typeof item.keterangan === "string" && item.keterangan.trim()
-      ? ` - ${item.keterangan.trim()}`
-      : "";
-  return `${item.kdjnspjk} - ${item.nmjnspjk}${keterangan}`;
-};
-
 export const FormMutasiKeluarEdit = () => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>();
   const navigate = useNavigate();
@@ -252,14 +231,8 @@ export const FormMutasiKeluarEdit = () => {
   const [jnsPajakItems, setJnsPajakItems] = useState<JnsPajak[]>([]);
   const [jnsPajakLoading, setJnsPajakLoading] = useState(false);
   const [jnsPajakError, setJnsPajakError] = useState<string | null>(null);
-  const [jnsPajakParentId, setJnsPajakParentId] = useState<string>("");
-  const [jnsPajakDetailId, setJnsPajakDetailId] = useState<string>("");
-  const [jnsPajakParentSearch, setJnsPajakParentSearch] = useState("");
-  const [jnsPajakDetailSearch, setJnsPajakDetailSearch] = useState("");
-  const resolvedIdjnsd = useMemo(
-    () => (jnsPajakDetailId ? jnsPajakDetailId : jnsPajakParentId),
-    [jnsPajakDetailId, jnsPajakParentId],
-  );
+  const [jnsPajakId, setJnsPajakId] = useState("");
+  const [jnsPajakSearch, setJnsPajakSearch] = useState("");
 
   const [draft, setDraft] = useState<Record<string, string>>({});
   const updateDraft = (patch: Record<string, string>) =>
@@ -281,7 +254,7 @@ export const FormMutasiKeluarEdit = () => {
   const [merkItems, setMerkItems] = useState<MasterMerk[]>([]);
   const [merkLoading, setMerkLoading] = useState(false);
   const [merkError, setMerkError] = useState<string | null>(null);
-  const [merkId, setMerkId] = useState<number>(0);
+  const [merkId, setMerkId] = useState<number | null>(null);
   const [merkSearch, setMerkSearch] = useState("");
   const [selectedMerkName, setSelectedMerkName] = useState<string | null>(null);
   const [tahunBuat, setTahunBuat] = useState<string>("");
@@ -310,7 +283,6 @@ export const FormMutasiKeluarEdit = () => {
   const [tglCetakStnk, setTglCetakStnk] = useState("");
   const [tglStnkAkhir, setTglStnkAkhir] = useState("");
 
-  const [tglValidUptOut, setTglValidUptOut] = useState("");
 
   const [ktpNik, setKtpNik] = useState<string>("");
 
@@ -348,27 +320,17 @@ export const FormMutasiKeluarEdit = () => {
   const labelClass = useMemo(
     () =>
       `block text-xs font-bold uppercase tracking-wider mb-1 ${
-        isDarkMode ? "text-slate-300" : "text-gray-600"
+        isDarkMode ? "text-gray-400" : "text-gray-500"
       }`,
     [isDarkMode],
   );
 
   const inputClass = useMemo(
     () =>
-      `w-full border rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
+      `w-full p-2 rounded border outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-75 ${
         isDarkMode
-          ? "bg-slate-900 border-slate-600 text-white"
-          : "bg-gray-50 border-gray-300 text-gray-800"
-      }`,
-    [isDarkMode],
-  );
-
-  const inputClassBase = useMemo(
-    () =>
-      `border rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
-        isDarkMode
-          ? "bg-slate-900 border-slate-600 text-white"
-          : "bg-gray-50 border-gray-300 text-gray-800"
+          ? "bg-slate-900 border-slate-700 text-white"
+          : "bg-white border-gray-300 text-black"
       }`,
     [isDarkMode],
   );
@@ -431,9 +393,10 @@ export const FormMutasiKeluarEdit = () => {
     let mounted = true;
     const load = async () => {
       setIsLoading(true);
+      setData(null);
       setErrorMessage(null);
       try {
-        const result = await masterWpApi.getById(idwp);
+        const result = await masterWpApi.getMutasiKeluarById(idwp);
         if (!mounted) return;
         setData(result);
       } catch (error) {
@@ -649,13 +612,13 @@ export const FormMutasiKeluarEdit = () => {
       typeof data.idjnsd === "string" && data.idjnsd.trim()
         ? data.idjnsd.trim()
         : "";
-    setJnsPajakDetailId(idjnsd);
+    setJnsPajakId(idjnsd);
 
     setTglFaktur(normalizeDateValue(data.tgljualbeli));
     setTglDaftar(normalizeDateValue(data.tgldaftar));
     setPajakTerakhir(normalizeDateValue(data.tglskp));
     setJnsKendaraanId(typeof data.jnskendid === "string" ? data.jnskendid : "");
-    setMerkId(typeof data.idmerk === "number" ? data.idmerk : 0);
+    setMerkId(typeof data.idmerk === "number" ? data.idmerk : null);
     setTahunBuat(
       typeof data.tahunbuat === "number" && Number.isFinite(data.tahunbuat)
         ? String(data.tahunbuat)
@@ -667,19 +630,9 @@ export const FormMutasiKeluarEdit = () => {
     setTglStnkAwal(normalizeDateValue(data.tglstnk));
     setTglCetakStnk(normalizeDateValue(data.tglcetakstnk));
     setTglStnkAkhir(normalizeDateValue(data.sdstnk));
-    setTglValidUptOut(
-      normalizeDateValue(
-        (data as unknown as { tglvaliduptout?: unknown }).tglvaliduptout,
-      ),
-    );
-    if (!normalizeDateValue((data as unknown as { tglvaliduptout?: unknown }).tglvaliduptout)) {
-      const todayIso = new Date().toISOString().slice(0, 10);
-      setTglValidUptOut(todayIso);
-    }
-
     updateDraft({
       objekbadanno: asText(data.objekbadanno),
-      namapemilik: asText(data.namapemilik ?? data.namabadan),
+      namapemilik: asText(data.namabadan ?? data.namapemilik),
       nikpemilik: asText(data.nikpemilik),
       pekerjaan: asText(data.pekerjaan),
       alamat: asText(data.alamat),
@@ -880,59 +833,6 @@ export const FormMutasiKeluarEdit = () => {
     return () => ac.abort();
   }, [data]);
 
-  useEffect(() => {
-    if (!jnsPajakItems.length) return;
-    if (!jnsPajakDetailId) return;
-
-    const selected = jnsPajakItems.find(
-      (item) => item.kdjnspjk === jnsPajakDetailId,
-    );
-    if (!selected) return;
-
-    if (!isOpsenPajak(selected)) {
-      if (jnsPajakParentId !== selected.kdjnspjk)
-        setJnsPajakParentId(selected.kdjnspjk);
-      return;
-    }
-
-    const parentName = getParentName(selected);
-    const parent = jnsPajakItems.find(
-      (candidate) =>
-        !isOpsenPajak(candidate) && getParentName(candidate) === parentName,
-    );
-    const nextParentId = parent?.kdjnspjk ?? "";
-    if (nextParentId && jnsPajakParentId !== nextParentId)
-      setJnsPajakParentId(nextParentId);
-  }, [jnsPajakDetailId, jnsPajakItems]);
-
-  useEffect(() => {
-    if (!jnsPajakParentId) {
-      if (jnsPajakDetailId) setJnsPajakDetailId("");
-      return;
-    }
-
-    if (!jnsPajakDetailId) return;
-
-    const selectedDetail = jnsPajakItems.find(
-      (item) => item.kdjnspjk === jnsPajakDetailId,
-    );
-    if (!selectedDetail) return;
-
-    const parentName = (() => {
-      const parent = jnsPajakItems.find(
-        (item) => item.kdjnspjk === jnsPajakParentId,
-      );
-      return parent ? getParentName(parent) : "";
-    })();
-
-    if (!parentName) return;
-
-    const detailParent = getParentName(selectedDetail);
-    if (isOpsenPajak(selectedDetail) && detailParent === parentName) return;
-
-    setJnsPajakDetailId("");
-  }, [jnsPajakParentId]);
-
   const allowedKecamatanIds = useMemo(() => {
     if (kabkotaId === 0) return new Set<number>();
     return new Set(
@@ -1022,23 +922,12 @@ export const FormMutasiKeluarEdit = () => {
     return () => ac.abort();
   }, [rwId, rtSearch]);
 
-  const jnsPajakParentOptions = useMemo(() => {
+  const jnsPajakOptions = useMemo(() => {
+    const query = jnsPajakSearch.trim().toLocaleLowerCase("id-ID");
     return jnsPajakItems
-      .filter((item) => !isOpsenPajak(item))
-      .filter((item) => matchesSearch(getJnsPajakLabel(item), jnsPajakParentSearch))
-      .map((item) => ({ id: item.kdjnspjk, label: getJnsPajakLabel(item) }));
-  }, [jnsPajakItems, jnsPajakParentSearch]);
-
-  const jnsPajakDetailOptions = useMemo(() => {
-    const parent = jnsPajakItems.find((item) => item.kdjnspjk === jnsPajakParentId);
-    const parentName = parent ? getParentName(parent) : "";
-    if (!parentName) return [];
-
-    return jnsPajakItems
-      .filter((item) => isOpsenPajak(item) && getParentName(item) === parentName)
-      .filter((item) => matchesSearch(getJnsPajakLabel(item), jnsPajakDetailSearch))
-      .map((item) => ({ id: item.kdjnspjk, label: getJnsPajakLabel(item) }));
-  }, [jnsPajakItems, jnsPajakParentId, jnsPajakDetailSearch]);
+      .filter((item) => item.nmjnspjk.toLocaleLowerCase("id-ID").includes(query))
+      .map((item) => ({ id: item.kdjnspjk, label: item.nmjnspjk }));
+  }, [jnsPajakItems, jnsPajakSearch]);
 
   const kabkotaOptions = useMemo(() => {
     return kabkotaItems.map((item) => ({ id: item.idkabkota, label: item.nmkabkota }));
@@ -1150,156 +1039,26 @@ export const FormMutasiKeluarEdit = () => {
 
   const access = getStoredAccess();
   const groupCode = normalizeGroupCode(access?.kdgroup);
-  const isAdminUpt = groupCode.includes("ADMINUPT");
-  const currentUserId = getStoredUserId() ?? "system";
-
-  const hasBlockedStatus = () => {
-    const raw = data as unknown as Record<string, unknown>;
-    const ket =
-      typeof raw.keteblokir === "string" ? raw.keteblokir.trim() : "";
-    const group =
-      typeof raw.groupblokir === "string" ? raw.groupblokir.trim() : "";
-    const st =
-      typeof (raw as { stblokir?: unknown }).stblokir === "string"
-        ? String((raw as { stblokir?: unknown }).stblokir).trim()
-        : "";
-    return Boolean(ket || group || st);
-  };
-
-  const hasTunggakanPajak = () => {
-    const raw = data as unknown as Record<string, unknown>;
-    const akhir = normalizeDateValue(raw.akhirskp);
-    if (!akhir) return false;
-    const referenceIso = (() => {
-      const picked = normalizeDateValue(tglValidUptOut);
-      if (picked) return picked;
-      const today = new Date();
-      return today.toISOString().slice(0, 10);
-    })();
-    const referenceDate = new Date(`${referenceIso}T00:00:00`);
-    const akhirDate = new Date(`${akhir}T00:00:00`);
-    if (!Number.isFinite(akhirDate.getTime())) return false;
-    return akhirDate.getTime() < referenceDate.getTime();
-  };
-
-  const buildUpdatePayload = (): Record<string, unknown> => {
-    const raw = data as unknown as Record<string, unknown>;
-    const payload: Record<string, unknown> = { ...raw };
-
-    delete payload.idwp;
-    delete payload.nmkabkota;
-    delete payload.nmkecamatan;
-    delete payload.nmkelurahan;
-
-    for (const key of [
-      "tglvalidpolout",
-      "validoutbypol",
-      "validoutbykepolisian",
-      "tgl_validpolout",
-      "validout_bypol",
-      "tglvalidasipol",
-      "tgl_validasi_pol",
-    ]) {
-      if (key in payload) delete (payload as Record<string, unknown>)[key];
-    }
-
-    const idjnsdValue = String(resolvedIdjnsd ?? "").trim();
-
-    payload.objekbadanno = String(getDraftValue("objekbadanno", raw.objekbadanno)).trim();
-    payload.namapemilik = String(getDraftValue("namapemilik", raw.namapemilik ?? raw.namabadan)).trim();
-    payload.nikpemilik = String(getDraftValue("nikpemilik", raw.nikpemilik)).trim();
-    payload.pekerjaan = String(getDraftValue("pekerjaan", raw.pekerjaan)).trim();
-    payload.alamat = String(getDraftValue("alamat", raw.alamat)).trim();
-    payload.telepon = String(getDraftValue("telepon", raw.telepon)).trim();
-    payload.fax = String(getDraftValue("fax", raw.fax)).trim();
-
-    payload.tgljualbeli = tglFaktur || null;
-    payload.tgldaftar = tglDaftar || null;
-
-    payload.idkabkokta = kabkotaId || 0;
-    payload.idkelurahan = kelurahanId || 0;
-    payload.idrw = rwId || 0;
-    payload.idrt = rtId ? rtId : null;
-
-    payload.idjnsd = idjnsdValue ? idjnsdValue : null;
-    payload.jnskendid = jnsKendaraanId || "";
-    payload.idmerk = merkId || 0;
-    payload.tahunbuat = tahunBuat.trim() ? Number(tahunBuat) : 0;
-    payload.modelid = modelId || "";
-    payload.kdmilik = asalKendaraanId || "";
-    payload.kdguna = kepemilikanId || "";
-
-    payload.tipe = String(getDraftValue("tipe", raw.tipe)).trim();
-    payload.norangka = String(getDraftValue("norangka", raw.norangka)).trim();
-    payload.nomesin = String(getDraftValue("nomesin", raw.nomesin)).trim();
-    payload.warna = String(getDraftValue("warna", raw.warna)).trim();
-    payload.kendke = (() => {
-      const value = String(getDraftValue("kendke", raw.kendke)).trim();
-      const parsed = Number(value);
-      return Number.isFinite(parsed) ? parsed : 0;
-    })();
-    payload.cylinder = (() => {
-      const value = String(getDraftValue("cylinder", raw.cylinder)).trim();
-      const parsed = Number(value);
-      return Number.isFinite(parsed) ? parsed : 0;
-    })();
-    payload.bbm = String(getDraftValue("bbm", raw.bbm)).trim();
-
-    payload.nodaftar = String(getDraftValue("nodaftar", raw.nodaftar)).trim();
-    payload.nobpkb = String(getDraftValue("nobpkb", raw.nobpkb)).trim();
-    payload.daftarstnk = String(getDraftValue("daftarstnk", raw.daftarstnk)).trim();
-    payload.kodelokasi = String(getDraftValue("kodelokasi", raw.kodelokasi)).trim();
-    payload.nostnkb = String(getDraftValue("nostnkb", raw.nostnkb)).trim();
-
-    payload.tglstnk = tglStnkAwal || null;
-    payload.sdstnk = tglStnkAkhir || null;
-    payload.tglcetakstnk = tglCetakStnk || null;
-    payload.tglskp = pajakTerakhir || null;
-    payload.lastskp = String(getDraftValue("lastskp", raw.lastskp)).trim();
-
-    payload.tglvaliduptout = tglValidUptOut || null;
-    payload.validoutbyupt = currentUserId;
-    payload.updated_by = currentUserId;
-
-    return payload;
-  };
+  const isAdminUpt = groupCode === "ADMINUPT";
+  const approved = data?.idklasifikasi === "00";
+  const invalidKendke = data && (data.kendke ?? 0) < 1;
+  const restriction = isAdminUpt ? data?.mutasi_restriction : "Halaman ini hanya untuk Admin UPT.";
+  const actionLabel = approved ? "Hapus Validasi Mutasi Keluar" : "Validasi Mutasi Keluar";
 
   const handleValidasiUpt = async () => {
-    if (!data || !idwp) return;
-
+    if (!data || !idwp || restriction || isLoading || isSaving) return;
     setSaveError(null);
-
-    if (!isAdminUpt) {
-      setSaveError("Validasi UPT hanya bisa dilakukan oleh Admin UPT.");
-      return;
-    }
-
-    if (!tglValidUptOut) {
-      setSaveError("Tanggal Validasi UPT wajib diisi.");
-      return;
-    }
-
-    if (hasTunggakanPajak()) {
-      setSaveError("Tidak dapat validasi: kendaraan masih memiliki tunggakan pajak.");
-      return;
-    }
-
-    if (hasBlockedStatus()) {
-      setSaveError("Tidak dapat validasi: kendaraan berstatus blokir.");
-      return;
-    }
-
     setIsSaving(true);
     try {
-      const payload = buildUpdatePayload();
-      await masterWpApi.updateMutasiRaw(idwp, payload);
-
+      await masterWpApi.saveMutasiKeluarUpt(idwp, approved ? "hapus-validasi-upt" : "validasi-upt");
       navigate("/kendaraan/kendaraan-mutasi-keluar", {
         replace: true,
         state: {
           validated: true,
-          objekbadanno: payload.objekbadanno,
-          message: "Data kendaraan berhasil tervalidasi untuk mutasi keluar.",
+          objekbadanno: data.objekbadanno,
+          message: approved
+            ? "Validasi mutasi keluar berhasil dihapus."
+            : "Mutasi keluar berhasil divalidasi oleh UPT.",
         },
       });
     } catch (error) {
@@ -1309,773 +1068,754 @@ export const FormMutasiKeluarEdit = () => {
     }
   };
 
-  return (
-    <div className="p-4">
-      <div className="mb-4 flex items-center justify-between gap-3">
+  if (errorMessage) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-4 p-4">
         <button
           type="button"
-          onClick={() => navigate(-1)}
-          className={`inline-flex items-center gap-2 px-3 py-2 rounded-md text-xs font-bold border ${
-            isDarkMode
-              ? "border-slate-600 text-slate-200 hover:bg-slate-800"
-              : "border-gray-300 text-gray-700 hover:bg-gray-100"
-          }`}
+          onClick={() => navigate("/kendaraan/kendaraan-mutasi-keluar")}
+          className="flex items-center gap-2 text-sm font-bold text-blue-500"
         >
-          <ChevronLeft size={16} /> Kembali
+          <ChevronLeft size={18} /> KEMBALI KE DAFTAR MUTASI KELUAR
         </button>
-        <div className="text-right">
-          <div
-            className={`text-base font-bold ${
-              isDarkMode ? "text-white" : "text-gray-800"
-            }`}
-          >
-            Form Edit Mutasi Keluar / Validasi Data Kendaraan
-          </div>
-          <div className="text-xs text-slate-500">
-            {data?.objekbadanno ? `Nopol: ${data.objekbadanno}` : ""}
-          </div>
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          {errorMessage}
         </div>
       </div>
+    );
+  }
 
-      <div
-        className={`mb-4 rounded-lg border px-4 py-3 ${
-          isDarkMode
-            ? "border-amber-700/50 bg-amber-950/30 text-amber-200"
-            : "border-amber-200 bg-amber-50 text-amber-900"
-        }`}
-      >
-        <div className="text-sm font-bold">
-          Data Kendaraan ini akan divalidasi mutasi keluar, pastikan proses
-          mutasi ini valid.
-        </div>
-      </div>
-
-      {errorMessage ? (
-        <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3">
-          <div className="text-sm font-bold text-rose-700">Gagal memuat</div>
-          <div className="mt-1 text-xs text-rose-600">{errorMessage}</div>
-        </div>
-      ) : null}
-
-      <div
-        className="flex mb-6 overflow-x-auto"
-        role="tablist"
-        aria-label="Form validasi mutasi keluar"
-      >
-        {[
-          { id: 1 as const, label: "Validasi Mutasi Keluar" },
-          { id: 2 as const, label: "Data Kendaraan" },
-          { id: 3 as const, label: "BPKB & STNK" },
-          { id: 4 as const, label: "Tanggal Validasi" },
-        ].map((tab) => (
+  return (
+    <div className={`min-h-screen space-y-6 p-4 transition-colors duration-300 ${isDarkMode ? "bg-slate-900 text-white" : "bg-gray-50 text-gray-900"}`}>
+      <div className="max-w-5xl mx-auto">
+        <div className="mb-4">
           <button
-            key={tab.id}
             type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex-1 min-w-[180px] text-center py-3 border-b-2 text-xs font-bold uppercase tracking-widest transition-all ${
-              activeTab === tab.id
-                ? "border-blue-500 text-blue-500"
-                : isDarkMode
-                  ? "border-slate-700 text-slate-500 hover:text-slate-200"
-                  : "border-gray-200 text-gray-400 hover:text-gray-700"
+            onClick={() => navigate("/kendaraan/kendaraan-mutasi-keluar")}
+            disabled={isSaving}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-bold transition-colors ${isDarkMode ? "text-slate-400 hover:text-white hover:bg-slate-800" : "text-gray-600 hover:text-blue-600 hover:bg-gray-100"} disabled:opacity-60`}
+          >
+            <ChevronLeft size={18} /> KEMBALI KE DAFTAR MUTASI KELUAR
+          </button>
+        </div>
+        <div className={`p-8 rounded-lg border shadow-md ${isDarkMode ? "bg-slate-800 border-slate-700" : "bg-white border-gray-200"}`}>
+          <div className="flex items-center justify-between gap-4 mb-6">
+            <div>
+              <h2 className="text-lg font-bold">Mutasi Keluar / Validasi UPT</h2>
+              <p className={`text-xs ${isDarkMode ? "text-slate-400" : "text-gray-500"}`}>
+                {data?.objekbadanno ? `Nopol: ${data.objekbadanno}` : ""}
+              </p>
+            </div>
+            {data && !restriction && (
+              <button
+                type="button"
+                onClick={handleValidasiUpt}
+                disabled={isLoading || isSaving}
+                className={`px-5 py-2 rounded-md text-xs font-bold uppercase tracking-wide text-white shadow transition disabled:opacity-60 ${approved ? "bg-rose-600 hover:bg-rose-700" : "bg-green-600 hover:bg-green-700"}`}
+              >
+                {isSaving ? "Menyimpan..." : actionLabel}
+              </button>
+            )}
+          </div>
+          {saveError ? (
+            <div role="alert" className="mb-4 text-sm text-rose-500 font-semibold">{saveError}</div>
+          ) : null}
+          <div
+            className={`mb-4 rounded-lg border px-4 py-3 ${
+              isDarkMode
+                ? "border-amber-700/50 bg-amber-950/30 text-amber-200"
+                : "border-amber-200 bg-amber-50 text-amber-900"
             }`}
           >
-            {tab.id}. {tab.label}
-          </button>
-        ))}
+            <div className="text-sm font-bold">
+              {restriction || (invalidKendke
+                ? "Kendaraan Ke harus lebih dari 0. Perbaiki di Master Kendaraan tanpa menghapus validasi UPT."
+                : approved
+                ? "UPT sudah memvalidasi mutasi keluar. Jika validasi dihapus, Kepolisian tidak dapat melanjutkan proses."
+                : "Periksa data kendaraan sebelum melakukan validasi. Tanggal dan petugas akan dicatat otomatis.")}
+            </div>
+            {isAdminUpt && invalidKendke && !data.tglvalidpolout && (
+              <button
+                type="button"
+                className="mt-2 text-sm font-semibold underline"
+                onClick={() => navigate(`/kendaraan/kendaraan-master/edit/${idwp}`)}
+              >
+                Perbaiki di Master Kendaraan
+              </button>
+            )}
+          </div>
+
+          <div
+            className="flex mb-6 overflow-x-auto"
+            role="tablist"
+            aria-label="Form validasi mutasi keluar"
+          >
+            {[
+              { id: 1 as const, label: "Form WP" },
+              { id: 2 as const, label: "Form Data Kendaraan" },
+              { id: 3 as const, label: "Form BPKB & STNK" },
+              { id: 4 as const, label: "Validasi UPT" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex-1 min-w-[150px] text-center py-3 border-b-2 text-xs font-bold uppercase tracking-widest transition-all ${
+                  activeTab === tab.id
+                    ? "border-blue-500 text-blue-500"
+                    : isDarkMode
+                      ? "border-slate-700 text-slate-500 hover:text-slate-200"
+                      : "border-gray-200 text-gray-400 hover:text-gray-700"
+                }`}
+              >
+                {tab.id}. {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {isLoading ? (
+            <div
+              className={`text-sm ${
+                isDarkMode ? "text-slate-300" : "text-slate-700"
+              }`}
+            >
+              Memuat data...
+            </div>
+          ) : !data ? (
+            <div
+              className={`text-sm ${
+                isDarkMode ? "text-slate-300" : "text-slate-700"
+              }`}
+            >
+              Data belum tersedia.
+            </div>
+          ) : (
+            <>
+              {activeTab === 1 ? (
+                <fieldset disabled className="grid min-w-0 grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                  <h3 className="col-span-full text-blue-500 font-bold border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
+                    FORM WAJIB PAJAK (WP)
+                  </h3>
+                  <div>
+                    <label className={labelClass}>Nomor Polisi</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("objekbadanno", data.objekbadanno)}
+                      onChange={(e) => updateDraft({ objekbadanno: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Jenis Pajak</label>
+                    <SearchableSelect
+                      required
+                      value={jnsPajakId}
+                      emptyValue=""
+                      emptyLabel="Pilih Jenis Pajak"
+                      loadingLabel="Memuat jenis pajak..."
+                      searchPlaceholder="Cari jenis pajak..."
+                      searchValue={jnsPajakSearch}
+                      onSearchChange={(next) => setJnsPajakSearch(next)}
+                      options={jnsPajakOptions}
+                      selectedFallbackLabel={
+                        jnsPajakItems.find((item) => item.kdjnspjk === jnsPajakId)?.nmjnspjk ?? (jnsPajakId ? `Jenis Pajak (${jnsPajakId})` : null)
+                      }
+                      loading={jnsPajakLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => {
+                        setJnsPajakId(String(nextId));
+                      }}
+                    />
+                    <input type="hidden" name="idjnsd" value={jnsPajakId} />
+                    {jnsPajakError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {jnsPajakError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Nama Pemilik</label>
+                    <input
+                      required
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("namapemilik", data.namabadan ?? data.namapemilik)}
+                      onChange={(e) => updateDraft({ namapemilik: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>NIK/KTP</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue(
+                        "nikpemilik",
+                        typeof data.nikpemilik === "string" && data.nikpemilik.trim()
+                          ? data.nikpemilik
+                          : ktpNik,
+                      )}
+                      onChange={(e) => updateDraft({ nikpemilik: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Pekerjaan</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("pekerjaan", data.pekerjaan)}
+                      onChange={(e) => updateDraft({ pekerjaan: e.target.value })}
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className={labelClass}>Alamat Pemilik</label>
+                    <input
+                      required
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("alamat", data.alamat)}
+                      onChange={(e) => updateDraft({ alamat: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Wilayah</label>
+                    <SearchableSelect
+                      value={kabkotaId}
+                      emptyValue={0}
+                      emptyLabel="Pilih Wilayah"
+                      loadingLabel="Memuat wilayah..."
+                      searchPlaceholder="Cari wilayah..."
+                      searchValue={kabkotaSearch}
+                      onSearchChange={(next) => setKabkotaSearch(next)}
+                      options={kabkotaOptions}
+                      selectedFallbackLabel={
+                        typeof data.nmkabkota === "string" && data.nmkabkota.trim()
+                          ? data.nmkabkota.trim()
+                          : kabkotaId
+                            ? `Wilayah (${kabkotaId})`
+                            : null
+                      }
+                      loading={kabkotaLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => setKabkotaId(Number(nextId))}
+                    />
+                    {kabkotaError ? (
+                      <div className="mt-1 text-xs text-red-500">{kabkotaError}</div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Kelurahan/Desa</label>
+                    <SearchableSelect
+                      required
+                      value={kelurahanId}
+                      emptyValue={0}
+                      emptyLabel={
+                        kabkotaId ? "Pilih Kelurahan" : "Pilih Wilayah terlebih dahulu"
+                      }
+                      loadingLabel="Memuat kelurahan..."
+                      searchPlaceholder="Cari kelurahan..."
+                      searchValue={kelurahanSearch}
+                      onSearchChange={(next) => setKelurahanSearch(next)}
+                      options={kelurahanOptions}
+                      selectedFallbackLabel={
+                        typeof data.nmkelurahan === "string" && data.nmkelurahan.trim()
+                          ? data.nmkelurahan.trim()
+                          : kelurahanId
+                            ? `Kelurahan (${kelurahanId})`
+                            : null
+                      }
+                      loading={kelurahanLoading || kecamatanLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => setKelurahanId(Number(nextId))}
+                    />
+                    {kelurahanError || kecamatanError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {kelurahanError ?? kecamatanError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>RW</label>
+                    <SearchableSelect
+                      value={rwId}
+                      emptyValue={0}
+                      emptyLabel={
+                        kelurahanId ? "Pilih RW" : "Pilih Kelurahan terlebih dahulu"
+                      }
+                      loadingLabel="Memuat RW..."
+                      searchPlaceholder="Cari RW..."
+                      searchValue={rwSearch}
+                      onSearchChange={(next) => setRwSearch(next)}
+                      options={rwOptions}
+                      selectedFallbackLabel={rwId ? `RW (${rwId})` : null}
+                      loading={rwLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => setRwId(Number(nextId))}
+                    />
+                    {rwError ? (
+                      <div className="mt-1 text-xs text-red-500">{rwError}</div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>RT</label>
+                    <SearchableSelect
+                      value={rtId}
+                      emptyValue={0}
+                      emptyLabel={rwId ? "Pilih RT" : "Pilih RW terlebih dahulu"}
+                      loadingLabel="Memuat RT..."
+                      searchPlaceholder="Cari RT..."
+                      searchValue={rtSearch}
+                      onSearchChange={(next) => setRtSearch(next)}
+                      options={rtOptions}
+                      selectedFallbackLabel={rtId ? `RT (${rtId})` : null}
+                      loading={rtLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => setRtId(Number(nextId))}
+                    />
+                    {rtError ? (
+                      <div className="mt-1 text-xs text-red-500">{rtError}</div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Telp</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("telepon", data.telepon)}
+                      onChange={(e) => updateDraft({ telepon: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Fax</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("fax", data.fax)}
+                      onChange={(e) => updateDraft({ fax: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tanggal Faktur</label>
+                    <div className="relative">
+                      <Calendar
+                        className={`absolute left-3 top-1/2 -translate-y-1/2 ${
+                          isDarkMode ? "text-white" : "text-black"
+                        }`}
+                        size={16}
+                      />
+                      <input
+                        type="date"
+                        className={`${inputClass} pl-10`}
+                        style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                        value={tglFaktur}
+                        onChange={(e) => setTglFaktur(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tanggal Daftar</label>
+                    <div className="relative">
+                      <Calendar
+                        className={`absolute left-3 top-1/2 -translate-y-1/2 ${
+                          isDarkMode ? "text-white" : "text-black"
+                        }`}
+                        size={16}
+                      />
+                      <input
+                        type="date"
+                        className={`${inputClass} pl-10`}
+                        style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                        value={tglDaftar}
+                        onChange={(e) => setTglDaftar(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </fieldset>
+              ) : null}
+
+              {activeTab === 2 ? (
+                <fieldset disabled className="grid min-w-0 grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                  <h3 className="col-span-full text-blue-500 font-bold border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
+                    DATA KENDARAAN
+                  </h3>
+                  <div>
+                    <label className={labelClass}>Jenis Kendaraan</label>
+                    <SearchableSelect
+                      required
+                      value={jnsKendaraanId}
+                      emptyValue=""
+                      emptyLabel="Pilih Jenis Kendaraan"
+                      loadingLabel="Memuat jenis kendaraan..."
+                      searchPlaceholder="Cari jenis kendaraan..."
+                      searchValue={jnsKendaraanSearch}
+                      onSearchChange={(next) => setJnsKendaraanSearch(next)}
+                      options={jnsKendaraanOptions}
+                      selectedFallbackLabel={
+                        jnsKendaraanId ? `Jenis Kendaraan (${jnsKendaraanId})` : null
+                      }
+                      loading={jnsKendaraanLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => setJnsKendaraanId(String(nextId))}
+                    />
+                    {jnsKendaraanError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {jnsKendaraanError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Merk</label>
+                    <SearchableSelect
+                    required
+                      value={merkId ?? 0}
+                      emptyValue={0}
+                      emptyLabel="Pilih Merk"
+                      loadingLabel="Memuat merk..."
+                      searchPlaceholder="Cari merk..."
+                      searchValue={merkSearch}
+                      onSearchChange={(next) => setMerkSearch(next)}
+                      options={merkOptions}
+                      selectedFallbackLabel={
+                        merkId
+                          ? (selectedMerkName ?? `Merk (${merkId})`)
+                          : null
+                      }
+                      loading={merkLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => setMerkId(Number(nextId))}
+                    />
+                    {merkError ? (
+                      <div className="mt-1 text-xs text-red-500">{merkError}</div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tipe Kendaraan</label>
+                    <input
+                      required
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("tipe", data.tipe)}
+                      onChange={(e) => updateDraft({ tipe: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Nomor Rangka</label>
+                    <input
+                      required
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("norangka", data.norangka)}
+                      onChange={(e) => updateDraft({ norangka: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Nomor Mesin</label>
+                    <input
+                      required
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("nomesin", data.nomesin)}
+                      onChange={(e) => updateDraft({ nomesin: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Warna Kendaraan</label>
+                    <input
+                      required
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("warna", data.warna)}
+                      onChange={(e) => updateDraft({ warna: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Kendaraan Ke</label>
+                    <input
+                      required
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("kendke", data.kendke)}
+                      onChange={(e) => updateDraft({ kendke: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tahun Pembuatan</label>
+                    <input
+                      required
+                      type="number"
+                      className={inputClass}
+                      value={tahunBuat}
+                      onChange={(e) => setTahunBuat(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Isi Silinder (cc)</label>
+                    <input
+                      type="number"
+                      className={inputClass}
+                      value={getDraftValue("cylinder", data.cylinder)}
+                      onChange={(e) => updateDraft({ cylinder: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Bahan Bakar</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("bbm", data.bbm)}
+                      onChange={(e) => updateDraft({ bbm: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Asal Kendaraan</label>
+                    <SearchableSelect
+                      required
+                      value={asalKendaraanId}
+                      emptyValue=""
+                      emptyLabel="Pilih Asal Kendaraan"
+                      loadingLabel="Memuat asal kendaraan..."
+                      searchPlaceholder="Cari asal kendaraan..."
+                      searchValue={asalKendaraanSearch}
+                      onSearchChange={(next) => setAsalKendaraanSearch(next)}
+                      options={asalKendaraanOptions}
+                      selectedFallbackLabel={
+                        asalKendaraanId ? `Asal (${asalKendaraanId})` : null
+                      }
+                      loading={asalKendaraanLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => setAsalKendaraanId(String(nextId))}
+                    />
+                    {asalKendaraanError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {asalKendaraanError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Kepemilikan</label>
+                    <SearchableSelect
+                      required
+                      value={kepemilikanId}
+                      emptyValue=""
+                      emptyLabel="Pilih Kepemilikan"
+                      loadingLabel="Memuat kepemilikan..."
+                      searchPlaceholder="Cari kepemilikan..."
+                      searchValue={kepemilikanSearch}
+                      onSearchChange={(next) => setKepemilikanSearch(next)}
+                      options={kepemilikanOptions}
+                      selectedFallbackLabel={
+                        kepemilikanId ? `Kepemilikan (${kepemilikanId})` : null
+                      }
+                      loading={kepemilikanLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => setKepemilikanId(String(nextId))}
+                    />
+                    {kepemilikanError ? (
+                      <div className="mt-1 text-xs text-red-500">
+                        {kepemilikanError}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Pajak Terakhir</label>
+                    <div className="relative">
+                      <Calendar
+                        className={`absolute left-3 top-1/2 -translate-y-1/2 ${
+                          isDarkMode ? "text-white" : "text-black"
+                        }`}
+                        size={16}
+                      />
+                      <input
+                        type="date"
+                        className={`${inputClass} pl-10`}
+                        style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                        value={pajakTerakhir}
+                        onChange={(e) => setPajakTerakhir(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelClass}>SKP Terakhir</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("lastskp", data.lastskp)}
+                      onChange={(e) => updateDraft({ lastskp: e.target.value })}
+                    />
+                  </div>
+                </fieldset>
+              ) : null}
+
+              {activeTab === 3 ? (
+                <fieldset disabled className="grid min-w-0 grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                  <h3 className="col-span-full text-blue-500 font-bold border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
+                    BPKB DAN STNK
+                  </h3>
+                  <div>
+                    <label className={labelClass}>Nomor Daftar</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("nodaftar", data.nodaftar)}
+                      onChange={(e) => updateDraft({ nodaftar: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Nomor BPKB</label>
+                    <input
+                      required
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("nobpkb", data.nobpkb)}
+                      onChange={(e) => updateDraft({ nobpkb: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Nomor Register BPKB</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("daftarstnk", data.daftarstnk)}
+                      onChange={(e) => updateDraft({ daftarstnk: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Model Kendaraan</label>
+                    <SearchableSelect
+                      value={modelId}
+                      emptyValue=""
+                      emptyLabel="Pilih Model Kendaraan"
+                      loadingLabel="Memuat model kendaraan..."
+                      searchPlaceholder="Cari model kendaraan..."
+                      searchValue={modelSearch}
+                      onSearchChange={(next) => setModelSearch(next)}
+                      options={modelOptions}
+                      selectedFallbackLabel={modelId ? `Model (${modelId})` : null}
+                      loading={modelLoading}
+                      inputClass={inputClass}
+                      isDarkMode={isDarkMode}
+                      onSelect={(nextId) => setModelId(String(nextId))}
+                    />
+                    {modelError ? (
+                      <div className="mt-1 text-xs text-red-500">{modelError}</div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label className={labelClass}>Kode Lokasi</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("kodelokasi", data.kodelokasi)}
+                      onChange={(e) => updateDraft({ kodelokasi: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Nomor STNK</label>
+                    <input
+                      required
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("nostnkb", data.nostnkb)}
+                      onChange={(e) => updateDraft({ nostnkb: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Masa Berlaku (tgl awal)</label>
+                    <div className="relative">
+                      <Calendar
+                        className={`absolute left-3 top-1/2 -translate-y-1/2 ${
+                          isDarkMode ? "text-white" : "text-black"
+                        }`}
+                        size={16}
+                      />
+                      <input
+                      required
+                        type="date"
+                        className={`${inputClass} pl-10`}
+                        style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                        value={tglStnkAwal}
+                        onChange={(e) => setTglStnkAwal(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelClass}>Masa Berlaku (tgl akhir)</label>
+                    <div className="relative">
+                      <Calendar
+                        className={`absolute left-3 top-1/2 -translate-y-1/2 ${
+                          isDarkMode ? "text-white" : "text-black"
+                        }`}
+                        size={16}
+                      />
+                      <input
+                        type="date"
+                        className={`${inputClass} pl-10`}
+                        style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                        value={tglStnkAkhir}
+                        onChange={(e) => setTglStnkAkhir(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tanggal Cetak</label>
+                    <div className="relative">
+                      <Calendar
+                        className={`absolute left-3 top-1/2 -translate-y-1/2 ${
+                          isDarkMode ? "text-white" : "text-black"
+                        }`}
+                        size={16}
+                      />
+                      <input
+                        type="date"
+                        className={`${inputClass} pl-10`}
+                        style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                        value={tglCetakStnk}
+                        onChange={(e) => setTglCetakStnk(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelClass}>Lokasi Cetak</label>
+                    <input
+                      type="text"
+                      className={inputClass}
+                      value={getDraftValue("kodelokasi", data.kodelokasi)}
+                      onChange={(e) => updateDraft({ kodelokasi: e.target.value })}
+                    />
+                  </div>
+                </fieldset>
+              ) : null}
+
+              {activeTab === 4 ? (
+                <dl className="grid gap-4 md:grid-cols-3 text-sm">
+                  <div>
+                    <dt className={labelClass}>Status UPT</dt>
+                    <dd>{approved ? "Sudah divalidasi" : "Belum divalidasi"}</dd>
+                  </div>
+                  <div>
+                    <dt className={labelClass}>Tanggal validasi</dt>
+                    <dd>{data.tglvaliduptout || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt className={labelClass}>Petugas</dt>
+                    <dd>{data.validoutbyupt || "—"}</dd>
+                  </div>
+                </dl>
+              ) : null}
+            </>
+          )}
+        </div>
       </div>
-
-      {isLoading ? (
-        <div
-          className={`text-sm ${
-            isDarkMode ? "text-slate-300" : "text-slate-700"
-          }`}
-        >
-          Memuat data...
-        </div>
-      ) : !data ? (
-        <div
-          className={`text-sm ${
-            isDarkMode ? "text-slate-300" : "text-slate-700"
-          }`}
-        >
-          Data belum tersedia.
-        </div>
-      ) : (
-        <>
-          {activeTab === 1 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
-              <h3 className="col-span-full text-blue-500 font-bold border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
-                VALIDASI MUTASI KELUAR
-              </h3>
-              <div>
-                <label className={labelClass}>Nomor Polisi</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("objekbadanno", data.objekbadanno)}
-                  onChange={(e) => updateDraft({ objekbadanno: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Jenis Pajak (Utama)</label>
-                <SearchableSelect
-                  value={jnsPajakParentId}
-                  emptyValue=""
-                  emptyLabel="Pilih Jenis Pajak (Utama)"
-                  loadingLabel="Memuat jenis pajak..."
-                  searchPlaceholder="Cari jenis pajak..."
-                  searchValue={jnsPajakParentSearch}
-                  onSearchChange={(next) => setJnsPajakParentSearch(next)}
-                  options={jnsPajakParentOptions}
-                  selectedFallbackLabel={
-                    jnsPajakParentId ? `Jenis Pajak (${jnsPajakParentId})` : null
-                  }
-                  loading={jnsPajakLoading}
-                  inputClass={inputClass}
-                  isDarkMode={isDarkMode}
-                  onSelect={(nextId) => {
-                    setJnsPajakParentId(String(nextId));
-                  }}
-                />
-                <input type="hidden" name="idjnsd" value={resolvedIdjnsd} />
-                {jnsPajakError ? (
-                  <div className="mt-1 text-xs text-red-500">
-                    {jnsPajakError}
-                  </div>
-                ) : null}
-              </div>
-              <div>
-                <label className={labelClass}>Jenis Pajak (Detail)</label>
-                <SearchableSelect
-                  value={jnsPajakDetailId}
-                  emptyValue=""
-                  emptyLabel="Pilih Jenis Pajak (Detail)"
-                  loadingLabel="Memuat jenis pajak..."
-                  searchPlaceholder="Cari jenis pajak detail..."
-                  searchValue={jnsPajakDetailSearch}
-                  onSearchChange={(next) => setJnsPajakDetailSearch(next)}
-                  options={jnsPajakDetailOptions}
-                  selectedFallbackLabel={
-                    jnsPajakDetailId ? `Jenis Pajak Detail (${jnsPajakDetailId})` : null
-                  }
-                  loading={jnsPajakLoading}
-                  inputClass={inputClass}
-                  isDarkMode={isDarkMode}
-                  onSelect={(nextId) => setJnsPajakDetailId(String(nextId))}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Nama Pemilik</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("namapemilik", data.namapemilik ?? data.namabadan)}
-                  onChange={(e) => updateDraft({ namapemilik: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>NIK/KTP</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue(
-                    "nikpemilik",
-                    typeof data.nikpemilik === "string" && data.nikpemilik.trim()
-                      ? data.nikpemilik
-                      : ktpNik,
-                  )}
-                  onChange={(e) => updateDraft({ nikpemilik: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Pekerjaan</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("pekerjaan", data.pekerjaan)}
-                  onChange={(e) => updateDraft({ pekerjaan: e.target.value })}
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className={labelClass}>Alamat Pemilik</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("alamat", data.alamat)}
-                  onChange={(e) => updateDraft({ alamat: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Wilayah</label>
-                <SearchableSelect
-                  value={kabkotaId}
-                  emptyValue={0}
-                  emptyLabel="Pilih Wilayah"
-                  loadingLabel="Memuat wilayah..."
-                  searchPlaceholder="Cari wilayah..."
-                  searchValue={kabkotaSearch}
-                  onSearchChange={(next) => setKabkotaSearch(next)}
-                  options={kabkotaOptions}
-                  selectedFallbackLabel={
-                    typeof data.nmkabkota === "string" && data.nmkabkota.trim()
-                      ? data.nmkabkota.trim()
-                      : kabkotaId
-                        ? `Wilayah (${kabkotaId})`
-                        : null
-                  }
-                  loading={kabkotaLoading}
-                  inputClass={inputClass}
-                  isDarkMode={isDarkMode}
-                  onSelect={(nextId) => setKabkotaId(Number(nextId))}
-                />
-                {kabkotaError ? (
-                  <div className="mt-1 text-xs text-red-500">{kabkotaError}</div>
-                ) : null}
-              </div>
-              <div>
-                <label className={labelClass}>Kelurahan</label>
-                <SearchableSelect
-                  value={kelurahanId}
-                  emptyValue={0}
-                  emptyLabel={
-                    kabkotaId ? "Pilih Kelurahan" : "Pilih Wilayah terlebih dahulu"
-                  }
-                  loadingLabel="Memuat kelurahan..."
-                  searchPlaceholder="Cari kelurahan..."
-                  searchValue={kelurahanSearch}
-                  onSearchChange={(next) => setKelurahanSearch(next)}
-                  options={kelurahanOptions}
-                  selectedFallbackLabel={
-                    typeof data.nmkelurahan === "string" && data.nmkelurahan.trim()
-                      ? data.nmkelurahan.trim()
-                      : kelurahanId
-                        ? `Kelurahan (${kelurahanId})`
-                        : null
-                  }
-                  loading={kelurahanLoading || kecamatanLoading}
-                  inputClass={inputClass}
-                  isDarkMode={isDarkMode}
-                  onSelect={(nextId) => setKelurahanId(Number(nextId))}
-                />
-                {kelurahanError || kecamatanError ? (
-                  <div className="mt-1 text-xs text-red-500">
-                    {kelurahanError ?? kecamatanError}
-                  </div>
-                ) : null}
-              </div>
-              <div>
-                <label className={labelClass}>RW</label>
-                <SearchableSelect
-                  value={rwId}
-                  emptyValue={0}
-                  emptyLabel={
-                    kelurahanId ? "Pilih RW" : "Pilih Kelurahan terlebih dahulu"
-                  }
-                  loadingLabel="Memuat RW..."
-                  searchPlaceholder="Cari RW..."
-                  searchValue={rwSearch}
-                  onSearchChange={(next) => setRwSearch(next)}
-                  options={rwOptions}
-                  selectedFallbackLabel={rwId ? `RW (${rwId})` : null}
-                  loading={rwLoading}
-                  inputClass={inputClass}
-                  isDarkMode={isDarkMode}
-                  onSelect={(nextId) => setRwId(Number(nextId))}
-                />
-                {rwError ? (
-                  <div className="mt-1 text-xs text-red-500">{rwError}</div>
-                ) : null}
-              </div>
-              <div>
-                <label className={labelClass}>RT</label>
-                <SearchableSelect
-                  value={rtId}
-                  emptyValue={0}
-                  emptyLabel={rwId ? "Pilih RT" : "Pilih RW terlebih dahulu"}
-                  loadingLabel="Memuat RT..."
-                  searchPlaceholder="Cari RT..."
-                  searchValue={rtSearch}
-                  onSearchChange={(next) => setRtSearch(next)}
-                  options={rtOptions}
-                  selectedFallbackLabel={rtId ? `RT (${rtId})` : null}
-                  loading={rtLoading}
-                  inputClass={inputClass}
-                  isDarkMode={isDarkMode}
-                  onSelect={(nextId) => setRtId(Number(nextId))}
-                />
-                {rtError ? (
-                  <div className="mt-1 text-xs text-red-500">{rtError}</div>
-                ) : null}
-              </div>
-              <div>
-                <label className={labelClass}>Telp</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("telepon", data.telepon)}
-                  onChange={(e) => updateDraft({ telepon: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Fax</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("fax", data.fax)}
-                  onChange={(e) => updateDraft({ fax: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Tanggal Faktur</label>
-                <div className="relative">
-                  <Calendar
-                    className={`absolute left-3 top-1/2 -translate-y-1/2 ${
-                      isDarkMode ? "text-white" : "text-black"
-                    }`}
-                    size={16}
-                  />
-                  <input
-                    type="date"
-                    className={`${inputClass} pl-10`}
-                    style={{ colorScheme: isDarkMode ? "dark" : "light" }}
-                    value={tglFaktur}
-                    onChange={(e) => setTglFaktur(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className={labelClass}>Tanggal Daftar</label>
-                <div className="relative">
-                  <Calendar
-                    className={`absolute left-3 top-1/2 -translate-y-1/2 ${
-                      isDarkMode ? "text-white" : "text-black"
-                    }`}
-                    size={16}
-                  />
-                  <input
-                    type="date"
-                    className={`${inputClass} pl-10`}
-                    style={{ colorScheme: isDarkMode ? "dark" : "light" }}
-                    value={tglDaftar}
-                    onChange={(e) => setTglDaftar(e.target.value)}
-                  />
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {activeTab === 2 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
-              <h3 className="col-span-full text-blue-500 font-bold border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
-                DATA KENDARAAN
-              </h3>
-              <div>
-                <label className={labelClass}>Jenis Kendaraan</label>
-                <SearchableSelect
-                  value={jnsKendaraanId}
-                  emptyValue=""
-                  emptyLabel="Pilih Jenis Kendaraan"
-                  loadingLabel="Memuat jenis kendaraan..."
-                  searchPlaceholder="Cari jenis kendaraan..."
-                  searchValue={jnsKendaraanSearch}
-                  onSearchChange={(next) => setJnsKendaraanSearch(next)}
-                  options={jnsKendaraanOptions}
-                  selectedFallbackLabel={
-                    jnsKendaraanId ? `Jenis Kendaraan (${jnsKendaraanId})` : null
-                  }
-                  loading={jnsKendaraanLoading}
-                  inputClass={inputClass}
-                  isDarkMode={isDarkMode}
-                  onSelect={(nextId) => setJnsKendaraanId(String(nextId))}
-                />
-                {jnsKendaraanError ? (
-                  <div className="mt-1 text-xs text-red-500">
-                    {jnsKendaraanError}
-                  </div>
-                ) : null}
-              </div>
-              <div>
-                <label className={labelClass}>Merk/Tahun</label>
-                <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2 items-center">
-                  <SearchableSelect
-                    value={merkId}
-                    emptyValue={0}
-                    emptyLabel="Pilih Merk"
-                    loadingLabel="Memuat merk..."
-                    searchPlaceholder="Cari merk..."
-                    searchValue={merkSearch}
-                    onSearchChange={(next) => setMerkSearch(next)}
-                    options={merkOptions}
-                    selectedFallbackLabel={
-                      merkId
-                        ? (selectedMerkName ?? `Merk (${merkId})`)
-                        : null
-                    }
-                    loading={merkLoading}
-                    inputClass={inputClass}
-                    isDarkMode={isDarkMode}
-                    onSelect={(nextId) => setMerkId(Number(nextId))}
-                  />
-                  <input
-                    type="number"
-                    className={`${inputClassBase} w-full`}
-                    placeholder="Tahun"
-                    value={tahunBuat}
-                    onChange={(e) => setTahunBuat(e.target.value)}
-                  />
-                </div>
-                {merkError ? (
-                  <div className="mt-1 text-xs text-red-500">{merkError}</div>
-                ) : null}
-              </div>
-              <div>
-                <label className={labelClass}>Tipe Kendaraan</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("tipe", data.tipe)}
-                  onChange={(e) => updateDraft({ tipe: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Nomor Rangka</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("norangka", data.norangka)}
-                  onChange={(e) => updateDraft({ norangka: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Nomor Mesin</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("nomesin", data.nomesin)}
-                  onChange={(e) => updateDraft({ nomesin: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Warna Kendaraan</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("warna", data.warna)}
-                  onChange={(e) => updateDraft({ warna: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Kendaraan Ke</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("kendke", data.kendke)}
-                  onChange={(e) => updateDraft({ kendke: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Tahun pembuatan</label>
-                <input
-                  type="number"
-                  className={inputClass}
-                  value={tahunBuat}
-                  onChange={(e) => setTahunBuat(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Isi Silinder (cc)</label>
-                <input
-                  type="number"
-                  className={inputClass}
-                  value={getDraftValue("cylinder", data.cylinder)}
-                  onChange={(e) => updateDraft({ cylinder: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Bahan Bakar</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("bbm", data.bbm)}
-                  onChange={(e) => updateDraft({ bbm: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Asal Kendaraan</label>
-                <SearchableSelect
-                  value={asalKendaraanId}
-                  emptyValue=""
-                  emptyLabel="Pilih Asal Kendaraan"
-                  loadingLabel="Memuat asal kendaraan..."
-                  searchPlaceholder="Cari asal kendaraan..."
-                  searchValue={asalKendaraanSearch}
-                  onSearchChange={(next) => setAsalKendaraanSearch(next)}
-                  options={asalKendaraanOptions}
-                  selectedFallbackLabel={
-                    asalKendaraanId ? `Asal (${asalKendaraanId})` : null
-                  }
-                  loading={asalKendaraanLoading}
-                  inputClass={inputClass}
-                  isDarkMode={isDarkMode}
-                  onSelect={(nextId) => setAsalKendaraanId(String(nextId))}
-                />
-                {asalKendaraanError ? (
-                  <div className="mt-1 text-xs text-red-500">
-                    {asalKendaraanError}
-                  </div>
-                ) : null}
-              </div>
-              <div>
-                <label className={labelClass}>Kepemilikan</label>
-                <SearchableSelect
-                  value={kepemilikanId}
-                  emptyValue=""
-                  emptyLabel="Pilih Kepemilikan"
-                  loadingLabel="Memuat kepemilikan..."
-                  searchPlaceholder="Cari kepemilikan..."
-                  searchValue={kepemilikanSearch}
-                  onSearchChange={(next) => setKepemilikanSearch(next)}
-                  options={kepemilikanOptions}
-                  selectedFallbackLabel={
-                    kepemilikanId ? `Kepemilikan (${kepemilikanId})` : null
-                  }
-                  loading={kepemilikanLoading}
-                  inputClass={inputClass}
-                  isDarkMode={isDarkMode}
-                  onSelect={(nextId) => setKepemilikanId(String(nextId))}
-                />
-                {kepemilikanError ? (
-                  <div className="mt-1 text-xs text-red-500">
-                    {kepemilikanError}
-                  </div>
-                ) : null}
-              </div>
-              <div>
-                <label className={labelClass}>Pajak Terakhir</label>
-                <div className="relative">
-                  <Calendar
-                    className={`absolute left-3 top-1/2 -translate-y-1/2 ${
-                      isDarkMode ? "text-white" : "text-black"
-                    }`}
-                    size={16}
-                  />
-                  <input
-                    type="date"
-                    className={`${inputClass} pl-10`}
-                    style={{ colorScheme: isDarkMode ? "dark" : "light" }}
-                    value={pajakTerakhir}
-                    onChange={(e) => setPajakTerakhir(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className={labelClass}>SKP Terakhir</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("lastskp", data.lastskp)}
-                  onChange={(e) => updateDraft({ lastskp: e.target.value })}
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {activeTab === 3 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
-              <h3 className="col-span-full text-blue-500 font-bold border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
-                BPKB DAN STNK
-              </h3>
-              <div>
-                <label className={labelClass}>Nomor Daftar</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("nodaftar", data.nodaftar)}
-                  onChange={(e) => updateDraft({ nodaftar: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Nomor BPKB</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("nobpkb", data.nobpkb)}
-                  onChange={(e) => updateDraft({ nobpkb: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Nomor Register BPKB</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("daftarstnk", data.daftarstnk)}
-                  onChange={(e) => updateDraft({ daftarstnk: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Model Kendaraan</label>
-                <SearchableSelect
-                  value={modelId}
-                  emptyValue=""
-                  emptyLabel="Pilih Model Kendaraan"
-                  loadingLabel="Memuat model kendaraan..."
-                  searchPlaceholder="Cari model kendaraan..."
-                  searchValue={modelSearch}
-                  onSearchChange={(next) => setModelSearch(next)}
-                  options={modelOptions}
-                  selectedFallbackLabel={modelId ? `Model (${modelId})` : null}
-                  loading={modelLoading}
-                  inputClass={inputClass}
-                  isDarkMode={isDarkMode}
-                  onSelect={(nextId) => setModelId(String(nextId))}
-                />
-                {modelError ? (
-                  <div className="mt-1 text-xs text-red-500">{modelError}</div>
-                ) : null}
-              </div>
-              <div>
-                <label className={labelClass}>Kode Lokasi</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("kodelokasi", data.kodelokasi)}
-                  onChange={(e) => updateDraft({ kodelokasi: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Nomor STNK</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("nostnkb", data.nostnkb)}
-                  onChange={(e) => updateDraft({ nostnkb: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Masa Berlaku (tgl awal)</label>
-                <div className="relative">
-                  <Calendar
-                    className={`absolute left-3 top-1/2 -translate-y-1/2 ${
-                      isDarkMode ? "text-white" : "text-black"
-                    }`}
-                    size={16}
-                  />
-                  <input
-                    type="date"
-                    className={`${inputClass} pl-10`}
-                    style={{ colorScheme: isDarkMode ? "dark" : "light" }}
-                    value={tglStnkAwal}
-                    onChange={(e) => setTglStnkAwal(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className={labelClass}>Masa Berlaku (tgl akhir)</label>
-                <div className="relative">
-                  <Calendar
-                    className={`absolute left-3 top-1/2 -translate-y-1/2 ${
-                      isDarkMode ? "text-white" : "text-black"
-                    }`}
-                    size={16}
-                  />
-                  <input
-                    type="date"
-                    className={`${inputClass} pl-10`}
-                    style={{ colorScheme: isDarkMode ? "dark" : "light" }}
-                    value={tglStnkAkhir}
-                    onChange={(e) => setTglStnkAkhir(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className={labelClass}>Tanggal Cetak</label>
-                <div className="relative">
-                  <Calendar
-                    className={`absolute left-3 top-1/2 -translate-y-1/2 ${
-                      isDarkMode ? "text-white" : "text-black"
-                    }`}
-                    size={16}
-                  />
-                  <input
-                    type="date"
-                    className={`${inputClass} pl-10`}
-                    style={{ colorScheme: isDarkMode ? "dark" : "light" }}
-                    value={tglCetakStnk}
-                    onChange={(e) => setTglCetakStnk(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className={labelClass}>Lokasi Cetak</label>
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={getDraftValue("kodelokasi", data.kodelokasi)}
-                  onChange={(e) => updateDraft({ kodelokasi: e.target.value })}
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {activeTab === 4 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
-              <h3 className="col-span-full text-blue-500 font-bold border-b border-gray-100 dark:border-slate-700 pb-2 mb-2">
-                FORM TANGGAL VALIDASI
-              </h3>
-
-              {!isAdminUpt ? (
-                <div className="col-span-full text-sm text-rose-500 font-semibold">
-                  Halaman ini hanya untuk Admin UPT.
-                </div>
-              ) : null}
-
-              <div>
-                <label className={labelClass}>Tgl Validasi UPT</label>
-                <div className="relative">
-                  <Calendar
-                    className={`absolute left-3 top-1/2 -translate-y-1/2 ${
-                      isDarkMode ? "text-white" : "text-black"
-                    }`}
-                    size={16}
-                  />
-                  <input
-                    type="date"
-                    className={`${inputClass} pl-10`}
-                    style={{ colorScheme: isDarkMode ? "dark" : "light" }}
-                    value={tglValidUptOut}
-                    onChange={(e) => setTglValidUptOut(e.target.value)}
-                    disabled={!isAdminUpt}
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-end">
-                <button
-                  type="button"
-                  disabled={!isAdminUpt || isSaving}
-                  onClick={handleValidasiUpt}
-                  className={`px-6 py-2 rounded-md text-xs font-bold tracking-widest text-white shadow-lg transition ${
-                    !isAdminUpt || isSaving
-                      ? "bg-slate-500 opacity-60"
-                      : "bg-green-600 hover:bg-green-700"
-                  }`}
-                >
-                  {isSaving ? "MEMVALIDASI..." : "VALIDASI"}
-                </button>
-              </div>
-
-              {saveError ? (
-                <div className="col-span-full text-sm text-rose-500 font-semibold">
-                  {saveError}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </>
-      )}
     </div>
   );
 };

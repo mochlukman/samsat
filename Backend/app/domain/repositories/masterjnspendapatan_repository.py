@@ -7,7 +7,8 @@ from app.domain.entities.masterjnspendapatan import MasterJnsPendapatan
 class MasterJnsPendapatanRepository(ABC):
 
     @abstractmethod
-    def get_all(self) -> List[MasterJnsPendapatan]:
+    def get_all(self, 
+                filters: dict | None = None) -> List[MasterJnsPendapatan]:
         pass
 
     @abstractmethod

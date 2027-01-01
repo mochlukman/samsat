@@ -9,6 +9,7 @@ import {
 import { AppDialog, SavingOverlay, SectionCard } from "../../../../shared/ui";
 import type { MainLayoutOutletContext } from "../../../layouts/MainLayout";
 import { jsPDF } from "jspdf";
+import { REGION_NAME } from "../../../../shared/config";
 
 export const FormCetakBukti = () => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>();
@@ -96,21 +97,21 @@ export const FormCetakBukti = () => {
 
   const handleUpdateNoSeri = async () => {
     const cleanNoSeri = noseri.trim();
-    if (!cleanNoSeri || cleanNoSeri.length !== 10) {
+    if (!/^[0-9]{10}$/.test(cleanNoSeri) || cleanNoSeri.endsWith("00000000")) {
       setDialog({
         title: "Perhatian",
-        message: "Nomor seri harus tepat 10 digit angka.",
+        message: "Masukkan dua digit tahun bayar dan delapan digit nomor seri yang tidak semuanya nol.",
         variant: "warning",
       });
       return;
     }
 
-    const targetIdBayar = detail?.idbayar || idpenetapan;
+    if (!detail?.idkohir) return;
     setIsSaving(true);
     try {
       const auth = getStoredAuth() ?? undefined;
       const res = await pembayaranApi.updateNoSeri(
-        { idbayar: targetIdBayar, noseri: cleanNoSeri },
+        { idkohir: detail.idkohir, noseri: cleanNoSeri },
         { auth },
       );
 
@@ -254,7 +255,7 @@ export const FormCetakBukti = () => {
       // -- HEADER --
       doc.setFontSize(11);
       doc.setFont("helvetica", "bold");
-      doc.text("PEMERINTAH PROVINSI MALUKU UTARA", 105, 15, {
+      doc.text(`PEMERINTAH PROVINSI ${REGION_NAME}`, 105, 15, {
         align: "center",
       });
       doc.text("UPTD PENGELOLAAN PENDAPATAN DAERAH KOTA TERNATE", 105, 21, {
@@ -657,6 +658,7 @@ export const FormCetakBukti = () => {
                   value={noseri}
                   onChange={(e) => setNoseri(e.target.value.replace(/\D/g, ""))}
                   className={`${inputClass} font-mono tracking-widest text-center text-lg`}
+                  aria-label="Nomor seri STNK"
                   placeholder="0000000000"
                 />
                 <button

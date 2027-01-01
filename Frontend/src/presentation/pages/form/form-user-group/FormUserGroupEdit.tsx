@@ -254,20 +254,22 @@ export const FormUserGroupEdit = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className={headerClass}>Group ID</label>
+            <label htmlFor="group-kdgroup" className={headerClass}>Group ID</label>
             {loading ? (
               <div className={`h-10 w-full rounded-md ${skeletonClass}`} />
             ) : (
-              <input value={formState.kdgroup || groupId} className={inputClass} disabled />
+              <input id="group-kdgroup" value={formState.kdgroup || groupId} className={inputClass} disabled />
             )}
           </div>
 
           <div>
-            <label className={headerClass}>Nama Group User</label>
+            <label htmlFor="group-nmgroup" className={headerClass}>Nama Group User</label>
             {loading ? (
               <div className={`h-10 w-full rounded-md ${skeletonClass}`} />
             ) : (
               <input
+              id="group-nmgroup"
+                maxLength={30}
                 value={formState.nmgroup}
                 onChange={(e) => {
                   const value = e.target.value
@@ -342,11 +344,13 @@ export const FormUserGroupEdit = () => {
           </div>
 
           <div className="md:col-span-2">
-            <label className={headerClass}>Keterangan</label>
+            <label htmlFor="group-keterangan" className={headerClass}>Keterangan</label>
             {loading ? (
               <div className={`h-24 w-full rounded-md ${skeletonClass}`} />
             ) : (
               <textarea
+              id="group-keterangan"
+                maxLength={50}
                 value={formState.keterangan}
                 onChange={(e) => setFormState((p) => ({ ...p, keterangan: e.target.value }))}
                 className={`${inputClass} min-h-[90px]`}

@@ -3,11 +3,13 @@ import type { MenuConfig } from '../../mappers/menuMapper'
 import { SidebarBrand } from './SidebarBrand'
 import { SidebarModuleList } from './SidebarModuleList'
 import { SidebarUserSection } from './SidebarUserSection'
+import './AppSidebar.css'
 
 export type AppSidebarProps = {
+  isDarkMode: boolean
   isOpen: boolean
   modules: MenuConfig[]
-  expandedModules: Record<string, boolean>
+  expandedModule: string | null
   onToggleModule: (label: string) => void
   currentUser: string | null
   onLogout: () => void
@@ -16,9 +18,10 @@ export type AppSidebarProps = {
 }
 
 export const AppSidebar = ({
+  isDarkMode,
   isOpen,
   modules,
-  expandedModules,
+  expandedModule,
   onToggleModule,
   currentUser,
   onLogout,
@@ -27,11 +30,15 @@ export const AppSidebar = ({
 }: AppSidebarProps) => {
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 lg:relative lg:z-auto transition-all duration-300 transform ${
+      id="sidebar"
+      aria-label="Menu utama"
+      tabIndex={-1}
+      data-theme={isDarkMode ? 'dark' : 'light'}
+      className={`main-sidebar fixed inset-y-0 left-0 z-40 lg:relative lg:z-auto transform ${
         isOpen
           ? 'w-64 translate-x-0'
-          : 'w-0 lg:w-20 -translate-x-full lg:translate-x-0 overflow-hidden'
-      } bg-slate-900 text-white border-r border-slate-800 flex flex-col h-full`}
+          : 'invisible lg:visible w-0 lg:w-20 -translate-x-full lg:translate-x-0 overflow-hidden'
+      } flex h-full flex-col border-r`}
     >
       <SidebarBrand
         isOpen={isOpen}
@@ -42,7 +49,7 @@ export const AppSidebar = ({
       <SidebarModuleList
         modules={modules}
         isOpen={isOpen}
-        expandedModules={expandedModules}
+        expandedModule={expandedModule}
         onToggleModule={onToggleModule}
       />
 

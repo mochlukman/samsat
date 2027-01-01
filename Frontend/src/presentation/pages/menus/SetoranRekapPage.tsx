@@ -3,12 +3,13 @@ import { useOutletContext } from 'react-router-dom'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import * as XLSX from 'xlsx'
-import { getStoredAuth } from '../../../Api/appuser'
+import { appUserMe, getStoredAuth } from '../../../Api/appuser'
 import { masterBendaharaApi } from '../../../Api/masterbendahara'
 import { masterUptApi } from '../../../Api/masterupt'
 import type { MasterUptRead } from '../../../Api/masterupt'
 import { reportApi, type RekapPenerimaanParams } from '../../../Api/report'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
+import { useInfoPemdaValue } from '../../../shared/hooks/useInfoPemdaValue'
 
 type BendaharaOption = {
   value: string
@@ -739,77 +740,75 @@ const getRoRegistrasiBbnMonthlyUnit = (row: Record<string, unknown>, monthIndex:
   return getFisikValueFromRow(row, [`b${bbnLevel}${paddedMonth}`])
 }
 
-const getKendaraanBaruLabel = (row: Record<string, unknown>, fallbackIndex: number) =>
-  formatRoBayarJenisLabel(
-    getFirstValue(row, [
-      'jns',
-      'jenis',
-      'jenis_kendaraan',
-      'jeniskendaraan',
-      'kendaraan',
-      'jp',
-      'uraian',
-    ]) || `Data ${fallbackIndex + 1}`,
-  )
+const getKendaraanBaruJk = (row: Record<string, unknown>) => getFirstValue(row, ['jk'])
 
-const getKendaraanBaruCategory = (label: string) => {
-  const normalized = label.toUpperCase()
-  if (normalized.includes('MICROBUS') || normalized.includes('BUS')) return 'Mobil Bus'
-  if (normalized.includes('PICK UP') || normalized.includes('TRUCK')) return 'Mobil Beban'
-  if (normalized.includes('SPD MOTOR') || normalized.includes('SEPEDA MOTOR') || normalized.includes('MOTOR')) return 'Sepeda Motor'
-  return 'Umum/Pribadi'
+const getKendaraanBaruRek = (row: Record<string, unknown>) =>
+  getFirstValue(row, ['rek', 'kdrek', 'kode_rekening', 'koderek'])
+
+const isKendaraanBaruGroupRow = (row: Record<string, unknown>) => {
+  const jk = getKendaraanBaruJk(row)
+  const rek = getKendaraanBaruRek(row)
+  return Boolean(jk && rek && jk === rek)
 }
 
-const getKendaraanBaruCategoryOrder = (category: string) => {
-  const order = ['Umum/Pribadi', 'Mobil Bus', 'Mobil Beban', 'Sepeda Motor']
-  const index = order.indexOf(category)
-  return index === -1 ? 99 : index
+const getKendaraanBaruLabel = (row: Record<string, unknown>, fallbackIndex: number) => {
+  const jns = getFirstValue(row, [
+    'jns',
+    'jenis',
+    'jenis_kendaraan',
+    'jeniskendaraan',
+    'kendaraan',
+    'jp',
+    'uraian',
+  ]) || `Data ${fallbackIndex + 1}`
+
+  if (isKendaraanBaruGroupRow(row)) return jns.slice(2).trim()
+  return formatRoBayarJenisLabel(jns)
 }
 
-const getKendaraanBaruRowYear = (row: Record<string, unknown>) => {
-  const rawYear = getFirstValue(row, ['tahun', 'thn', 'year'])
-  if (/^\d{4}$/.test(rawYear)) return rawYear
-  const bl = getFirstValue(row, ['bl', 'bulan', 'periode'])
-  if (/^\d{6}$/.test(bl)) return bl.slice(0, 4)
-  return ''
+const getKendaraanBaruRawCurrentAmount = (row: Record<string, unknown>) =>
+  getFisikValueFromRow(row, ['jrini'])
+
+const getKendaraanBaruRawCurrentUnit = (row: Record<string, unknown>) =>
+  getFisikValueFromRow(row, ['jnini'])
+
+const getKendaraanBaruRawPreviousAmount = (row: Record<string, unknown>) =>
+  getFisikValueFromRow(row, ['jrlalu'])
+
+const getKendaraanBaruRawPreviousUnit = (row: Record<string, unknown>) =>
+  getFisikValueFromRow(row, ['jnlalu'])
+
+const getKendaraanBaruGroupedMetric = (
+  rows: Array<Record<string, unknown>>,
+  groupKey: string,
+  getter: (row: Record<string, unknown>) => number,
+) => rows.filter((row) => getKendaraanBaruJk(row) === groupKey && !isKendaraanBaruGroupRow(row)).reduce((sum, row) => sum + getter(row), 0)
+
+const getKendaraanBaruMetric = (
+  rows: Array<Record<string, unknown>>,
+  row: Record<string, unknown>,
+  getter: (row: Record<string, unknown>) => number,
+) => {
+  if (!isKendaraanBaruGroupRow(row)) return getter(row)
+  const groupedValue = getKendaraanBaruGroupedMetric(rows, getKendaraanBaruJk(row), getter)
+  return groupedValue || getter(row)
 }
 
-const getKendaraanBaruAmount = (row: Record<string, unknown>) =>
-  getFisikValueFromRow(row, ['realisasi', 'nilai', 'nilai_rp', 'nilairp', 'rp', 'nominal', 'jumlah', 'total', 'n', 'r'])
-
-const getKendaraanBaruUnit = (row: Record<string, unknown>) =>
-  getFisikValueFromRow(row, ['fisik', 'unit', 'jumlah_fisik', 'jumlahfisik', 'jmlfisik', 'jml_fisik', 'b', 'u'])
-
-const getKendaraanBaruYearAmount = (row: Record<string, unknown>, year: string, position: 'current' | 'previous') =>
-  getFisikValueFromRow(row, [
-    `realisasi${year}`,
-    `nilai${year}`,
-    `rp${year}`,
-    `n${year}`,
-    `r${year}`,
-    position === 'current' ? 'realisasi_ini' : 'realisasi_lalu',
-    position === 'current' ? 'nilai_ini' : 'nilai_lalu',
-    position === 'current' ? 'rp_ini' : 'rp_lalu',
-    position === 'current' ? 'r_ini' : 'r_lalu',
-    position === 'current' ? 'r1' : 'r2',
-    position === 'current' ? 'n1' : 'n2',
-    position === 'previous' ? 'rlalu' : 'rini',
-  ])
-
-const getKendaraanBaruYearUnit = (row: Record<string, unknown>, year: string, position: 'current' | 'previous') =>
-  getFisikValueFromRow(row, [
-    `fisik${year}`,
-    `unit${year}`,
-    `b${year}`,
-    `u${year}`,
-    position === 'current' ? 'fisik_ini' : 'fisik_lalu',
-    position === 'current' ? 'unit_ini' : 'unit_lalu',
-    position === 'current' ? 'b_ini' : 'b_lalu',
-    position === 'current' ? 'u_ini' : 'u_lalu',
-    position === 'current' ? 'b1' : 'b2',
-    position === 'current' ? 'u1' : 'u2',
-    position === 'previous' ? 'blalu' : 'bini',
-  ])
+const sortKendaraanBaruRows = (rows: Array<Record<string, unknown>>) =>
+  rows
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => {
+      const rekDiff = getKendaraanBaruRek(a.row).localeCompare(getKendaraanBaruRek(b.row), 'id-ID', {
+        numeric: true,
+        sensitivity: 'base',
+      })
+      if (rekDiff !== 0) return rekDiff
+      const aGroup = isKendaraanBaruGroupRow(a.row) ? 0 : 1
+      const bGroup = isKendaraanBaruGroupRow(b.row) ? 0 : 1
+      if (aGroup !== bGroup) return aGroup - bGroup
+      return a.index - b.index
+    })
+    .map(({ row }) => row)
 
 const formatTanggalPanjang = (value: string) => {
   const d = new Date(value)
@@ -873,6 +872,7 @@ const formatFilterStatusTitle = (value: string) => {
 const drawReportHeader = (
   doc: jsPDF,
   pageWidth: number,
+  governmentTitle: string,
   title: string,
   filterStatus: string,
   selectedUptLabel: string,
@@ -881,7 +881,7 @@ const drawReportHeader = (
 ) => {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(8)
-  doc.text('PEMERINTAH PROVINSI MALUKU UTARA', pageWidth / 2, 20, { align: 'center' })
+  doc.text(governmentTitle, pageWidth / 2, 20, { align: 'center' })
   doc.text('BUKU REKAPITULASI PENERIMAAN HARIAN', pageWidth / 2, 31, { align: 'center' })
   doc.text(`( ${formatFilterStatusTitle(filterStatus)} )`, pageWidth / 2, 42, { align: 'center' })
   doc.text(title.toUpperCase(), pageWidth / 2, 62, { align: 'center' })
@@ -898,6 +898,7 @@ const drawReportHeader = (
 const drawSummaryHeader = (
   doc: jsPDF,
   pageWidth: number,
+  governmentTitle: string,
   title: string,
   filterStatus: string,
   selectedUptLabel: string,
@@ -912,7 +913,7 @@ const drawSummaryHeader = (
 
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(SUMMARY_TABLE_FONT_SIZE)
-  doc.text('PEMERINTAH PROVINSI MALUKU UTARA', pageWidth / 2, 22, { align: 'center' })
+  doc.text(governmentTitle, pageWidth / 2, 22, { align: 'center' })
   doc.text('BUKU REKAPITULASI PENERIMAAN HARIAN', pageWidth / 2, 32, { align: 'center' })
   doc.text(`( ${formatFilterStatusTitle(filterStatus)} )`, pageWidth / 2, 42, { align: 'center' })
   doc.text(title.toUpperCase(), pageWidth / 2, 64, { align: 'center' })
@@ -936,6 +937,8 @@ export const SetoranRekapPage = () => {
   const periodeInputRef = useRef<HTMLInputElement | null>(null)
   const bapTanggalInputRef = useRef<HTMLInputElement | null>(null)
   const now = new Date()
+  const pemdaName = useInfoPemdaValue('nama_pemda', 'Provinsi Maluku Utara').trim()
+  const reportGovernmentTitle = `PEMERINTAH ${pemdaName}`.replace(/\s+/g, ' ').toUpperCase()
 
   const [laporanPeriode, setLaporanPeriode] = useState('harian')
   const [selectedDate, setSelectedDate] = useState(getTodayDateValue)
@@ -963,7 +966,7 @@ export const SetoranRekapPage = () => {
   ])
   const [selectedMengetahui, setSelectedMengetahui] = useState('')
   const [selectedBendahara, setSelectedBendahara] = useState('')
-  const [paperSize, setPaperSize] = useState('Legal')
+  const [paperSize, setPaperSize] = useState('A4')
   const [reportFormat, setReportFormat] = useState('pdf')
   const [reportLoading, setReportLoading] = useState(false)
 
@@ -989,12 +992,12 @@ export const SetoranRekapPage = () => {
     laporanPeriode === 'bap_skp' || activeIsPerObjek || isRekapByWilayah || (laporanPeriode === 'bulanan' && isSkpLuarWilayah)
 
   const inputSurfaceClass = isDarkMode
-    ? 'bg-slate-900 border-slate-500 text-slate-100'
-    : 'bg-white border-gray-300 text-gray-800'
+    ? 'rounded border border-slate-700 bg-slate-900 text-white outline-none focus:ring-2 focus:ring-blue-500'
+    : 'rounded border border-gray-300 bg-white text-black outline-none focus:ring-2 focus:ring-blue-500'
 
   const sideLabelClass = isDarkMode
-    ? 'border-slate-600 bg-slate-700 text-slate-100'
-    : 'border-gray-300 bg-gray-100 text-gray-800'
+    ? 'border-slate-700 bg-slate-900/30 text-gray-400'
+    : 'border-gray-200 bg-gray-50 text-gray-500'
 
   const selectedUptLabel = useMemo(
     () => uptOptions.find((item) => String(item.idupt) === selectedUptId)?.nmupt ?? '',
@@ -1018,11 +1021,35 @@ export const SetoranRekapPage = () => {
           return
         }
 
-        const mapped = (await masterUptApi.list(auth, undefined, { signal: controller.signal }))
-          .filter((item): item is MasterUptRead => Number.isFinite(Number(item.idupt)))
+        const [uptResponse, me] = await Promise.all([
+          masterUptApi.list(auth, undefined, { signal: controller.signal }),
+          appUserMe({
+            token: auth.token,
+            tokenType: auth.tokenType,
+            signal: controller.signal,
+          }).catch(() => null),
+        ])
+
+        const mapped = uptResponse
+          .filter(
+            (item): item is MasterUptRead =>
+              Number.isFinite(Number(item.idupt)) && Number(item.idparent) === 2,
+          )
+          .sort((a, b) =>
+            String(a.kdupt ?? '').localeCompare(String(b.kdupt ?? ''), 'id', { numeric: true }),
+          )
         setUptOptions(mapped)
+
+        const loginUptId = me?.idupt == null ? '' : String(me.idupt).trim()
+        const loginUptExists = mapped.some((item) => String(item.idupt) === loginUptId)
+        setSelectedUptId(
+          loginUptExists ? loginUptId : '',
+        )
       } catch {
-        setUptOptions([])
+        if (!controller.signal.aborted) {
+          setUptOptions([])
+          setSelectedUptId('')
+        }
       }
     }
 
@@ -1100,7 +1127,7 @@ export const SetoranRekapPage = () => {
           p_idtahu: `${jenisPenerimaan}${selectedBendahara}`,
           p_idpegawai: selectedBendahara,
           p_badan: selectedUptLabel || 'UPTD Pengelolaan Pendapatan Daerah Halmahera Barat',
-          p_pemda: 'Provinsi Maluku Utara',
+          p_pemda: pemdaName,
           p_alamat: laporanPeriode === 'bap_skp' ? bapBeritaAcara : shouldHideFilterStatus ? '' : filterStatus,
           p_telepon: laporanPeriode === 'bap_skp' ? bapTanggal : '',
           p_kota: 'Sofifi',
@@ -1141,6 +1168,8 @@ export const SetoranRekapPage = () => {
         laporanPeriode === 'bulanan' && ['rekap_bayar', 'ro_bayar', 'jenis_kendaraan'].includes(lokasiBayar)
       const isBulananRegistrasiEndpoint =
         laporanPeriode === 'bulanan' && ['rekap_registrasi', 'ro_registrasi'].includes(lokasiBayar)
+      const isBulananKendaraanBaruEndpoint =
+        laporanPeriode === 'bulanan' && lokasiBayar === 'kendaraan_baru'
       const isBulananRekapRegistrasiEndpoint =
         laporanPeriode === 'bulanan' && lokasiBayar === 'rekap_registrasi'
       const isBulananRoRegistrasiEndpoint =
@@ -1155,6 +1184,8 @@ export const SetoranRekapPage = () => {
         ? await reportApi.rekapPenerimaanFisik(auth, reportParams)
         : isBulananRegistrasiEndpoint
         ? await reportApi.rekapPenerimaanReg(auth, reportParams)
+        : isBulananKendaraanBaruEndpoint
+        ? await reportApi.rekapPenerimaanBaru(auth, reportParams)
         : laporanPeriode === 'bulanan'
         ? await reportApi.rekapPenerimaanBulan(auth, reportParams)
         : await reportApi.rekapPenerimaan(auth, reportParams)
@@ -1284,7 +1315,7 @@ export const SetoranRekapPage = () => {
 
         doc.setFont('helvetica', 'bold')
         doc.setFontSize(8)
-        doc.text('PEMERINTAH PROVINSI MALUKU UTARA', pageWidth / 2, 24, { align: 'center' })
+        doc.text(reportGovernmentTitle, pageWidth / 2, 24, { align: 'center' })
         doc.text(`PENGGUNAAN SKPD PERIODE TAHUN ${selectedYear}`, pageWidth / 2, 36, { align: 'center' })
         doc.text(`NOMOR SERI : ${nomorSeriAwal} S.D. ${nomorSeriAkhir}`, pageWidth / 2, 48, { align: 'center' })
         doc.text(selectedJenisPenerimaanTitle.toUpperCase(), pageWidth / 2, 72, { align: 'center' })
@@ -1499,7 +1530,7 @@ export const SetoranRekapPage = () => {
 
           doc.setFont('helvetica', 'bold')
           doc.setFontSize(8.5)
-          doc.text('PEMERINTAH PROVINSI MALUKU UTARA', pageWidth / 2, 24, { align: 'center' })
+          doc.text(reportGovernmentTitle, pageWidth / 2, 24, { align: 'center' })
           doc.text('REKAPITULASI PENERIMAAN FISIK DAN REALISASI', pageWidth / 2, 36, { align: 'center' })
           doc.text(
             lokasiBayar === 'rekap_registrasi'
@@ -1594,7 +1625,7 @@ export const SetoranRekapPage = () => {
                 : 'BERDASARKAN LOKASI PEMBAYARAN'
             doc.setFont('helvetica', 'bold')
             doc.setFontSize(8)
-            doc.text('PEMERINTAH PROVINSI MALUKU UTARA', pageWidth / 2, 22, { align: 'center' })
+            doc.text(reportGovernmentTitle, pageWidth / 2, 22, { align: 'center' })
             doc.text('REKAPITULASI PENERIMAAN FISIK DAN REALISASI', pageWidth / 2, 32, { align: 'center' })
             doc.text(reportBasisTitle, pageWidth / 2, 42, { align: 'center' })
             doc.text(lokasiTitle, pageWidth / 2, 62, { align: 'center' })
@@ -1905,7 +1936,7 @@ export const SetoranRekapPage = () => {
 
         doc.setFont('helvetica', 'bold')
         doc.setFontSize(8.5)
-        doc.text('PEMERINTAH PROVINSI MALUKU UTARA', pageWidth / 2, 24, { align: 'center' })
+        doc.text(reportGovernmentTitle, pageWidth / 2, 24, { align: 'center' })
         doc.text(`LAPORAN ${reportTitle.toUpperCase()}`, pageWidth / 2, 36, { align: 'center' })
         doc.text((selectedUptLabel || 'UPTD Pengelolaan Pendapatan Daerah Halmahera Barat').toUpperCase(), pageWidth / 2, 48, { align: 'center' })
         doc.text(`PERIODE  :  ${formatBulanTahun(tanggalPenerimaan).toUpperCase()}`, pageWidth / 2, 60, { align: 'center' })
@@ -1973,87 +2004,38 @@ export const SetoranRekapPage = () => {
       }
 
       if (laporanPeriode === 'bulanan' && lokasiBayar === 'kendaraan_baru') {
-        const currentYear = selectedYear
-        const previousYear = String(Number(selectedYear) - 1)
-        type KendaraanBaruTotals = {
-          label: string
-          category: string
-          currentAmount: number
-          currentUnit: number
-          previousAmount: number
-          previousUnit: number
-        }
-        const rowsByLabel = new Map<string, KendaraanBaruTotals>()
-        rows.forEach((row, index) => {
-          const label = getKendaraanBaruLabel(row, index)
-          const category = getKendaraanBaruCategory(label)
-          const existing = rowsByLabel.get(label) ?? {
-            label,
-            category,
-            currentAmount: 0,
-            currentUnit: 0,
-            previousAmount: 0,
-            previousUnit: 0,
-          }
-          const rowYear = getKendaraanBaruRowYear(row)
-          if (rowYear === currentYear) {
-            existing.currentAmount += getKendaraanBaruAmount(row)
-            existing.currentUnit += getKendaraanBaruUnit(row)
-          } else if (rowYear === previousYear) {
-            existing.previousAmount += getKendaraanBaruAmount(row)
-            existing.previousUnit += getKendaraanBaruUnit(row)
-          } else {
-            existing.currentAmount += getKendaraanBaruYearAmount(row, currentYear, 'current')
-            existing.currentUnit += getKendaraanBaruYearUnit(row, currentYear, 'current')
-            existing.previousAmount += getKendaraanBaruYearAmount(row, previousYear, 'previous')
-            existing.previousUnit += getKendaraanBaruYearUnit(row, previousYear, 'previous')
-          }
-          rowsByLabel.set(label, existing)
-        })
-
-        const orderedVehicleRows = Array.from(rowsByLabel.values()).sort((a, b) => {
-          const categoryDiff = getKendaraanBaruCategoryOrder(a.category) - getKendaraanBaruCategoryOrder(b.category)
-          if (categoryDiff !== 0) return categoryDiff
-          return a.label.localeCompare(b.label, 'id-ID', { numeric: true, sensitivity: 'base' })
-        })
-        const categories = Array.from(new Set(orderedVehicleRows.map((row) => row.category)))
-          .sort((a, b) => getKendaraanBaruCategoryOrder(a) - getKendaraanBaruCategoryOrder(b))
+        const currentYear = (tanggalPenerimaan.match(/^\d{4}/)?.[0] || selectedYear).trim()
+        const previousYear = String(Number(currentYear) - 1)
         const tableRows: TableCell[][] = []
         let grandCurrentAmount = 0
         let grandCurrentUnit = 0
         let grandPreviousAmount = 0
         let grandPreviousUnit = 0
+        const orderedVehicleRows = sortKendaraanBaruRows(rows)
+        const totalSourceRows = orderedVehicleRows.some(isKendaraanBaruGroupRow)
+          ? orderedVehicleRows.filter(isKendaraanBaruGroupRow)
+          : orderedVehicleRows
 
-        categories.forEach((category) => {
-          const categoryRows = orderedVehicleRows.filter((row) => row.category === category)
-          const categoryCurrentAmount = categoryRows.reduce((sum, row) => sum + row.currentAmount, 0)
-          const categoryCurrentUnit = categoryRows.reduce((sum, row) => sum + row.currentUnit, 0)
-          const categoryPreviousAmount = categoryRows.reduce((sum, row) => sum + row.previousAmount, 0)
-          const categoryPreviousUnit = categoryRows.reduce((sum, row) => sum + row.previousUnit, 0)
-          grandCurrentAmount += categoryCurrentAmount
-          grandCurrentUnit += categoryCurrentUnit
-          grandPreviousAmount += categoryPreviousAmount
-          grandPreviousUnit += categoryPreviousUnit
+        orderedVehicleRows.forEach((row, index) => {
+          const isGroupRow = isKendaraanBaruGroupRow(row)
+          const currentAmount = getKendaraanBaruMetric(rows, row, getKendaraanBaruRawCurrentAmount)
+          const currentUnit = getKendaraanBaruMetric(rows, row, getKendaraanBaruRawCurrentUnit)
+          const previousAmount = getKendaraanBaruMetric(rows, row, getKendaraanBaruRawPreviousAmount)
+          const previousUnit = getKendaraanBaruMetric(rows, row, getKendaraanBaruRawPreviousUnit)
           tableRows.push([
-            { content: category, styles: { fontStyle: 'bold' } },
-            { content: formatNumberOrDash(categoryCurrentAmount), styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: categoryCurrentUnit === 0 ? '-' : formatNumber(categoryCurrentUnit), styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: formatNumberOrDash(categoryPreviousAmount), styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: categoryPreviousUnit === 0 ? '-' : formatNumber(categoryPreviousUnit), styles: { halign: 'right', fontStyle: 'bold' } },
+            { content: getKendaraanBaruLabel(row, index), styles: { fontStyle: isGroupRow ? 'bold' : 'normal' } },
+            { content: formatNumberOrDash(currentAmount), styles: { halign: 'right', fontStyle: isGroupRow ? 'bold' : 'normal' } },
+            { content: currentUnit === 0 ? '-' : formatNumber(currentUnit), styles: { halign: 'right', fontStyle: isGroupRow ? 'bold' : 'normal' } },
+            { content: formatNumberOrDash(previousAmount), styles: { halign: 'right', fontStyle: isGroupRow ? 'bold' : 'normal' } },
+            { content: previousUnit === 0 ? '-' : formatNumber(previousUnit), styles: { halign: 'right', fontStyle: isGroupRow ? 'bold' : 'normal' } },
           ])
-          categoryRows.forEach((row) => {
-            tableRows.push([
-              row.label,
-              { content: formatNumberOrDash(row.currentAmount), styles: { halign: 'right' } },
-              { content: row.currentUnit === 0 ? '-' : formatNumber(row.currentUnit), styles: { halign: 'right' } },
-              { content: formatNumberOrDash(row.previousAmount), styles: { halign: 'right' } },
-              { content: row.previousUnit === 0 ? '-' : formatNumber(row.previousUnit), styles: { halign: 'right' } },
-            ])
-          })
         })
-        if (tableRows.length === 0) {
-          tableRows.push(['Data tidak tersedia', '-', '-', '-', '-'])
-        }
+        totalSourceRows.forEach((row) => {
+          grandCurrentAmount += getKendaraanBaruMetric(rows, row, getKendaraanBaruRawCurrentAmount)
+          grandCurrentUnit += getKendaraanBaruMetric(rows, row, getKendaraanBaruRawCurrentUnit)
+          grandPreviousAmount += getKendaraanBaruMetric(rows, row, getKendaraanBaruRawPreviousAmount)
+          grandPreviousUnit += getKendaraanBaruMetric(rows, row, getKendaraanBaruRawPreviousUnit)
+        })
         tableRows.push([
           { content: 'Jumlah Total', styles: { halign: 'center', fontStyle: 'bold' } },
           { content: formatNumberOrDash(grandCurrentAmount), styles: { halign: 'right', fontStyle: 'bold' } },
@@ -2064,13 +2046,20 @@ export const SetoranRekapPage = () => {
 
         doc.setFont('helvetica', 'bold')
         doc.setFontSize(10)
-        doc.text('PEMERINTAH PROVINSI MALUKU UTARA', pageWidth / 2, 34, { align: 'center' })
+        doc.text(reportGovernmentTitle, pageWidth / 2, 34, { align: 'center' })
         doc.text('PENERIMAAN FISIK DAN REALISASI KENDARAAN BARU', pageWidth / 2, 48, { align: 'center' })
         doc.text('PER JENIS KENDARAAN', pageWidth / 2, 62, { align: 'center' })
         doc.text('BERDASARKAN WILAYAH REGISTRASI', pageWidth / 2, 76, { align: 'center' })
         doc.text((selectedUptLabel || 'UPTD Pengelolaan Pendapatan Daerah Halmahera Barat').toUpperCase(), pageWidth / 2, 90, { align: 'center' })
         doc.text(`TAHUN ${currentYear} DAN TAHUN ${previousYear}`, pageWidth / 2, 104, { align: 'center' })
         doc.text(selectedJenisPenerimaanTitle.toUpperCase(), pageWidth / 2, 132, { align: 'center' })
+
+        const kendaraanBaruMarginX = 42
+        const kendaraanBaruTableWidth = pageWidth - kendaraanBaruMarginX * 2
+        const kendaraanBaruAmountWidth = 86
+        const kendaraanBaruUnitWidth = 42
+        const kendaraanBaruJenisWidth =
+          kendaraanBaruTableWidth - kendaraanBaruAmountWidth * 2 - kendaraanBaruUnitWidth * 2
 
         autoTable(doc, {
           startY: 154,
@@ -2101,13 +2090,13 @@ export const SetoranRekapPage = () => {
             fontSize: 10,
           },
           columnStyles: {
-            0: { cellWidth: pageWidth - 250 },
-            1: { halign: 'right', cellWidth: 86 },
-            2: { halign: 'right', cellWidth: 42 },
-            3: { halign: 'right', cellWidth: 86 },
-            4: { halign: 'right', cellWidth: 42 },
+            0: { cellWidth: kendaraanBaruJenisWidth },
+            1: { halign: 'right', cellWidth: kendaraanBaruAmountWidth },
+            2: { halign: 'right', cellWidth: kendaraanBaruUnitWidth },
+            3: { halign: 'right', cellWidth: kendaraanBaruAmountWidth },
+            4: { halign: 'right', cellWidth: kendaraanBaruUnitWidth },
           },
-          margin: { left: 42, right: 42, bottom: 34, top: 34 },
+          margin: { left: kendaraanBaruMarginX, right: kendaraanBaruMarginX, bottom: 34, top: 34 },
         })
 
         const kendaraanBaruState = doc as jsPDF & { lastAutoTable?: { finalY?: number } }
@@ -2192,7 +2181,7 @@ export const SetoranRekapPage = () => {
           perObjekHeaderPages.add(currentPage)
           doc.setFont('helvetica', 'bold')
           doc.setFontSize(8.2)
-          doc.text('PEMERINTAH PROVINSI MALUKU UTARA', pageWidth / 2, perObjekHeaderY, { align: 'center' })
+          doc.text(reportGovernmentTitle, pageWidth / 2, perObjekHeaderY, { align: 'center' })
           if (isBulananVehicleReport) {
             doc.text(
               isBulananWilayahRegistrasi
@@ -2667,6 +2656,7 @@ export const SetoranRekapPage = () => {
           drawReportHeader(
             doc,
             pageWidth,
+            reportGovernmentTitle,
             selectedJenisPenerimaanTitle,
             filterStatus,
             selectedUptLabel,
@@ -3093,6 +3083,7 @@ export const SetoranRekapPage = () => {
       drawSummaryHeader(
         doc,
         summaryPageWidth,
+        reportGovernmentTitle,
         selectedJenisPenerimaanTitle,
         filterStatus,
         selectedUptLabel,
@@ -3288,7 +3279,7 @@ export const SetoranRekapPage = () => {
   return (
     <div className="w-full overflow-x-auto">
       <div
-        className={`relative min-w-[980px] border rounded-md ${isDarkMode ? 'border-slate-600 bg-slate-800' : 'border-gray-300 bg-[#efefef]'
+        className={`report-form relative overflow-hidden rounded-xl border ${isDarkMode ? 'border-slate-700 bg-slate-800' : 'border-gray-200 bg-white'
           }`}
       >
         {reportLoading && (
@@ -3309,18 +3300,12 @@ export const SetoranRekapPage = () => {
             </div>
           </div>
         )}
-        <div
-          className={`px-3 py-1 text-center text-[13px] font-bold rounded-t-md ${isDarkMode ? 'bg-slate-700 text-slate-100' : 'bg-[#9dbbe8] text-black'
-            }`}
-        >
-          Rekap Penerimaan
-        </div>
-
-        <div className={`border-t px-3 py-1.5 text-center ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
+        <div className={`border-b px-4 py-3 text-center ${isDarkMode ? 'border-slate-700' : 'border-gray-200'}`}>
           <select
+            aria-label="Jenis penerimaan"
             value={jenisPenerimaan}
             onChange={(event) => setJenisPenerimaan(event.target.value)}
-            className={`h-6 min-w-[170px] px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
+            className={`h-10 min-w-[220px] px-3 text-sm ${inputSurfaceClass}`}
           >
             {jenisPenerimaanOptions.map((item) => (
               <option key={item.value} value={item.value}>
@@ -3330,17 +3315,18 @@ export const SetoranRekapPage = () => {
           </select>
         </div>
 
-        <div className={`grid grid-cols-[200px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${sideLabelClass}`}>Laporan</div>
-          <div className="px-2 py-1.5 flex items-center gap-3">
+        <div className={`grid grid-cols-[200px_1fr] border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-200'}`}>
+          <div className={`border-r px-4 py-2.5 text-xs font-semibold ${sideLabelClass}`}>Laporan</div>
+          <div className="flex items-center gap-3 px-4 py-2.5">
             <select
+            aria-label="Periode laporan"
               value={laporanPeriode}
               onChange={(event) => {
                 const nextPeriode = event.target.value
                 setLaporanPeriode(nextPeriode)
                 if (nextPeriode !== 'harian') setIsPerObjek(false)
               }}
-              className={`h-6 min-w-[86px] px-1 border rounded-sm ${inputSurfaceClass}`}
+              className={`h-10 min-w-[110px] px-3 text-sm ${inputSurfaceClass}`}
             >
               <option value="harian">Harian</option>
               <option value="bulanan">Bulanan</option>
@@ -3350,9 +3336,10 @@ export const SetoranRekapPage = () => {
             {laporanPeriode === 'bulanan' ? (
               <>
                 <select
+            aria-label="Bulan"
                   value={selectedMonth}
                   onChange={(event) => setSelectedMonth(event.target.value)}
-                  className={`h-6 min-w-[110px] px-1 border rounded-sm ${inputSurfaceClass}`}
+                  className={`h-10 min-w-[130px] px-3 text-sm ${inputSurfaceClass}`}
                 >
                   <option value="1">Januari</option>
                   <option value="2">Februari</option>
@@ -3368,9 +3355,10 @@ export const SetoranRekapPage = () => {
                   <option value="12">Desember</option>
                 </select>
                 <select
+            aria-label="Tahun"
                   value={selectedYear}
                   onChange={(event) => setSelectedYear(event.target.value)}
-                  className={`h-6 min-w-[76px] px-1 border rounded-sm ${inputSurfaceClass}`}
+                  className={`h-10 min-w-[88px] px-3 text-sm ${inputSurfaceClass}`}
                 >
                   <option value="2024">2024</option>
                   <option value="2025">2025</option>
@@ -3383,7 +3371,7 @@ export const SetoranRekapPage = () => {
               <select
                 value={selectedYear}
                 onChange={(event) => setSelectedYear(event.target.value)}
-                className={`h-6 min-w-[76px] px-1 border rounded-sm ${inputSurfaceClass}`}
+                className={`h-10 min-w-[88px] px-3 text-sm ${inputSurfaceClass}`}
               >
                 <option value="2024">2024</option>
                 <option value="2025">2025</option>
@@ -3396,8 +3384,9 @@ export const SetoranRekapPage = () => {
                 <input
                   type="text"
                   readOnly
+            aria-label="Tanggal laporan"
                   value={formatPeriodeDisplay(selectedDate)}
-                  className={`h-6 w-[100px] px-2 pr-7 border rounded-none text-xs ${inputSurfaceClass}`}
+                  className={`h-10 w-[136px] px-3 pr-10 text-sm ${inputSurfaceClass}`}
                 />
                 <input
                   ref={periodeInputRef}
@@ -3411,7 +3400,7 @@ export const SetoranRekapPage = () => {
                 <button
                   type="button"
                   onClick={() => periodeInputRef.current?.showPicker?.()}
-                  className={`absolute right-0 top-0 flex h-6 w-6 items-center justify-center border rounded-none ${isDarkMode
+                  className={`absolute right-0 top-0 flex h-10 w-9 items-center justify-center rounded-r border ${isDarkMode
                       ? 'border-slate-500 bg-slate-700 text-slate-100'
                       : 'border-gray-300 bg-gray-100 text-gray-700'
                     }`}
@@ -3427,9 +3416,10 @@ export const SetoranRekapPage = () => {
 
             {!shouldHideFilterStatus && (
               <select
+            aria-label="Status"
                 value={filterStatus}
                 onChange={(event) => setFilterStatus(event.target.value)}
-                className={`h-6 min-w-[76px] px-1 border rounded-sm ${inputSurfaceClass}`}
+                className={`h-10 min-w-[88px] px-3 text-sm ${inputSurfaceClass}`}
               >
                 <option value="">Semua</option>
                 <option value="0">BPD</option>
@@ -3441,21 +3431,21 @@ export const SetoranRekapPage = () => {
 
         {laporanPeriode === 'bap_skp' && (
           <>
-            <div className={`grid grid-cols-[200px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-              <div className={`px-3 py-2 border-r ${sideLabelClass}`}>Berita Acara</div>
-              <div className="px-2 py-1.5 flex items-center gap-2">
+            <div className={`grid grid-cols-[200px_1fr] border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-200'}`}>
+              <div className={`border-r px-4 py-2.5 text-xs font-semibold ${sideLabelClass}`}>Berita Acara</div>
+              <div className="flex items-center gap-3 px-4 py-2.5">
                 <input
                   type="text"
                   value={bapBeritaAcara}
                   onChange={(event) => setBapBeritaAcara(event.target.value)}
-                  className={`h-6 w-[436px] px-2 border rounded-sm ${inputSurfaceClass}`}
+                  className={`h-10 w-[436px] px-3 text-sm ${inputSurfaceClass}`}
                 />
                 <div className="relative inline-flex items-center">
                   <input
                     type="text"
                     readOnly
                     value={formatPeriodeDisplay(bapTanggal)}
-                    className={`h-6 w-[100px] px-2 pr-7 border rounded-none text-xs ${inputSurfaceClass}`}
+                    className={`h-10 w-[136px] px-3 pr-10 text-sm ${inputSurfaceClass}`}
                   />
                   <input
                     ref={bapTanggalInputRef}
@@ -3469,7 +3459,7 @@ export const SetoranRekapPage = () => {
                   <button
                     type="button"
                     onClick={() => bapTanggalInputRef.current?.showPicker?.()}
-                    className={`absolute right-0 top-0 flex h-6 w-6 items-center justify-center border rounded-none ${isDarkMode
+                    className={`absolute right-0 top-0 flex h-10 w-9 items-center justify-center rounded-r border ${isDarkMode
                         ? 'border-slate-500 bg-slate-700 text-slate-100'
                         : 'border-gray-300 bg-gray-100 text-gray-700'
                       }`}
@@ -3483,21 +3473,21 @@ export const SetoranRekapPage = () => {
                 </div>
               </div>
             </div>
-            <div className={`grid grid-cols-[200px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-              <div className={`px-3 py-2 border-r ${sideLabelClass}`}>Nomor Seri</div>
-              <div className="px-2 py-1.5 flex items-center gap-2">
+            <div className={`grid grid-cols-[200px_1fr] border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-200'}`}>
+              <div className={`border-r px-4 py-2.5 text-xs font-semibold ${sideLabelClass}`}>Nomor Seri</div>
+              <div className="flex items-center gap-3 px-4 py-2.5 text-sm">
                 <input
                   type="text"
                   value={bapNomorSeriAwal}
                   onChange={(event) => setBapNomorSeriAwal(event.target.value)}
-                  className={`h-6 w-[94px] px-2 border rounded-sm ${inputSurfaceClass}`}
+                  className={`h-10 w-[120px] px-3 text-sm ${inputSurfaceClass}`}
                 />
                 <span className={isDarkMode ? 'text-slate-100' : 'text-black'}>s.d.</span>
                 <input
                   type="text"
                   value={bapNomorSeriAkhir}
                   onChange={(event) => setBapNomorSeriAkhir(event.target.value)}
-                  className={`h-6 w-[94px] px-2 border rounded-sm ${inputSurfaceClass}`}
+                  className={`h-10 w-[120px] px-3 text-sm ${inputSurfaceClass}`}
                 />
               </div>
             </div>
@@ -3505,15 +3495,15 @@ export const SetoranRekapPage = () => {
         )}
 
         {laporanPeriode !== 'bap_skp' && (
-          <div className={`grid grid-cols-[200px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-            <div className={`px-3 py-2 border-r ${sideLabelClass}`} />
-            <div className="px-2 py-1.5">
+          <div className={`grid grid-cols-[200px_1fr] border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-200'}`}>
+            <div className={`border-r px-4 py-2.5 ${sideLabelClass}`} />
+            <div className="px-4 py-2.5 text-sm">
               {laporanPeriode === 'bulanan' ? (
                 <div className="flex items-center gap-6">
                   <select
                     value={lokasiBayar}
                     onChange={(event) => setLokasiBayar(event.target.value)}
-                    className={`h-6 min-w-[146px] px-1 border rounded-sm ${inputSurfaceClass}`}
+                    className={`h-10 min-w-[180px] px-3 text-sm ${inputSurfaceClass}`}
                   >
                     <option value="lokasi_bayar">Lokasi Bayar</option>
                     <option value="lokasi_registrasi">Lokasi Registrasi</option>
@@ -3551,13 +3541,15 @@ export const SetoranRekapPage = () => {
           </div>
         )}
 
-        <div className={`grid grid-cols-[200px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${sideLabelClass}`}>Wilayah</div>
-          <div className="px-2 py-1.5">
+        <div className={`grid grid-cols-[200px_1fr] border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-200'}`}>
+          <div className={`border-r px-4 py-2.5 text-xs font-semibold ${sideLabelClass}`}>Wilayah</div>
+          <div className="px-4 py-2.5">
             <select
+            aria-label="UPT"
               value={selectedUptId}
               onChange={(event) => setSelectedUptId(event.target.value)}
-              className={`h-6 min-w-[450px] px-1 border rounded-sm ${inputSurfaceClass}`}
+              disabled
+              className={`h-10 min-w-[450px] px-3 text-sm disabled:cursor-not-allowed disabled:opacity-70 ${inputSurfaceClass}`}
               title={selectedUptLabel}
             >
               <option value="">UPTD Pengelolaan Pendapatan Daerah Halmahera Barat</option>
@@ -3570,13 +3562,14 @@ export const SetoranRekapPage = () => {
           </div>
         </div>
 
-        <div className={`grid grid-cols-[200px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${sideLabelClass}`}>Mengetahui</div>
-          <div className="px-2 py-1.5">
+        <div className={`grid grid-cols-[200px_1fr] border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-200'}`}>
+          <div className={`border-r px-4 py-2.5 text-xs font-semibold ${sideLabelClass}`}>Mengetahui</div>
+          <div className="px-4 py-2.5">
             <select
+            aria-label="Mengetahui"
               value={selectedMengetahui}
               onChange={(event) => setSelectedMengetahui(event.target.value)}
-              className={`h-6 min-w-[180px] px-1 border rounded-sm ${inputSurfaceClass}`}
+              className={`h-10 min-w-[220px] px-3 text-sm ${inputSurfaceClass}`}
             >
               {mengetahuiOptions.map((item) => (
                 <option key={`mengetahui-${item.value || 'empty'}`} value={item.value}>
@@ -3587,13 +3580,14 @@ export const SetoranRekapPage = () => {
           </div>
         </div>
 
-        <div className={`grid grid-cols-[200px_1fr] text-xs border-y ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${sideLabelClass}`}>Bendahara</div>
-          <div className="px-2 py-1.5">
+        <div className={`grid grid-cols-[200px_1fr] border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-200'}`}>
+          <div className={`border-r px-4 py-2.5 text-xs font-semibold ${sideLabelClass}`}>Bendahara</div>
+          <div className="px-4 py-2.5">
             <select
+            aria-label="Bendahara"
               value={selectedBendahara}
               onChange={(event) => setSelectedBendahara(event.target.value)}
-              className={`h-6 min-w-[120px] px-1 border rounded-sm ${inputSurfaceClass}`}
+              className={`h-10 min-w-[180px] px-3 text-sm ${inputSurfaceClass}`}
             >
               {bendaharaOptions.map((item) => (
                 <option key={`bendahara-${item.idbend || item.value || 'empty'}`} value={item.value}>
@@ -3604,20 +3598,24 @@ export const SetoranRekapPage = () => {
           </div>
         </div>
 
-        <div className="flex justify-end items-center gap-2 px-2 py-2">
+        <div className={`flex items-center justify-end gap-2 border-t px-4 py-3 ${isDarkMode ? 'border-slate-700' : 'border-gray-200'}`}>
+          {laporanPeriode === 'harian' && (
+            <select
+            aria-label="Ukuran kertas"
+              value={paperSize}
+              onChange={(event) => setPaperSize(event.target.value)}
+              className={`h-10 w-[92px] px-3 text-sm ${inputSurfaceClass}`}
+            >
+              <option value="A4">A4</option>
+              <option value="Letter">Letter</option>
+              <option value="Legal">Legal</option>
+            </select>
+          )}
           <select
-            value={paperSize}
-            onChange={(event) => setPaperSize(event.target.value)}
-            className={`h-6 w-[66px] px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
-          >
-            <option value="A4">A4</option>
-            <option value="Letter">Letter</option>
-            <option value="Legal">Legal</option>
-          </select>
-          <select
+            aria-label="Format cetak"
             value={reportFormat}
             onChange={(event) => setReportFormat(event.target.value)}
-            className={`h-6 w-[56px] px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
+            className={`h-10 w-[112px] px-3 text-sm ${inputSurfaceClass}`}
           >
             <option value="pdf">pdf</option>
             <option value="xlsx">xlsx</option>
@@ -3626,9 +3624,9 @@ export const SetoranRekapPage = () => {
             type="button"
             onClick={() => void handleCetakData()}
             disabled={reportLoading}
-            className={`inline-flex h-6 min-w-[116px] items-center justify-center gap-2 px-3 rounded-md border text-[11px] font-bold tracking-[0.16em] ${isDarkMode
-                ? 'bg-slate-700 border-slate-500 text-slate-100'
-                : 'bg-gradient-to-b from-white to-gray-200 border-gray-400 text-gray-700'
+            className={`inline-flex min-h-10 min-w-[170px] items-center justify-center gap-2 rounded-md px-8 py-2 text-xs font-bold tracking-widest text-white shadow-lg transition ${isDarkMode
+                ? 'bg-green-600 hover:bg-green-500'
+                : 'bg-green-600 hover:bg-green-700'
               } ${reportLoading ? 'cursor-wait opacity-75' : ''}`}
           >
             {reportLoading && (

@@ -1,18 +1,28 @@
 from datetime import datetime
-from typing import Optional
+from typing import Annotated, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
+
+KduptValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^(?:.{1,11}|[0-9]\.[0-9]{2}\.[0-9]{2}\.[0-9]{2}\.(?:[0-9]{2}\.|[0-9]{4}))$"),
+]
+NmuptValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+]
+AkrouptValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50),
+]
 
 
 class MasterUptCreate(BaseModel):
-    kdupt: str
-    nmupt: str
+    kdupt: KduptValue
+    nmupt: NmuptValue
     upt_type: str
     idparent: Optional[int] = None
     kdlevel: Optional[str] = None
-    akroupt: Optional[str] = None
-    alamat: Optional[str] = None
-    telepon: Optional[str] = None
+    akroupt: AkrouptValue
+    alamat: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
+    telepon: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     idbank: Optional[int] = None
     idkabkota: Optional[int] = None
     kepala: Optional[int] = None
@@ -25,14 +35,14 @@ class MasterUptCreate(BaseModel):
 
 
 class MasterUptUpdate(BaseModel):
-    kdupt: Optional[str] = None
-    nmupt: Optional[str] = None
+    kdupt: KduptValue | None = None
+    nmupt: NmuptValue | None = None
     upt_type: Optional[str] = None
     idparent: Optional[int] = None
     kdlevel: Optional[str] = None
-    akroupt: Optional[str] = None
-    alamat: Optional[str] = None
-    telepon: Optional[str] = None
+    akroupt: AkrouptValue | None = None
+    alamat: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
+    telepon: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     idbank: Optional[int] = None
     idkabkota: Optional[int] = None
     kepala: Optional[int] = None

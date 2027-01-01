@@ -1,126 +1,78 @@
-from fastapi import APIRouter, Depends, HTTPException, status, File, Form, UploadFile
-from typing import Optional
-from datetime import datetime
-from sqlalchemy.orm import Session
-from app.core.database import SqlServerSessionLocal
-from app.infrastructure.repositories.sqlserver.penagihan_repository_impl import PenagihanRepositoryImpl
-from app.usecases.sqlserver.penagihan_usecase import PenagihanUseCase
-from app.schemas.sqlserver.penagihan_schema import PenagihanDetailResponse
-from app.core.api_key import verify_api_key
+from datetime import date
+from typing import Literal
 
-router = APIRouter(
-    prefix="/api/v1/penagihan",
-    tags=["Penagihan"],
-    dependencies=[Depends(verify_api_key)]
-)
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict, Field
 
-def get_sqlserver_db():
-    db = SqlServerSessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+from app.core.access_policy import is_superadmin, permits
+from app.infrastructure.repositories.penagihan_repository_impl import PenagihanRepositoryImpl
+from app.interfaces.api.appuser import get_current_appuser
+from app.interfaces.api.hitung_tarif import get_db
+from app.interfaces.api.transaction_dependencies import detail_errors, get_current_group
+from app.usecases.penagihan_usecase import PenagihanUsecase
 
-def get_usecase(db: Session = Depends(get_sqlserver_db)):
-    repo = PenagihanRepositoryImpl(db)
-    return PenagihanUseCase(repo)
+router = APIRouter(prefix="/api/v1/transaksi-penagihan", tags=["Penagihan"],
+                   dependencies=[Depends(detail_errors)])
 
-@router.get("/petugas/{petugas}", response_model=list[PenagihanDetailResponse])
-def get_penagihan_by_petugas(
-    petugas: str, 
-    is_not_processed: bool = False,
-    start_date: datetime | None = None,
-    end_date: datetime | None = None,
-    uc: PenagihanUseCase = Depends(get_usecase)
-):
-    return uc.get_by_petugas(petugas, is_not_processed, start_date, end_date)
 
-@router.get("/petugas/{petugas}/ids", response_model=list[int])
-def get_penagihan_ids_by_petugas(
-    petugas: str,
-    uc: PenagihanUseCase = Depends(get_usecase)
-):
-    """
-    Returns only the PenagihanIDs for a specific petugas.
-    Used for local database synchronization/cleanup of deleted records.
-    """
-    return uc.get_all_ids_by_petugas(petugas)
+class Surat(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    nomor: str = Field(min_length=1, max_length=50)
+    tanggal: date
+    jenis: Literal["P", "T"]
+    nourut: int = Field(ge=1, le=99)
 
-@router.get("/reward/summary/{petugas_id}")
-def get_reward_summary(
-    petugas_id: str,
-    start_date: datetime | None = None,
-    end_date: datetime | None = None,
-    uc: PenagihanUseCase = Depends(get_usecase)
-):
-    """
-    Calculate reward points for a specific petugas based on entries in the Penagihan table.
 
-    Response: 
-    - unpaid_reward: Rewards where TglReward is fillled but TglPaid is empty.
-    - paid_reward: Rewards where both TglReward and TglPaid are filled.
-    - data: List of rewards data ordered by date.
-    """
-    return uc.get_reward_summary(petugas_id, start_date, end_date)
+def get_usecase(user=Depends(get_current_appuser), db=Depends(get_db)):
+    today = date.today()
+    repo = PenagihanRepositoryImpl(db, user.idupt, is_superadmin(user.kdgroup), today)
+    return PenagihanUsecase(repo, today)
 
-@router.get("/{penagihan_id}", response_model=PenagihanDetailResponse)
-def get_penagihan_by_id(
-    penagihan_id: int,
-    uc: PenagihanUseCase = Depends(get_usecase)
-):
-    res = uc.get_by_id(penagihan_id)
-    if not res:
-        raise HTTPException(status_code=404, detail="Penagihan not found")
-    return res
 
-@router.get("/{penagihan_id}/check-lock")
-def check_penagihan_lock(
-    penagihan_id: int,
-    uc: PenagihanUseCase = Depends(get_usecase)
-):
-    """
-    Validates whether a penagihan record is still allowed to be updated.
-    Returns is_locked=True (with a reason) when:
-      - Penagihan.Status == '06', OR
-      - TglReward is not null
-    """
-    result = uc.check_is_locked(penagihan_id)
-    
+@router.get("/")
+def listing(field: Literal["nopol", "lama", "pemilik", "alamat", "skp", "penetapan", "tempo"] = "nopol",
+            value: str = "", page: int = Query(1, ge=1), limit: int = Query(20, ge=1, le=200),
+            exact: bool = False, usecase: PenagihanUsecase = Depends(get_usecase), user=Depends(get_current_appuser)):
+    result = usecase.search(field, value, page, limit, exact)
+    return {**result, "canPrint": permits(user.kdgroup, "GET", router.prefix + "/laporan")}
+
+
+@router.get("/pegawai")
+def employees(usecase: PenagihanUsecase = Depends(get_usecase)):
+    return usecase.employees()
+
+
+@router.get("/laporan")
+def report(month: date, usecase: PenagihanUsecase = Depends(get_usecase)):
+    return usecase.report(month)
+
+
+@router.get("/{key}")
+def detail(key: int, usecase: PenagihanUsecase = Depends(get_usecase), user=Depends(get_current_appuser),
+           group=Depends(get_current_group)):
+    path = f"{router.prefix}/{key}/surat"
     return {
-        "penagihan_id": penagihan_id,
-        "found": result["found"],
-        "is_locked": result["is_locked"],
-        "reason": result["reason"]
+        **usecase.detail(key),
+        "create": group.stinsert == "Y" and permits(user.kdgroup, "POST", path),
+        "edit": group.stupdate == "Y" and permits(user.kdgroup, "PUT", path),
+        "delete": group.stdelete == "Y" and permits(user.kdgroup, "DELETE", path),
+        "canPrint": permits(user.kdgroup, "GET", router.prefix + "/pegawai"),
     }
 
-@router.patch("/{penagihan_id}")
-async def update_penagihan(
-    penagihan_id: int,
-    user_upd: Optional[str] = Form(None),
-    date_upd: datetime = Form(...),
-    dokumen: Optional[UploadFile] = File(None),
-    ekstensi: Optional[str] = Form(None),
-    status_id: Optional[str] = Form(None),
-    tgl_status: Optional[datetime] = Form(None),
-    koordinat: Optional[str] = Form(None),
-    uc: PenagihanUseCase = Depends(get_usecase)
-):
-    dokumen_bytes = await dokumen.read() if dokumen else None
-    
-    try:
-        success = uc.update_penagihan(
-            penagihan_id=penagihan_id,
-            user_upd=user_upd,
-            date_upd=date_upd,
-            dokumen=dokumen_bytes,
-            ekstensi=ekstensi,
-            status_id=status_id,
-            tgl_status=tgl_status,
-            koordinat=koordinat,
-        )
-        if not success:
-            raise HTTPException(status_code=404, detail=f"Penagihan with ID {penagihan_id} not found or no changes were made")
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    
-    return {"message": "Penagihan updated successfully"}
+
+@router.post("/{key}/surat")
+def create(key: int, payload: Surat,
+           usecase: PenagihanUsecase = Depends(get_usecase), user=Depends(get_current_appuser)):
+    return usecase.save(key, None, payload.model_dump(), user.userid)
+
+
+@router.put("/{key}/surat/{letter_id}")
+def update(key: int, letter_id: int, payload: Surat,
+           usecase: PenagihanUsecase = Depends(get_usecase), user=Depends(get_current_appuser)):
+    return usecase.save(key, letter_id, payload.model_dump(), user.userid)
+
+
+@router.delete("/{key}/surat/{letter_id}")
+def delete(key: int, letter_id: int,
+           usecase: PenagihanUsecase = Depends(get_usecase), user=Depends(get_current_appuser)):
+    return usecase.save(key, letter_id, None, user.userid)

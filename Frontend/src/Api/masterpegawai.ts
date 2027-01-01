@@ -1,3 +1,4 @@
+import { unwrapListResponse } from './listResponse'
 import { apiFetchJson, joinUrl } from './http'
 import { buildAuthorizationHeaderValue } from './auth'
 import { apiV1Url } from './api'
@@ -52,16 +53,30 @@ const buildQueryString = (params?: MasterPegawaiListParams) => {
   return encoded ? `?${encoded}` : ''
 }
 
+export type MasterPegawaiDropdownResponse = {
+  total: number
+  items: MasterPegawaiRead[]
+}
+
 export const masterPegawaiApi = {
   list: async (
     auth: AppAuth,
     params?: MasterPegawaiListParams,
     options?: { signal?: AbortSignal },
   ): Promise<MasterPegawaiRead[]> =>
-    await apiFetchJson<MasterPegawaiRead[]>(`${MASTERPEGAWAI_COLLECTION_URL}${buildQueryString(params)}`, {
+    unwrapListResponse<MasterPegawaiRead>(await apiFetchJson<unknown>(`${MASTERPEGAWAI_COLLECTION_URL}${buildQueryString(params)}`, {
       headers: withAuthHeaders(auth),
       signal: options?.signal,
-    }),
+    })),
+  dropdown: async (
+    auth: AppAuth,
+    params?: MasterPegawaiListParams,
+    options?: { signal?: AbortSignal },
+  ): Promise<MasterPegawaiRead[]> =>
+    apiFetchJson<MasterPegawaiDropdownResponse>(`${MASTERPEGAWAI_API_BASE_URL}/dropdown${buildQueryString(params)}`, {
+      headers: withAuthHeaders(auth),
+      signal: options?.signal,
+    }).then((response) => response.items ?? []),
   getById: async (
     auth: AppAuth,
     idpegawai: number | string,

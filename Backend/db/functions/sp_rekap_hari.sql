@@ -147,7 +147,7 @@ BEGIN
         coalesce(tar_mr.nmmerk, mr.nmmerk, '')::varchar AS merk,
         coalesce(tar_md.model, md.model, '')::varchar AS model
     FROM transpembayaran sp
-    LEFT JOIN report_penetapanomzet_cache op ON sp.nokohir = op.nokohir AND sp.idkohir = op.idkohir
+    LEFT JOIN vw_penetapanomzet op ON sp.nokohir = op.nokohir AND sp.idkohir = op.idkohir
     LEFT JOIN masterjnspendapatan j ON j.kdrek = op.koderek
     LEFT JOIN masterjnspendapatan jh ON j.parentid = jh.idjnsd
     LEFT JOIN temp_rh_pd dtl ON sp.nokohir = dtl.nokohir
@@ -155,13 +155,14 @@ BEGIN
     LEFT JOIN LATERAL (
         SELECT mt.*
         FROM mastertarif mt
+        LEFT JOIN jnstarif jt ON jt.kdjnstarif = mt.kdjnstarif
         WHERE mt.tipe = w.tipe
           AND mt.thnbuat = w.tahunbuat
           AND (w.idmerk IS NULL OR w.idmerk = 0 OR mt.idmerk = w.idmerk)
           AND (
               w.jnskendid IS NULL
               OR btrim(w.jnskendid::text) = ''
-              OR mt.kdjnstarif = public.rep(w.jnskendid)
+              OR jt.jnskendid = w.jnskendid
           )
         ORDER BY
             CASE WHEN mt.idmerk = w.idmerk THEN 0 ELSE 1 END,
@@ -180,7 +181,7 @@ BEGIN
       AND sp.idbend IN (SELECT idbend FROM temp_rh_bn)
       AND sp.nokohir NOT IN (
           SELECT p.nokohir
-          FROM report_penetapanomzet_cache p
+          FROM vw_penetapanomzet p
           LEFT JOIN transdatakohir n ON p.idkohir = n.idkohir
           LEFT JOIN transpembayaran s ON p.nokohir = s.nokohir
           WHERE n.ntpd IS NULL
@@ -227,7 +228,7 @@ BEGIN
         coalesce(tar_mr.nmmerk, mr.nmmerk, '')::varchar AS merk,
         coalesce(tar_md.model, md.model, '')::varchar AS model
     FROM transpembayaran sp
-    LEFT JOIN report_penetapanomzet_cache op ON sp.nokohir = op.nokohir AND sp.idkohir = op.idkohir
+    LEFT JOIN vw_penetapanomzet op ON sp.nokohir = op.nokohir AND sp.idkohir = op.idkohir
     LEFT JOIN masterjnspendapatan j ON op.idjnsd = j.idjnsd
     LEFT JOIN masterjnspendapatan jd ON j.rekeningdenda = jd.idjnsd::varchar
     LEFT JOIN masterjnspendapatan jh ON jd.parentid = jh.idjnsd
@@ -236,13 +237,14 @@ BEGIN
     LEFT JOIN LATERAL (
         SELECT mt.*
         FROM mastertarif mt
+        LEFT JOIN jnstarif jt ON jt.kdjnstarif = mt.kdjnstarif
         WHERE mt.tipe = w.tipe
           AND mt.thnbuat = w.tahunbuat
           AND (w.idmerk IS NULL OR w.idmerk = 0 OR mt.idmerk = w.idmerk)
           AND (
               w.jnskendid IS NULL
               OR btrim(w.jnskendid::text) = ''
-              OR mt.kdjnstarif = public.rep(w.jnskendid)
+              OR jt.jnskendid = w.jnskendid
           )
         ORDER BY
             CASE WHEN mt.idmerk = w.idmerk THEN 0 ELSE 1 END,
@@ -263,7 +265,7 @@ BEGIN
       AND sp.jmlbayardenda > 0
       AND sp.nokohir NOT IN (
           SELECT p.nokohir
-          FROM report_penetapanomzet_cache p
+          FROM vw_penetapanomzet p
           LEFT JOIN transdatakohir n ON p.idkohir = n.idkohir
           LEFT JOIN transpembayaran s ON p.nokohir = s.nokohir
           WHERE n.ntpd IS NULL
@@ -310,18 +312,6 @@ BEGIN
 
     UPDATE temp_rh_tpa
     SET obn = public.vnp(obn) || CASE WHEN obn LIKE '%lama' THEN ' nopol lama' ELSE '' END;
-
-    UPDATE temp_rh_tpa t
-    SET
-        namabadan = COALESCE(o.namabadan, t.namabadan),
-        vwau = COALESCE(o.vwau, t.vwau),
-        model = COALESCE(o.model, t.model)
-    FROM public.report_rekap_hari_override o
-    WHERE o.report_date = p_harini::date
-      AND o.notice = t.notice
-      AND o.skp = t.skp
-      AND o.obn = t.obn
-      AND o.jph = t.jph;
 
     CREATE TEMP TABLE temp_rh_pkb ON COMMIT DROP AS
     SELECT coalesce(d.ini, 0)::numeric AS denda, p.*

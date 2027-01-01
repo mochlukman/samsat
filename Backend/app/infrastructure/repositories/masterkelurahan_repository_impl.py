@@ -1,6 +1,8 @@
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.infrastructure.repositories.master_checks import check_area_status
+from app.infrastructure.orm.models import MasterRw
 from app.domain.entities.masterkelurahan import MasterKelurahan
 from app.domain.repositories.masterkelurahan_repository import MasterKelurahanRepository
 from app.infrastructure.orm.models import MasterKelurahan as MasterKelurahanModel
@@ -62,6 +64,8 @@ class MasterKelurahanRepositoryImpl(MasterKelurahanRepository):
         if not db_master_kelurahan:
             return None
 
+        check_area_status(self.db, db_master_kelurahan, master_kelurahan.status, idkelurahan, MasterRw.idkelurahan)
+
         for key, value in master_kelurahan.__dict__.items():
             if key == "idkelurahan":
                 continue
@@ -79,3 +83,10 @@ class MasterKelurahanRepositoryImpl(MasterKelurahanRepository):
         self.db.delete(db_master_kelurahan)
         self.db.commit()
         return True
+
+    def get_by_nmkelurahan(self, nmkelurahan: str):
+        return (
+            self.db.query(MasterKelurahanModel)
+            .filter(MasterKelurahanModel.nmkelurahan.ilike(f"{nmkelurahan}"))
+            .first()
+        )

@@ -366,7 +366,7 @@ export const SetupModelPage = () => {
     return Array.from({ length: maxVisible }, (_, idx) => start + idx)
   }, [currentPage, totalPages])
 
-  const subtitleContent = `Manajemen data ${title} aktif`
+  const subtitleContent = `Kelola ${title} dan statusnya`
   const isEditing = editingId !== null
 
   const loadData = async () => {
@@ -428,6 +428,9 @@ export const SetupModelPage = () => {
     setIsSubmitting(true)
     setSubmitError(null)
     try {
+      if (formState.modelid.trim()[0] !== formState.katid || formState.kdranmor[0] !== formState.katid) {
+        throw new Error('Awalan kode model dan klasifikasi harus sesuai kategori kendaraan.')
+      }
       if (isEditing && editingId) {
         const payload = {
           model: formState.model,
@@ -464,7 +467,7 @@ export const SetupModelPage = () => {
     return (
       <div className="space-y-6">
         <SectionCard
-          title={`Input Data ${title}`}
+          title={`${isEditing ? 'Edit' : 'Tambah'} ${title}`}
           subtitle={isEditing ? 'Perbarui data yang dipilih' : 'Formulir entri data baru'}
           isDarkMode={isDarkMode}
         >
@@ -476,6 +479,7 @@ export const SetupModelPage = () => {
                 </label>
                 <input
                   type="text"
+                  required minLength={3} maxLength={3}
                   value={formState.modelid}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, modelid: event.target.value }))
@@ -495,6 +499,7 @@ export const SetupModelPage = () => {
                 </label>
                 <input
                   type="text"
+                  required maxLength={30}
                   value={formState.model}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, model: event.target.value }))
@@ -512,6 +517,7 @@ export const SetupModelPage = () => {
                   Jenis
                 </label>
                 <select
+                  required
                   value={formState.kdranmor}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, kdranmor: event.target.value }))
@@ -535,6 +541,7 @@ export const SetupModelPage = () => {
                   Klasifikasi
                 </label>
                 <select
+                  required
                   value={formState.katid}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, katid: event.target.value }))
@@ -588,6 +595,7 @@ export const SetupModelPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => setSearchField(event.target.value)}
             className={`search-param-select px-3 py-2 w-full sm:w-48 border rounded-md text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -609,7 +617,8 @@ export const SetupModelPage = () => {
             />
             <input
               type="text"
-              placeholder={`Cari data ${title}...`}
+              aria-label={`Cari ${title}`}
+              placeholder={`Cari ${title}...`}
               value={searchQuery}
               onChange={(event) => {
                 setSearchQuery(event.target.value)
@@ -623,6 +632,7 @@ export const SetupModelPage = () => {
             />
           </div>
           <button
+            aria-label="Filter"
             className={`p-2 border rounded-md ${
               isDarkMode ? 'border-slate-600' : 'border-gray-300'
             }`}
@@ -670,6 +680,7 @@ export const SetupModelPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value))
@@ -801,7 +812,7 @@ export const SetupModelPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -825,7 +836,7 @@ export const SetupModelPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

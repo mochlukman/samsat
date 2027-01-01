@@ -1,7 +1,10 @@
 from abc import ABC, abstractmethod
+from datetime import date
 from typing import Optional
 
 from app.schemas.ketetapan_schema import (
+    CalculateAssessmentDendaResponse,
+    CalculateDendaResponse,
     KetetapanDetailDTO,
     KetetapanListItemDTO,
     PaginatedResponse,
@@ -23,14 +26,36 @@ class KetetapanRepository(ABC):
         tgljatuhtempo: Optional[str] = None,
         is_match: bool = False,
         page: int = 1,
-        limit: int = 10,
+        limit: int = 30,
+        kode_wilayah: Optional[str] = None,
+        tglproses_awal: Optional[date] = None,
+        tglproses_akhir: Optional[date] = None,
+        kdgroup: Optional[str] = None,
     ) -> PaginatedResponse[KetetapanListItemDTO]:
         pass
 
     @abstractmethod
     def get_ketetapan_detail(
-        self, idpenetapan: int
+        self, idpenetapan: int, *, kdgroup: str | None = None,
     ) -> Optional[KetetapanDetailDTO]:
+        pass
+
+    @abstractmethod
+    def calculate_denda_pkb(
+        self, idpenetapan: int, tgl_hitung: date
+    ) -> CalculateDendaResponse:
+        pass
+
+    @abstractmethod
+    def calculate_denda_swd(
+        self, idpenetapan: int, tgl_hitung: date
+    ) -> CalculateDendaResponse:
+        pass
+
+    @abstractmethod
+    def calculate_denda(
+        self, idpenetapan: int, tgl_hitung: date, *, kdgroup: str | None = None,
+    ) -> CalculateAssessmentDendaResponse:
         pass
 
     @abstractmethod
@@ -41,6 +66,25 @@ class KetetapanRepository(ABC):
         tgldenda,
         keterangan=None,
         current_user: str = "",
+        *,
+        kenaikan=None,
+        jmlkurangbayar=None,
+        penagih=None,
+    ) -> UpdateDendaResponse:
+        pass
+
+    @abstractmethod
+    def update_denda_pkb(
+        self,
+        idpenetapan: int,
+        denda,
+        tgldenda,
+        keterangan=None,
+        current_user: str = "",
+        *,
+        kenaikan=None,
+        jmlkurangbayar=None,
+        penagih=None,
     ) -> UpdateDendaResponse:
         pass
 

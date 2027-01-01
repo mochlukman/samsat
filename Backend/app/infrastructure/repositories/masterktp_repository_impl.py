@@ -1,4 +1,5 @@
-from sqlalchemy import or_
+from fastapi import HTTPException
+from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 
 from app.domain.entities.masterktp import MasterKtp
@@ -8,11 +9,18 @@ from app.infrastructure.orm.models import MasterKtp as MasterKtpModel
 
 class MasterKtpRepositoryImpl(MasterKtpRepository):
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, region: int | None = None):
         self.db = db
+        self.region = region
+
+    def _query(self):
+        query = self.db.query(MasterKtpModel)
+        if self.region is not None:
+            query = query.filter(MasterKtpModel.idkabkokta == self.region)
+        return query
 
     def get_all(self):
-        return self.db.query(MasterKtpModel).order_by(MasterKtpModel.idktp.asc()).all()
+        return self._query().order_by(MasterKtpModel.idktp.asc()).all()
 
     def get_paginated(
         self,
@@ -21,7 +29,7 @@ class MasterKtpRepositoryImpl(MasterKtpRepository):
         limit: int = 20,
         search: str | None = None,
     ):
-        query = self.db.query(MasterKtpModel)
+        query = self._query()
 
         if search:
             search = search.strip()
@@ -40,9 +48,11 @@ class MasterKtpRepositoryImpl(MasterKtpRepository):
         return total, items
 
     def get_by_id(self, idktp: int):
-        return self.db.query(MasterKtpModel).filter(MasterKtpModel.idktp == idktp).first()
+        return self._query().filter(MasterKtpModel.idktp == idktp).first()
 
     def create(self, master_ktp: MasterKtp):
+        if self.region is not None and master_ktp.idkabkokta != self.region:
+            raise HTTPException(403, "Wilayah KTP tidak sesuai.")
         db_master_ktp = MasterKtpModel(**master_ktp.__dict__)
         self.db.add(db_master_ktp)
         self.db.commit()
@@ -54,6 +64,8 @@ class MasterKtpRepositoryImpl(MasterKtpRepository):
         if not db_master_ktp:
             return None
 
+        if self.region is not None and master_ktp.idkabkokta not in (None, self.region):
+            raise HTTPException(403, "Wilayah KTP tidak sesuai.")
         for key, value in master_ktp.__dict__.items():
             if key == "idktp":
                 continue
@@ -73,4 +85,4 @@ class MasterKtpRepositoryImpl(MasterKtpRepository):
         return True
 
     def get_by_nik(self, nik: str):
-        return self.db.query(MasterKtpModel).filter(MasterKtpModel.nik == nik).first()
+        return self._query().filter(MasterKtpModel.nik == nik).first()

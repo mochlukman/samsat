@@ -16,6 +16,18 @@ class MasterPegawaiRepository(ABC):
         pass
 
     @abstractmethod
+    def get_paginated(
+        self,
+        *,
+        page: int = 1,
+        limit: int = 20,
+        search: str | None = None,
+        idupt: int | None = None,
+        status: str | None = None,
+    ):
+        pass
+
+    @abstractmethod
     def get_by_id(self, idpegawai: int) -> Optional[MasterPegawai]:
         pass
 

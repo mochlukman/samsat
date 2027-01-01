@@ -194,6 +194,7 @@ export const SetupRunningTextPage = () => {
                 <label className="block text-xs font-bold uppercase text-gray-500 mb-1">Teks</label>
                 <div className="relative">
                   <textarea
+                    maxLength={200}
                     value={formState.datateks}
                     onChange={(event) =>
                       setFormState((prev) => ({ ...prev, datateks: event.target.value }))

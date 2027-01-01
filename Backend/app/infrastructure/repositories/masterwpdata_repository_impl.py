@@ -1,4 +1,3 @@
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.domain.entities.masterwpdata import MasterWpData
@@ -10,10 +9,6 @@ class MasterWpDataRepositoryImpl(MasterWpDataRepository):
 
     def __init__(self, db: Session):
         self.db = db
-
-    def _get_next_idwpdata(self) -> int:
-        latest_id = self.db.query(func.max(MasterWpDataModel.idwpdata)).scalar()
-        return (latest_id or 0) + 1
 
     def get_all(self):
         return (
@@ -30,11 +25,7 @@ class MasterWpDataRepositoryImpl(MasterWpDataRepository):
         )
 
     def create(self, master_wpdata: MasterWpData):
-        payload = dict(master_wpdata.__dict__)
-        if payload.get("idwpdata") is None:
-            payload["idwpdata"] = self._get_next_idwpdata()
-
-        db_master_wpdata = MasterWpDataModel(**payload)
+        db_master_wpdata = MasterWpDataModel(**master_wpdata.__dict__)
         self.db.add(db_master_wpdata)
         self.db.commit()
         self.db.refresh(db_master_wpdata)
@@ -54,6 +45,14 @@ class MasterWpDataRepositoryImpl(MasterWpDataRepository):
         self.db.commit()
         self.db.refresh(db_master_wpdata)
         return db_master_wpdata
+
+    def get_first_by_idwp(self, idwp: int):
+        return (
+            self.db.query(MasterWpDataModel)
+            .filter(MasterWpDataModel.idwp == idwp)
+            .order_by(MasterWpDataModel.idwpdata.asc())
+            .first()
+        )
 
     def delete(self, idwpdata: int):
         db_master_wpdata = self.get_by_id(idwpdata)

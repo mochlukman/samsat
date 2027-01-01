@@ -81,9 +81,9 @@ export const FormMutasiMasukPencarianDataDalamProv = () => {
         </button>
         <div className="text-right">
           <div className={`text-base font-bold ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>
-            Pencarian Kendaraan Mutasi Masuk (Dalam Prov)
+            Mutasi masuk dalam provinsi
           </div>
-          <div className="text-xs text-slate-500">Cari kendaraan berdasarkan nomor polisi (objekbadanno).</div>
+          <div className="text-sm text-slate-500">Cari kendaraan berdasarkan nomor polisi.</div>
         </div>
       </div>
 
@@ -94,13 +94,14 @@ export const FormMutasiMasukPencarianDataDalamProv = () => {
       >
         <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
           <div>
-            <label className={labelClass}>Nomor Polisi</label>
+            <label className={labelClass} htmlFor="mutasi-plate">Nomor polisi</label>
             <div className="relative">
               <Search
                 size={18}
                 className={`absolute left-3 top-1/2 -translate-y-1/2 ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}
               />
               <input
+                id="mutasi-plate"
                 value={nopol}
                 onChange={(e) => setNopol(e.target.value)}
                 className={`${inputClass} pl-10`}

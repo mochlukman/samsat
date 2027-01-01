@@ -39,3 +39,7 @@ class MasterKelurahanRepository(ABC):
     @abstractmethod
     def delete(self, idkelurahan: int) -> bool:
         pass
+
+    @abstractmethod
+    def get_by_nmkelurahan(self, nmkelurahan: str) -> MasterKelurahan:
+        pass

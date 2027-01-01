@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Shield, X } from 'lucide-react'
+import { ServiceDialog } from '../../../shared/ui/ServiceDialog'
 import { getInfoPemdaValue, INFOPEMDA_READY_EVENT } from '../../../Api/infopemda'
+import { REGION_NAME } from '../../../shared/config'
 
 type InfoItem = {
   label: string
@@ -38,7 +40,7 @@ export const VehicleInfoModal = ({
   infoRight,
   onClose,
 }: VehicleInfoModalProps) => {
-  const [pemdaName, setPemdaName] = useState('PEMERINTAH PROVINSI MALUKU UTARA')
+  const [pemdaName, setPemdaName] = useState(`PEMERINTAH PROVINSI ${REGION_NAME}`)
 
   useEffect(() => {
     const resolvePemdaName = () => {
@@ -54,9 +56,9 @@ export const VehicleInfoModal = ({
   }, [])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-10 bg-black/40 backdrop-blur-sm">
+    <ServiceDialog wide title="Informasi kendaraan dan pajak" onClose={onClose}>
       <div
-        className={`relative w-full max-w-5xl rounded-2xl border shadow-2xl ${
+        className={`relative max-h-[90dvh] overflow-y-auto w-full max-w-5xl rounded-2xl border shadow-2xl ${
           isDarkMode ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'
         }`}
       >
@@ -72,7 +74,7 @@ export const VehicleInfoModal = ({
           <X size={18} />
         </button>
 
-        <div className="p-8 md:p-10">
+        <div className="p-5 sm:p-8 lg:p-10">
           <div className="flex flex-col items-center text-center gap-4">
             <div className="w-16 h-16 rounded-full border-2 border-blue-600 flex items-center justify-center">
               <Shield size={28} className="text-blue-600" />
@@ -90,12 +92,12 @@ export const VehicleInfoModal = ({
             </p>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-8 text-left">
+          <div className="mt-10 grid grid-cols-1 lg:grid-cols-2 gap-8 text-left">
             <div className="space-y-3">
               {infoLeft.map((item) => (
                 <div
                   key={item.label}
-                  className="grid grid-cols-[200px_1fr] gap-4 text-sm"
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 break-words text-sm"
                 >
                   <div className="font-bold text-slate-700 dark:text-slate-200">
                     {item.label}
@@ -114,7 +116,7 @@ export const VehicleInfoModal = ({
               {infoRight.map((item) => (
                 <div
                   key={item.label}
-                  className="grid grid-cols-[200px_1fr] gap-4 text-sm"
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 break-words text-sm"
                 >
                   <div className="font-bold text-slate-700 dark:text-slate-200">
                     {item.label}
@@ -132,6 +134,6 @@ export const VehicleInfoModal = ({
           </div>
         </div>
       </div>
-    </div>
+    </ServiceDialog>
   )
 }

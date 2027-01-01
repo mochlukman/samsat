@@ -1,12 +1,12 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 
 class JnsTarifCreate(BaseModel):
-    kdjnstarif: str
-    nmjnstarif: str
+    kdjnstarif: Annotated[str, StringConstraints(strip_whitespace=True, max_length=3)]
+    nmjnstarif: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
     idupt: int
     jnskendid: Optional[str] = None
     idrekd: Optional[int] = None
@@ -16,7 +16,7 @@ class JnsTarifCreate(BaseModel):
 
 
 class JnsTarifUpdate(BaseModel):
-    nmjnstarif: Optional[str] = None
+    nmjnstarif: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
     idupt: Optional[int] = None
     jnskendid: Optional[str] = None
     idrekd: Optional[int] = None

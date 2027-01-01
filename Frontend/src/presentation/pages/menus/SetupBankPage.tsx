@@ -2,6 +2,7 @@ import { Edit, Filter, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { apiFetchJson, joinUrl } from '../../../Api/http'
+import { masterBankApi, MASTERBANK_API_BASE_URL } from '../../../Api/masterbank'
 import { SectionCard, SortableHeader } from '../../../shared/ui'
 import type { SortConfig } from '../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
@@ -32,8 +33,10 @@ type BankApiItem = {
   updated_by?: string | null
 }
 
+const fetchData = (signal?: AbortSignal) => masterBankApi.list({ signal })
+
 const title = 'Data Bank'
-const apiBaseUrl = 'http://127.0.0.1:8000/api/v1/masterbank/'
+const apiBaseUrl = `${MASTERBANK_API_BASE_URL}/`
 
 const fallbackConfig: ModuleConfig = {
   columns: [
@@ -107,6 +110,8 @@ export const SetupBankPage = () => {
   const [searchField, setSearchField] = useState('all')
   const [matchExact, setMatchExact] = useState(false)
   const [moduleConfig, setModuleConfig] = useState<ModuleConfig>(fallbackConfig)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
   const [apiItems, setApiItems] = useState<BankApiItem[]>([])
   const [editingId, setEditingId] = useState<number | null>(null)
   const [formState, setFormState] = useState<FormState>(() => buildFormState())
@@ -123,25 +128,26 @@ export const SetupBankPage = () => {
 
   useEffect(() => {
     let isMounted = true
-
+    const controller = new AbortController()
     const load = async () => {
       try {
-        const data = await apiFetchJson<BankApiItem[]>(apiBaseUrl)
+        const data = await fetchData(controller.signal)
         if (!isMounted) return
-        const normalized = normalizeApiConfig(data)
-        setModuleConfig(normalized ?? fallbackConfig)
-        setApiItems(Array.isArray(data) ? data : [])
-      } catch {
+        setModuleConfig(normalizeApiConfig(data) ?? fallbackConfig)
+        setApiItems(data)
+      } catch (error) {
         if (!isMounted) return
+        setLoadError(error instanceof Error ? error.message : 'Gagal memuat data bank.')
         setModuleConfig(fallbackConfig)
         setApiItems([])
+      } finally {
+        if (isMounted) setIsLoading(false)
       }
     }
-
     void load()
-
     return () => {
       isMounted = false
+      controller.abort()
     }
   }, [])
 
@@ -222,15 +228,18 @@ export const SetupBankPage = () => {
   const isEditing = editingId !== null
 
   const loadData = async () => {
+    setIsLoading(true)
+    setLoadError(null)
     setModuleConfig(fallbackConfig)
+    setApiItems([])
     try {
-      const data = await apiFetchJson<BankApiItem[]>(apiBaseUrl)
-      const normalized = normalizeApiConfig(data)
-      setModuleConfig(normalized ?? fallbackConfig)
-      setApiItems(Array.isArray(data) ? data : [])
-    } catch {
-      setModuleConfig(fallbackConfig)
-      setApiItems([])
+      const data = await fetchData()
+      setModuleConfig(normalizeApiConfig(data) ?? fallbackConfig)
+      setApiItems(data)
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Gagal memuat data bank.')
+    } finally {
+      setIsLoading(false)
     }
   }
 
@@ -307,18 +316,20 @@ export const SetupBankPage = () => {
     return (
       <div className="space-y-6">
         <SectionCard
-          title={`Input Data ${title}`}
+          title={isEditing ? 'Edit bank' : 'Tambah bank'}
           subtitle={isEditing ? 'Perbarui data yang dipilih' : 'Formulir entri data baru'}
           isDarkMode={isDarkMode}
         >
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-xs font-bold uppercase text-gray-500 mb-1">
+                <label htmlFor="bank-0" className="block text-sm font-semibold text-gray-500 mb-1">
                   Kode Bank
                 </label>
                 <input
+                  id="bank-0"
                   type="text"
+                  required maxLength={5}
                   value={formState.kodebank}
                   onChange={(event) =>
                     setFormState((prev) => ({
@@ -336,11 +347,13 @@ export const SetupBankPage = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase text-gray-500 mb-1">
+                <label htmlFor="bank-1" className="block text-sm font-semibold text-gray-500 mb-1">
                   Nama Bank
                 </label>
                 <input
+                  id="bank-1"
                   type="text"
+                  required maxLength={30}
                   value={formState.namabank}
                   onChange={(event) =>
                     setFormState((prev) => ({
@@ -357,11 +370,13 @@ export const SetupBankPage = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase text-gray-500 mb-1">
+                <label htmlFor="bank-2" className="block text-sm font-semibold text-gray-500 mb-1">
                   Akronim Bank
                 </label>
                 <input
+                  id="bank-2"
                   type="text"
+                  maxLength={20}
                   value={formState.akronimbank}
                   onChange={(event) =>
                     setFormState((prev) => ({
@@ -378,11 +393,13 @@ export const SetupBankPage = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase text-gray-500 mb-1">
+                <label htmlFor="bank-3" className="block text-sm font-semibold text-gray-500 mb-1">
                   Cabang
                 </label>
                 <input
+                  id="bank-3"
                   type="text"
+                  required maxLength={50}
                   value={formState.cabangbank}
                   onChange={(event) =>
                     setFormState((prev) => ({
@@ -399,11 +416,13 @@ export const SetupBankPage = () => {
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-xs font-bold uppercase text-gray-500 mb-1">
+                <label htmlFor="bank-4" className="block text-sm font-semibold text-gray-500 mb-1">
                   Alamat Bank
                 </label>
                 <input
+                  id="bank-4"
                   type="text"
+                  maxLength={5}
                   value={formState.alamatbank}
                   onChange={(event) =>
                     setFormState((prev) => ({
@@ -420,10 +439,11 @@ export const SetupBankPage = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase text-gray-500 mb-1">
+                <label htmlFor="bank-5" className="block text-sm font-semibold text-gray-500 mb-1">
                   Status
                 </label>
                 <select
+                  id="bank-5"
                   value={formState.status}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, status: event.target.value }))
@@ -473,6 +493,7 @@ export const SetupBankPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian bank"
             value={searchField}
             onChange={(event) => setSearchField(event.target.value)}
             className={`search-param-select px-3 py-2 w-full sm:w-48 border rounded-md text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -494,7 +515,8 @@ export const SetupBankPage = () => {
             />
             <input
               type="text"
-              placeholder={`Cari data ${title}...`}
+              aria-label="Cari bank"
+              placeholder="Cari bank"
               value={searchQuery}
               onChange={(event) => {
                 setSearchQuery(event.target.value)
@@ -508,6 +530,7 @@ export const SetupBankPage = () => {
             />
           </div>
           <button
+            aria-label="Filter bank"
             className={`p-2 border rounded-md ${
               isDarkMode ? 'border-slate-600' : 'border-gray-300'
             }`}
@@ -525,7 +548,7 @@ export const SetupBankPage = () => {
               onChange={(event) => setMatchExact(event.target.checked)}
               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
             />
-            Sama persis
+            Match
           </label>
         </div>
         <button
@@ -536,9 +559,12 @@ export const SetupBankPage = () => {
         </button>
       </div>
 
+      {loadError ? <p role="alert" className="text-sm text-red-500">Gagal memuat data: {loadError}</p> : null}
+      {submitError ? <p role="alert" className="text-sm text-red-500">{submitError}</p> : null}
+
       <SectionCard
         title={`Daftar ${title}`}
-        subtitle={`Manajemen data ${title} aktif`}
+        subtitle="Kelola informasi dan status bank"
         noPadding
         isDarkMode={isDarkMode}
         action={
@@ -549,6 +575,7 @@ export const SetupBankPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah bank per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value))
@@ -590,6 +617,13 @@ export const SetupBankPage = () => {
               </tr>
             </thead>
             <tbody className={`divide-y ${isDarkMode ? 'divide-slate-700' : 'divide-gray-100'}`}>
+              {currentItems.length === 0 ? (
+                <tr>
+                  <td colSpan={moduleConfig.columns.length + 1} className="px-6 py-4 text-center text-sm text-gray-500">
+                    {isLoading ? 'Memuat data bank...' : loadError ? 'Data gagal dimuat.' : 'Tidak ada data bank.'}
+                  </td>
+                </tr>
+              ) : null}
               {currentItems.map((item, idx) => {
                 const rowId = String(item.id ?? '')
                 return (
@@ -686,7 +720,7 @@ export const SetupBankPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -710,7 +744,7 @@ export const SetupBankPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

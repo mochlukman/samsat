@@ -4,6 +4,12 @@ from decimal import Decimal
 from typing import Optional
 
 
+@dataclass(frozen=True)
+class ComponentTariff:
+    idtarif: int
+    amount: Decimal
+
+
 @dataclass
 class MasterTarif:
     idtarif: Optional[int]

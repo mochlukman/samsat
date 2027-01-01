@@ -745,6 +745,7 @@ export const FormMutasiMasukEntryManual = () => {
             <input
               type="text"
               className={inputClass}
+              aria-label="Nomor polisi"
               placeholder="Contoh: DG 5792 TE"
               value={nopolInput}
               onChange={(e) => setNopolInput(e.target.value)}
@@ -792,28 +793,28 @@ export const FormMutasiMasukEntryManual = () => {
           </div>
 
           <div>
-            <label className={labelClass}>Nama Badan</label>
-            <input type="text" className={inputClass} value={draft.namabadan ?? ''} onChange={(e) => updateDraft({ namabadan: e.target.value })} />
+            <label htmlFor="namabadan" className={labelClass}>Nama Badan</label>
+            <input id="namabadan" type="text" className={inputClass} value={draft.namabadan ?? ''} onChange={(e) => updateDraft({ namabadan: e.target.value })} />
           </div>
 
           <div>
-            <label className={labelClass}>Nama Pemilik</label>
-            <input type="text" className={inputClass} value={draft.namapemilik ?? ''} onChange={(e) => updateDraft({ namapemilik: e.target.value })} />
+            <label htmlFor="namapemilik" className={labelClass}>Nama Pemilik</label>
+            <input id="namapemilik" type="text" className={inputClass} value={draft.namapemilik ?? ''} onChange={(e) => updateDraft({ namapemilik: e.target.value })} />
           </div>
 
           <div>
-            <label className={labelClass}>NIK / KTP</label>
-            <input type="text" className={inputClass} value={draft.nikpemilik ?? ''} onChange={(e) => updateDraft({ nikpemilik: e.target.value })} />
+            <label htmlFor="nikpemilik" className={labelClass}>NIK / KTP</label>
+            <input id="nikpemilik" type="text" className={inputClass} value={draft.nikpemilik ?? ''} onChange={(e) => updateDraft({ nikpemilik: e.target.value })} />
           </div>
 
           <div>
-            <label className={labelClass}>Pekerjaan</label>
-            <input type="text" className={inputClass} value={draft.pekerjaan ?? ''} onChange={(e) => updateDraft({ pekerjaan: e.target.value })} />
+            <label htmlFor="pekerjaan" className={labelClass}>Pekerjaan</label>
+            <input id="pekerjaan" type="text" className={inputClass} value={draft.pekerjaan ?? ''} onChange={(e) => updateDraft({ pekerjaan: e.target.value })} />
           </div>
 
           <div className="md:col-span-2">
-            <label className={labelClass}>Alamat Pemilik</label>
-            <input type="text" className={inputClass} value={draft.alamat ?? ''} onChange={(e) => updateDraft({ alamat: e.target.value })} />
+            <label htmlFor="alamat" className={labelClass}>Alamat Pemilik</label>
+            <input id="alamat" type="text" className={inputClass} value={draft.alamat ?? ''} onChange={(e) => updateDraft({ alamat: e.target.value })} />
           </div>
 
           <div>

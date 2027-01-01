@@ -1,3 +1,5 @@
+import { REGION_NAME } from '../../shared/config/env'
+
 export const Footer = () => {
   return (
     <footer className="site-footer">
@@ -5,8 +7,7 @@ export const Footer = () => {
         <div className="site-footer__brand">
           <h2>SAMSAT.35</h2>
           <p>
-            Layanan digital resmi untuk pembayaran pajak kendaraan Provinsi Maluku
-            Utara.
+            Layanan digital resmi untuk pembayaran pajak kendaraan Provinsi {REGION_NAME}.
           </p>
           <a
             className="site-footer__cta"

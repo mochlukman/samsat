@@ -1,18 +1,18 @@
 from datetime import datetime
-from typing import Optional
+from typing import Annotated, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 
 class MasterTeksCreate(BaseModel):
-    datateks: str
+    datateks: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
     status: str
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
 
 
 class MasterTeksUpdate(BaseModel):
-    datateks: Optional[str] = None
+    datateks: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
     status: Optional[str] = None
     updated_by: Optional[str] = None
 

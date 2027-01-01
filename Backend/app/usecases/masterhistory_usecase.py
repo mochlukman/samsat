@@ -1,7 +1,8 @@
-from datetime import date
+from datetime import date, datetime, time
 from typing import List
 
 from app.domain.entities.masterhistory import MasterHistory
+from app.domain.entities.masterwp import MasterWp
 from app.domain.repositories.masterhistory_repository import MasterHistoryRepository
 
 
@@ -18,8 +19,9 @@ class MasterHistoryUseCase:
         *,
         page: int = 1,
         limit: int = 20,
+        latest_per_nopol: bool = False,
     ) -> tuple[int, List[MasterHistory]]:
-        return self.repository.get_paginated(page=page, limit=limit)
+        return self.repository.get_paginated(page=page, limit=limit, latest_per_nopol=latest_per_nopol)
 
     def get_by_id(self, idhistory: int) -> MasterHistory | None:
         return self.repository.get_by_id(idhistory)
@@ -98,7 +100,13 @@ class MasterHistoryUseCase:
         statint: str | None = None,
         created_by: str | None = None,
         updated_by: str | None = None,
+        userupdhist: str | None = None,
+        dateupdhist: date | datetime | None = None,
+        created_at: datetime | None = None,
     ) -> MasterHistory:
+        if isinstance(dateupdhist, date) and not isinstance(dateupdhist, datetime):
+            dateupdhist = datetime.combine(dateupdhist, time.min)
+
         master_history = MasterHistory(
             idhistory=None,
             idwp=idwp,
@@ -173,8 +181,72 @@ class MasterHistoryUseCase:
             statint=statint,
             created_by=created_by,
             updated_by=updated_by,
+            userupdhist=userupdhist,
+            dateupdhist=dateupdhist,
+            created_at=created_at,
         )
         return self.repository.create(master_history)
+
+    def create_from_masterwp(
+        self,
+        master_wp: MasterWp,
+        *,
+        userupdhist: str,
+        kdhist: str = "new",
+    ) -> MasterHistory:
+        idwp = master_wp.idwp
+        objekbadanno = master_wp.objekbadanno
+        namabadan = master_wp.namabadan
+        insidentil = master_wp.insidentil
+        nopollama = master_wp.nopollama
+        kdplat = master_wp.kdplat
+        if any(value is None for value in (idwp, objekbadanno, namabadan, insidentil, nopollama, kdplat)):
+            raise ValueError("MasterWp is missing fields required for history creation")
+
+        history_created_at = datetime.now()
+        return self.create(
+            idwp=idwp,
+            objekbadanno=objekbadanno,
+            namabadan=namabadan,
+            insidentil=insidentil,
+            nopollama=nopollama,
+            kdplat=kdplat,
+            kdhist=kdhist,
+            kodepolisi=master_wp.kodepolisi,
+            kodelokasi=master_wp.kodelokasi,
+            alamat=master_wp.alamat,
+            idkabkokta=master_wp.idkabkokta,
+            idkecamatan=master_wp.idkecamatan,
+            idkelurahan=master_wp.idkelurahan,
+            idrw=master_wp.idrw,
+            idrt=master_wp.idrt,
+            telepon=master_wp.telepon,
+            idktp=master_wp.idktp,
+            tgldaftar=master_wp.tgldaftar,
+            tglsah=master_wp.tglsah,
+            jnskendid=master_wp.jnskendid,
+            idmerk=master_wp.idmerk,
+            merk=master_wp.merk,
+            tipe=master_wp.tipe,
+            tahunbuat=master_wp.tahunbuat,
+            kodebbm=master_wp.kodebbm,
+            bbm=master_wp.bbm,
+            cylinder=master_wp.cylinder,
+            norangka=master_wp.norangka,
+            nomesin=master_wp.nomesin,
+            nobpkb=master_wp.nobpkb,
+            kdmilik=master_wp.kdmilik,
+            kdguna=master_wp.kdguna,
+            kendke=master_wp.kendke,
+            warna=master_wp.warna,
+            daftarstnk=master_wp.daftarstnk,
+            tglstnk=master_wp.tglstnk,
+            sdstnk=master_wp.sdstnk,
+            putih=master_wp.putih,
+            userupdhist=userupdhist,
+            dateupdhist=history_created_at,
+            created_at=history_created_at,
+        )
 
     def update(
         self,

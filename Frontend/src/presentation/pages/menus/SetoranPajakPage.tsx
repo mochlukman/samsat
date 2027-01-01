@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { Edit, Plus, Search, Trash2, EyeIcon, PrinterIcon } from "lucide-react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import {
   SectionCard,
   SortableHeader,
@@ -16,7 +16,7 @@ import {
   type ListSetoranParams,
 } from "../../../Api/setoranpajak";
 import type { MasterUptRead } from "../../../Api/masterupt";
-import { getStoredAuth, appUserMe } from "../../../Api/appuser";
+import { getStoredAuth } from "../../../Api/appuser";
 import { masterUptApi } from "../../../Api/masterupt";
 import { getErrorMessage } from "../../../shared/helpers";
 
@@ -48,6 +48,17 @@ type SetoranPajakConfig = {
   data: SetoranPajakItem[];
 };
 
+type SetoranPajakListState = {
+  sortConfig: SortConfig;
+  currentPage: number;
+  itemsPerPage: number;
+  searchQuery: string;
+  searchField: string;
+  matchExact: boolean;
+  year: number;
+  uptd: string;
+};
+
 const getFallbackConfig = (): SetoranPajakConfig => {
   return {
     columns: [
@@ -64,6 +75,11 @@ const getFallbackConfig = (): SetoranPajakConfig => {
 export const SetoranPajakPage = () => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const navigationState = location.state as {
+    setoranPajakList?: SetoranPajakListState;
+  } | null;
+  const savedList = navigationState?.setoranPajakList;
 
   // State Utama
   const [dataList, setDataList] = useState<SetoranPajakItem[]>([]);
@@ -79,25 +95,69 @@ export const SetoranPajakPage = () => {
   }>({ show: false, title: "", message: "", variant: "info" });
 
   // State Filter & Pagination
-  const [sortConfig, setSortConfig] = useState<SortConfig>({
-    key: "nomorSTS",
-    direction: "asc",
-  });
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(5);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchField, setSearchField] = useState("sts");
-  const [matchExact, setMatchExact] = useState(false);
-  const [year, setYear] = useState(new Date().getFullYear());
-  const [uptd, setUptd] = useState("");
+  const [sortConfig, setSortConfig] = useState<SortConfig>(
+    savedList?.sortConfig ?? { key: "nomorSTS", direction: "asc" },
+  );
+  const [currentPage, setCurrentPage] = useState(savedList?.currentPage ?? 1);
+  const [itemsPerPage, setItemsPerPage] = useState(savedList?.itemsPerPage ?? 5);
+  const [searchQuery, setSearchQuery] = useState(savedList?.searchQuery ?? "");
+  const [searchField, setSearchField] = useState(savedList?.searchField ?? "sts");
+  const [matchExact, setMatchExact] = useState(savedList?.matchExact ?? false);
+  const [year, setYear] = useState(savedList?.year ?? new Date().getFullYear());
+  const [uptd, setUptd] = useState(savedList?.uptd ?? "");
+
+  const listState = useMemo<SetoranPajakListState>(
+    () => ({
+      sortConfig,
+      currentPage,
+      itemsPerPage,
+      searchQuery,
+      searchField,
+      matchExact,
+      year,
+      uptd,
+    }),
+    [sortConfig, currentPage, itemsPerPage, searchQuery, searchField, matchExact, year, uptd],
+  );
+
+  // Keep the current history entry ready for the browser Back button as well.
+  useEffect(() => {
+    if (navigationState?.setoranPajakList === listState) return;
+    void navigate(location.pathname + location.search + location.hash, {
+      replace: true,
+      state: { ...navigationState, setoranPajakList: listState },
+    });
+  }, [listState, location.hash, location.pathname, location.search, navigate, navigationState]);
+
+  const formNavigationOptions = { state: { setoranPajakList: listState } };
 
   // State User & Master
   const [uptdList, setUptdList] = useState<MasterUptRead[]>([]);
-  const [userUptd, setUserUptd] = useState<number | null>(null);
-  const [userUptdName, setUserUptdName] = useState<string>("");
+  const [allowedUnits, setAllowedUnits] = useState<number | number[] | null>([]);
+  const [canCreate, setCanCreate] = useState(false);
+  const [fetchError, setFetchError] = useState("");
 
   const fallbackConfig = useMemo(() => getFallbackConfig(), []);
   const activeConfig = { columns: fallbackConfig.columns, data: dataList };
+
+  useEffect(() => {
+    const auth = getStoredAuth();
+    if (!auth) return;
+    const controller = new AbortController();
+    const loadUnits = async () => {
+      const units: MasterUptRead[] = [];
+      for (let page = 1; ; page++) {
+        const rows = await masterUptApi.list(auth, { page, limit: 200 }, { signal: controller.signal });
+        units.push(...rows);
+        if (rows.length < 200) break;
+      }
+      if (!controller.signal.aborted) setUptdList(units);
+    };
+    void loadUnits().catch(() => {
+      if (!controller.signal.aborted) setFetchError("Daftar UPT tidak dapat dimuat.");
+    });
+    return () => controller.abort();
+  }, []);
 
   // Fungsi Fetch Data (Bisa dipanggil ulang untuk Refresh)
   const fetchData = useCallback(async () => {
@@ -105,41 +165,12 @@ export const SetoranPajakPage = () => {
       const auth = getStoredAuth();
       if (!auth) return;
 
-      let currentUserUptd = userUptd;
-
-      // Ambil data user jika belum ada
-      if (currentUserUptd === null) {
-        try {
-          const userData = await appUserMe({
-            token: auth.token,
-            tokenType: auth.tokenType,
-          });
-          currentUserUptd = userData.idupt || null;
-          setUserUptd(currentUserUptd);
-          if (currentUserUptd !== null) setUptd(String(currentUserUptd));
-        } catch (e) {
-          console.error("Error user me:", e);
-        }
-      }
-
-      // Ambil List UPTD jika belum ada
-      if (uptdList.length === 0) {
-        try {
-          const uptdResponse = await masterUptApi.list(auth);
-          setUptdList(uptdResponse);
-          if (currentUserUptd) {
-            const item = uptdResponse.find((u) => u.idupt === currentUserUptd);
-            if (item?.nmupt) setUserUptdName(item.nmupt);
-          }
-        } catch (e) {
-          console.error("Error list uptd:", e);
-        }
-      }
+      setFetchError("");
 
       // Params API
       const params: ListSetoranParams = {
         tahun: year,
-        idupt: uptd ? Number(uptd) : currentUserUptd || undefined,
+        idupt: uptd ? Number(uptd) : undefined,
         limit: itemsPerPage,
         page: currentPage,
       };
@@ -154,12 +185,15 @@ export const SetoranPajakPage = () => {
 
       const response = await listSetoranPajak(params);
       if (response?.data) {
+        setCanCreate(response.data.can_create);
+        setAllowedUnits(response.data.allowed_units);
         setDataList(response.data.items || []);
         setTotalItems(response.data.total ?? 0);
         setServerTotalPages(response.data.total_pages ?? 1);
       }
     } catch (error) {
-      console.error("Fetch error:", error);
+      setFetchError(getErrorMessage(error));
+      setCanCreate(false);
       setDataList([]);
       setTotalItems(0);
       setServerTotalPages(1);
@@ -172,8 +206,6 @@ export const SetoranPajakPage = () => {
     matchExact,
     currentPage,
     itemsPerPage,
-    userUptd,
-    uptdList.length,
   ]);
 
   // Effect untuk Fetch Data otomatis saat filter berubah
@@ -219,10 +251,10 @@ export const SetoranPajakPage = () => {
     setSortConfig({ key, direction });
   };
 
-  const filteredUptdList = useMemo(() => {
-    if (!userUptd) return [];
-    return uptdList.filter((uptdItem) => uptdItem.idupt === userUptd);
-  }, [uptdList, userUptd]);
+  const filteredUptdList = uptdList.filter((unit) =>
+    allowedUnits === null || (Array.isArray(allowedUnits)
+      ? allowedUnits.includes(unit.idupt) : unit.idupt === allowedUnits)
+  );
 
   const filteredData = useMemo(() => {
     const sortedItems = [...dataList];
@@ -266,7 +298,7 @@ export const SetoranPajakPage = () => {
   }, [currentPage, totalPages]);
 
   return (
-    <div className="space-y-6">
+    <div className="-mb-6 -mt-3 flex min-h-0 flex-col gap-2">
       <AppDialog
         open={dialog.show}
         isDarkMode={isDarkMode}
@@ -290,9 +322,11 @@ export const SetoranPajakPage = () => {
         label="Menghapus data..."
       />
 
+      {fetchError && <div role="alert" className="text-sm text-red-600">{fetchError}</div>}
       {/* Header & Filter Controls */}
-      <div className="flex gap-4">
+      <div className="flex shrink-0 flex-wrap gap-2">
         <select
+            aria-label="Tahun"
           value={year}
           onChange={(e) => {
             setYear(Number(e.target.value));
@@ -310,7 +344,7 @@ export const SetoranPajakPage = () => {
           })}
         </select>
 
-        {filteredUptdList.length > 0 ? (
+        {typeof allowedUnits === "number" ? (
           <div className="flex items-center gap-2">
             <span
               className={`text-sm font-semibold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}
@@ -320,11 +354,12 @@ export const SetoranPajakPage = () => {
             <div
               className={`px-3 py-2 border rounded-md text-sm ${isDarkMode ? "bg-slate-900 border-slate-600 text-white" : "bg-gray-50 border-gray-300 text-gray-700"}`}
             >
-              {userUptdName || `UPTD ${userUptd}`}
+              {filteredUptdList[0]?.nmupt || `UPTD ${allowedUnits}`}
             </div>
           </div>
         ) : (
           <select
+            aria-label="UPTD"
             value={uptd}
             onChange={(e) => {
               setUptd(e.target.value);
@@ -332,8 +367,8 @@ export const SetoranPajakPage = () => {
             }}
             className={`px-3 py-2 border rounded-md text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 ${isDarkMode ? "bg-slate-900 border-slate-600 text-white" : "bg-gray-50 border-gray-300 text-gray-700"}`}
           >
-            <option value="">Select UPTD</option>
-            {uptdList.map((u) => (
+            <option value="">Pilih UPTD</option>
+            {filteredUptdList.map((u) => (
               <option key={u.idupt} value={u.idupt}>
                 {u.nmupt}
               </option>
@@ -344,27 +379,29 @@ export const SetoranPajakPage = () => {
 
       {/* Action Bar */}
       <div
-        className={`p-4 rounded-lg border flex flex-col sm:flex-row justify-between items-center gap-4 ${isDarkMode ? "bg-slate-800 border-slate-700" : "bg-white border-gray-200"}`}
+        className={`shrink-0 rounded-lg border p-2 flex flex-col sm:flex-row justify-between items-center gap-2 ${isDarkMode ? "bg-slate-800 border-slate-700" : "bg-white border-gray-200"}`}
       >
-        <div className="flex gap-2 w-full sm:w-auto">
+        <div className="flex w-full min-w-0 flex-wrap gap-2 sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(e) => {
               setSearchField(e.target.value);
               setSearchQuery("");
               setCurrentPage(1);
             }}
-            className={`px-3 py-2 w-full sm:w-48 border rounded-md text-sm font-semibold ${isDarkMode ? "bg-slate-900 border-slate-600 text-white" : "bg-gray-50 border-gray-300 text-gray-700"}`}
+            className={`min-w-0 flex-1 px-3 py-2 border rounded-md text-sm font-semibold sm:w-48 sm:flex-none ${isDarkMode ? "bg-slate-900 border-slate-600 text-white" : "bg-gray-50 border-gray-300 text-gray-700"}`}
           >
-            <option value="sts">STS</option>
-            <option value="penyetor">Penyetor</option>
+            <option value="sts">Nomor STS</option>
+            <option value="penyetor">UPTD Penyetor</option>
             <option value="tglSetor">Tgl Setor</option>
             <option value="rekening">Rekening</option>
           </select>
-          <div className="relative w-full sm:w-64">
+          <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
             {searchField === "tglSetor" ? (
               <input
                 type="date"
+            aria-label="Tanggal setoran"
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -382,6 +419,7 @@ export const SetoranPajakPage = () => {
                 <input
                   type="text"
                   placeholder="Cari data..."
+                  aria-label="Cari setoran"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
@@ -404,12 +442,12 @@ export const SetoranPajakPage = () => {
             Match
           </label>
         </div>
-        <button
-          className="px-4 py-2 bg-blue-600 text-white rounded-md font-bold text-sm hover:bg-blue-700 transition-colors flex items-center gap-2"
-          onClick={() => navigate("/form-setoran-pajak-tambah")}
+        {canCreate && (<button
+          className="shrink-0 px-3 py-2 bg-blue-600 text-white rounded-md font-bold text-sm hover:bg-blue-700 transition-colors flex items-center gap-2"
+          onClick={() => navigate("/setoran/setoran-pajak/tambah")}
         >
           <Plus size={16} /> Tambah Data
-        </button>
+        </button>)}
       </div>
 
       <SectionCard
@@ -423,6 +461,7 @@ export const SetoranPajakPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(e) => {
                 setItemsPerPage(Number(e.target.value));
@@ -440,7 +479,7 @@ export const SetoranPajakPage = () => {
           </div>
         }
       >
-        <div className="overflow-x-auto">
+        <div className="max-h-[calc(100vh-20rem)] min-h-[12rem] overflow-auto">
           <table className="w-full text-left">
             <thead
               className={`text-xs uppercase font-bold ${isDarkMode ? "bg-slate-700 text-gray-300" : "bg-gray-50 text-gray-500"} border-b ${isDarkMode ? "border-slate-600" : "border-gray-200"}`}
@@ -471,19 +510,19 @@ export const SetoranPajakPage = () => {
                     {activeConfig.columns.map((col) => (
                       <td
                         key={col.key}
-                        className={`px-6 py-4 text-xs ${col.align === "center" ? "text-center" : ""} ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}
+                        className={`px-4 py-2.5 text-xs ${col.align === "center" ? "text-center" : ""} ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}
                       >
                         {col.key === "jumlah"
                           ? formatRupiah(item[col.key as keyof SetoranPajakItem])
                           : String(item[col.key as keyof SetoranPajakItem] || "-")}
                       </td>
                     ))}
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-4 py-2.5 text-right">
                       <div className="flex justify-end items-center gap-1">
                         <button
                           className="p-2 rounded-lg transition-all group text-green-400"
                           onClick={() =>
-                            navigate(`/detail-setoran-pajak/${item.idsts}`)
+                            navigate(`/setoran/setoran-pajak/detail-setoran-pajak/${item.idsts}`, formNavigationOptions)
                           }
                         >
                           <EyeIcon
@@ -491,15 +530,15 @@ export const SetoranPajakPage = () => {
                             className="group-hover:scale-110"
                           />
                         </button>
-                        <button
+                        {item.can_edit && (<button
                           className="p-2 rounded-lg transition-all group text-amber-400"
                           onClick={() =>
-                            navigate(`/form-setoran-pajak-edit/${item.idsts}`)
+                            navigate(`/setoran/setoran-pajak/form-setoran-pajak-edit/${item.idsts}`, formNavigationOptions)
                           }
                         >
                           <Edit size={18} className="group-hover:scale-110" />
-                        </button>
-                        <button
+                        </button>)}
+                        {item.can_delete && (<button
                           className="p-2 rounded-lg transition-all group text-red-400"
                           onClick={() =>
                             setDialog({
@@ -512,11 +551,11 @@ export const SetoranPajakPage = () => {
                           }
                         >
                           <Trash2 size={18} className="group-hover:scale-110" />
-                        </button>
+                        </button>)}
                         <button
                           className="p-2 rounded-lg transition-all group text-green-500"
                           onClick={() =>
-                            navigate(`/form-cetak-setoran-pajak/${item.idsts}`)
+                            navigate(`/setoran/setoran-pajak/form-cetak-setoran-pajak/${item.idsts}`, formNavigationOptions)
                           }
                           title="Cetak STS"
                         >
@@ -542,7 +581,7 @@ export const SetoranPajakPage = () => {
 
         {/* Pagination Footer */}
         <div
-          className={`px-6 py-4 border-t flex justify-between items-center ${isDarkMode ? "border-slate-700" : "border-gray-100"}`}
+          className={`px-4 py-3 border-t flex justify-between items-center ${isDarkMode ? "border-slate-700" : "border-gray-100"}`}
         >
           <span className="text-xs text-gray-500 font-medium">
             {totalItems > 0
@@ -555,7 +594,7 @@ export const SetoranPajakPage = () => {
               disabled={currentPage === 1}
               className="px-3 py-1 text-xs font-bold rounded border disabled:opacity-50"
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((p) => (
               <button
@@ -571,7 +610,7 @@ export const SetoranPajakPage = () => {
               disabled={currentPage === totalPages}
               className="px-3 py-1 text-xs font-bold rounded border disabled:opacity-50"
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

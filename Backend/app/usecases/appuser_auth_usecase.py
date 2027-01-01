@@ -1,9 +1,11 @@
 from datetime import timedelta
 
 from app.core.security import hash_password, is_password_hash, verify_password
-from app.core.session_store import APPUSER_SESSIONS
-from app.domain.entities.appuser import AppUser, AppUserRead
+from app.domain.entities.appuser import AppUserRead, is_account_active
 from app.domain.repositories.appuser_repository import AppUserRepository
+
+
+_DUMMY = hash_password("dummy-login-check")
 
 
 class AppUserAuthUseCase:
@@ -12,22 +14,14 @@ class AppUserAuthUseCase:
 
     def login(self, userid: str, password: str, ttl: timedelta) -> tuple[str, AppUserRead] | None:
         user = self.repository.get_by_id(userid)
-        if not user or not getattr(user, "pwd", None):
+        stored = getattr(user, "pwd", None)
+        hashed = is_password_hash(stored)
+        valid = verify_password(password, stored if hashed else _DUMMY)
+        if not hashed or not valid:
+            return None
+        if not is_account_active(user.status, user.kdtahap, user.masaaktif):
             return None
 
-        stored = user.pwd
-        if is_password_hash(stored):
-            if not verify_password(password, stored):
-                return None
-        else:
-            if stored != password:
-                return None
-            new_hash = hash_password(password)
-            self.repository.update(
-                userid,
-                AppUser(userid=userid, pwd=new_hash),
-            )
-
-        token = APPUSER_SESSIONS.create(userid=userid, ttl=ttl)
-        return token, user
+        token = self.repository.issue_session(userid, stored, ttl)
+        return (token, user) if token else None
 

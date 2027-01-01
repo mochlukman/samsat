@@ -1,7 +1,8 @@
 import { Calendar, Eye, Filter, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
-import { apiFetchJson } from '../../../Api/http'
+import { masterHistoryApi } from '../../../Api/masterhistory'
+import { formatNopol } from '../../../Api/masterwpDummy'
 import { SectionCard, SortableHeader } from '../../../shared/ui'
 import type { SortConfig } from '../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
@@ -13,6 +14,7 @@ type ModuleColumn = {
 }
 
 type HistoryApiItem = {
+  idhistory?: string | number | null
   id?: string | number | null
   idwp?: string | number | null
   nopol?: string | null
@@ -44,6 +46,9 @@ type HistoryApiItem = {
   no_lama?: string | null
   nopollama?: string | null
   jenis?: string | null
+  nmhist?: string | null
+  kdhist?: string | null
+  dateupdhist?: string | null
   jnskendid?: string | null
   no_stnk?: string | null
   nostnkb?: string | null
@@ -92,7 +97,6 @@ type HistoryRow = {
 }
 
 const title = 'History Kendaraan'
-const historyApiUrl = '/api/v1/masterhistory/'
 
 const columns: ModuleColumn[] = [
   { key: 'nopol', label: 'Nopol' },
@@ -100,7 +104,7 @@ const columns: ModuleColumn[] = [
   { key: 'pemilik', label: 'Pemilik' },
   { key: 'wilayah', label: 'Wilayah' },
   { key: 'noLama', label: 'No. Lama', align: 'center' },
-  { key: 'jenis', label: 'Jenis' },
+  { key: 'jenis', label: 'Jenis Riwayat' },
   { key: 'update', label: 'Update', align: 'center' },
   { key: 'rangka', label: 'Rangka' },
   { key: 'mesin', label: 'Mesin' },
@@ -121,25 +125,14 @@ const toKey = (value: string | number | null | undefined) => {
 
 const normalizeNopol = (value: string) => value.replace(/\s+/g, '').toUpperCase()
 
-const unwrapList = <T,>(payload: unknown): T[] => {
-  if (Array.isArray(payload)) return payload as T[]
-  if (payload && typeof payload === 'object') {
-    const keys = ['data', 'results', 'items', 'value', 'payload'] as const
-    for (const key of keys) {
-      const value = (payload as Record<string, unknown>)[key]
-      if (Array.isArray(value)) return value as T[]
-    }
-  }
-  return []
-}
-
 const buildNopol = (item: HistoryApiItem) => {
   const direct = toKey(item.nopol ?? item.nopol_baru ?? item.nopolbaru)
-  if (direct) return direct
-  const kp = toKey(item.kodepolisi)
-  const objek = toKey(item.objekbadanno)
-  const lokasi = toKey(item.kodelokasi)
-  return `${kp}${objek}${lokasi}`.replace(/\s+/g, '').toUpperCase()
+  if (direct) return normalizeNopol(direct)
+  return formatNopol({
+    kodepolisi: toKey(item.kodepolisi),
+    objekbadanno: toKey(item.objekbadanno),
+    kodelokasi: toKey(item.kodelokasi),
+  })
 }
 
 const toRow = (item: HistoryApiItem, idx: number): HistoryRow => {
@@ -148,16 +141,16 @@ const toRow = (item: HistoryApiItem, idx: number): HistoryRow => {
     toKey(item.warnaplat ?? item.warna_plat ?? item.warna) ||
     plateColorByCode[kdplat] ||
     ''
-  const updateValue = toKey(item.update ?? item.updated_at)
+  const updateValue = toKey(item.dateupdhist ?? item.update ?? item.updated_at)
   const parsedUpdate = Date.parse(updateValue)
   return {
-    id: toKey(item.idwp ?? item.id) || `row-${idx + 1}`,
+    id: toKey(item.idhistory ?? item.id) || `row-${idx + 1}`,
     nopol: buildNopol(item),
     tnk: kdplat ? `${kdplat}${warnaPlat ? ` (${warnaPlat})` : ''}` : warnaPlat,
-    pemilik: toKey(item.pemilik ?? item.nama_pemilik ?? item.namapemilik ?? item.namabadan),
+    pemilik: [item.pemilik, item.nama_pemilik, item.namapemilik, item.namabadan].map(toKey).find(Boolean) || '-',
     wilayah: toKey(item.wilayah ?? item.nmkabkota ?? item.alamat),
     noLama: toKey(item.no_lama ?? item.nopollama),
-    jenis: toKey(item.jenis ?? item.jnskendid),
+    jenis: toKey(item.nmhist) || toKey(item.kdhist) || '-',
     update: updateValue,
     rangka: toKey(item.rangka ?? item.no_rangka ?? item.norangka),
     mesin: toKey(item.mesin ?? item.no_mesin ?? item.nomesin),
@@ -199,6 +192,18 @@ export const KendaraanHistoryPage = () => {
   const [searchField, setSearchField] = useState('nopol')
   const [matchExact, setMatchExact] = useState(false)
   const [rows, setRows] = useState<HistoryRow[]>([])
+  const [total, setTotal] = useState<number | null>(null)
+  const [hasMore, setHasMore] = useState(false)
+  const [isCounting, setIsCounting] = useState(true)
+  const [countError, setCountError] = useState<string | null>(null)
+  const [countRetry, setCountRetry] = useState(0)
+  const [resolvedPage, setResolvedPage] = useState<number | null>(null)
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [detailRows, setDetailRows] = useState<HistoryRow[]>([])
+  const [detailPage, setDetailPage] = useState(1)
+  const [detailTotal, setDetailTotal] = useState(0)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState<string | null>(null)
   const [selectedHistoryNopol, setSelectedHistoryNopol] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -237,108 +242,107 @@ export const KendaraanHistoryPage = () => {
   )
 
   useEffect(() => {
-    let isMounted = true
-    const load = async () => {
-      setIsLoading(true)
-      setLoadError(null)
-      try {
-        const payload = await apiFetchJson<unknown>(historyApiUrl)
-        if (!isMounted) return
-        const apiItems = unwrapList<HistoryApiItem>(payload)
-        setRows(apiItems.map(toRow))
-      } catch (error) {
-        if (!isMounted) return
-        setRows([])
-        setLoadError(error instanceof Error ? error.message : 'Gagal memuat data history kendaraan.')
-      } finally {
-        if (isMounted) setIsLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      isMounted = false
-    }
-  }, [])
+    const timer = window.setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350)
+    return () => window.clearTimeout(timer)
+  }, [searchQuery])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setIsLoading(true)
+    setLoadError(null)
+    void masterHistoryApi.page({
+      page: currentPage, limit: itemsPerPage, search: debouncedSearch,
+      latest_per_nopol: true,
+      include_total: false,
+      search_field: searchField, match_exact: matchExact,
+      sort_by: sortConfig.key || 'update', sort_direction: sortConfig.direction,
+    }, { signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted) return
+      setRows(result.items.map(toRow))
+      setHasMore(result.has_more ?? result.items.length === itemsPerPage)
+      setResolvedPage(currentPage)
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return
+      setRows([])
+      setHasMore(false)
+      setLoadError(error instanceof Error ? error.message : 'Gagal memuat riwayat kendaraan.')
+    }).finally(() => {
+      if (!controller.signal.aborted) setIsLoading(false)
+    })
+    return () => controller.abort()
+  }, [currentPage, itemsPerPage, debouncedSearch, searchField, matchExact, sortConfig])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setTotal(null)
+    setIsCounting(true)
+    setCountError(null)
+    void masterHistoryApi.page({
+      page: 1, limit: 1, search: debouncedSearch,
+      latest_per_nopol: true, count_only: true,
+      search_field: searchField, match_exact: matchExact,
+    }, { signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted) return
+      if (result.total === null) throw new Error('Total data belum tersedia.')
+      setTotal(result.total)
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) setCountError(error instanceof Error ? error.message : 'Total data belum tersedia.')
+    }).finally(() => {
+      if (!controller.signal.aborted) setIsCounting(false)
+    })
+    return () => controller.abort()
+  }, [debouncedSearch, searchField, matchExact, countRetry])
+
+  useEffect(() => {
+    if (!selectedHistoryNopol) return
+    const controller = new AbortController()
+    setDetailLoading(true)
+    setDetailError(null)
+    void masterHistoryApi.page({
+      page: detailPage, limit: 20, nopol: selectedHistoryNopol,
+      latest_per_nopol: false,
+      sort_by: 'update', sort_direction: 'desc',
+    }, { signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted) return
+      setDetailRows(result.items.map(toRow))
+      setDetailTotal(result.total ?? 0)
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return
+      setDetailRows([])
+      setDetailTotal(0)
+      setDetailError(error instanceof Error ? error.message : 'Gagal memuat detail riwayat.')
+    }).finally(() => {
+      if (!controller.signal.aborted) setDetailLoading(false)
+    })
+    return () => controller.abort()
+  }, [selectedHistoryNopol, detailPage])
 
   const handleSort = (key: string) => {
     let direction: SortConfig['direction'] = 'asc'
     if (sortConfig.key === key && sortConfig.direction === 'asc') direction = 'desc'
+    goToPage(1)
     setSortConfig({ key, direction })
   }
 
-  const filteredData = useMemo(() => {
-    const items = [...rows]
-    if (sortConfig.key) {
-      items.sort((a, b) => {
-        const sortKey = sortConfig.key as keyof HistoryRow
-        const leftRaw = a[sortKey]
-        const rightRaw = b[sortKey]
-        if (sortKey === 'update') {
-          const leftTime = a.updateTimestamp
-          const rightTime = b.updateTimestamp
-          if (leftTime !== rightTime) {
-            return sortConfig.direction === 'asc'
-              ? leftTime - rightTime
-              : rightTime - leftTime
-          }
-        }
-        const left = String(leftRaw ?? '')
-        const right = String(rightRaw ?? '')
-        if (left === right) return 0
-        return left < right
-          ? sortConfig.direction === 'asc'
-            ? -1
-            : 1
-          : sortConfig.direction === 'asc'
-            ? 1
-            : -1
-      })
-    }
-
-    const query = searchQuery.trim()
-    if (!query) return items
-
-    if (searchField === 'nopol') {
-      const needle = normalizeNopol(query)
-      return items.filter((item) => {
-        const value = normalizeNopol(item.nopol)
-        if (matchExact) return value === needle
-        return value.includes(needle)
-      })
-    }
-
-    return items.filter((item) => {
-      const value = String(item[searchField as keyof HistoryRow] ?? '').toLowerCase()
-      const needle = query.toLowerCase()
-      return matchExact ? value === needle : value.includes(needle)
-    })
-  }, [rows, sortConfig, searchQuery, matchExact, searchField])
-
   const indexOfFirstItem = (currentPage - 1) * itemsPerPage
-  const currentItems = filteredData.slice(indexOfFirstItem, indexOfFirstItem + itemsPerPage)
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage))
+  const currentItems = isLoading ? [] : rows
+  const totalPages = Math.max(1, Math.ceil((total ?? 0) / itemsPerPage))
 
   useEffect(() => {
-    if (currentPage > totalPages) goToPage(totalPages)
+    if (total !== null && !isLoading && resolvedPage === currentPage && currentPage > totalPages) goToPage(totalPages)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage, totalPages])
+  }, [currentPage, totalPages, isLoading, resolvedPage, total])
 
   const visiblePages = useMemo(() => {
+    if (total === null) return [currentPage]
     const maxVisible = 3
     if (totalPages <= maxVisible) return Array.from({ length: totalPages }, (_, idx) => idx + 1)
     const start = Math.min(Math.max(1, currentPage - 1), totalPages - (maxVisible - 1))
     return Array.from({ length: maxVisible }, (_, idx) => start + idx)
-  }, [currentPage, totalPages])
+  }, [currentPage, totalPages, total])
 
-  const selectedHistory = useMemo(() => {
-    if (!selectedHistoryNopol) return []
-    const sameVehicle = rows.filter(
-      (row) => normalizeNopol(row.nopol) === selectedHistoryNopol,
-    )
-    return sameVehicle.sort((a, b) => a.updateTimestamp - b.updateTimestamp)
-  }, [rows, selectedHistoryNopol])
-
-  const latestHistory = selectedHistory.length > 0 ? selectedHistory[selectedHistory.length - 1] : null
+  const selectedHistory = detailLoading ? [] : detailRows
+  const latestHistory = detailPage === 1 ? selectedHistory[0] : null
   const isDateSearch = isDateSearchField(searchField)
 
   return (
@@ -350,6 +354,7 @@ export const KendaraanHistoryPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => {
               const nextField = event.target.value
@@ -398,6 +403,7 @@ export const KendaraanHistoryPage = () => {
             />
           </div>
           <button
+            aria-label="Filter"
             className={`p-2 border rounded-md ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}
           >
             <Filter size={18} />
@@ -430,6 +436,7 @@ export const KendaraanHistoryPage = () => {
           <div className={`flex items-center gap-2 text-xs font-bold ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value))
@@ -529,7 +536,12 @@ export const KendaraanHistoryPage = () => {
                   >
                     <div className="flex justify-end gap-2">
                       <button
-                        onClick={() => setSelectedHistoryNopol(normalizeNopol(item.nopol))}
+                        onClick={() => {
+                          setDetailRows([])
+                          setDetailTotal(0)
+                          setDetailPage(1)
+                          setSelectedHistoryNopol(normalizeNopol(item.nopol))
+                        }}
                         className={`p-2 rounded-lg transition-all duration-200 group ${
                           isDarkMode ? 'text-blue-300 hover:bg-blue-400/10' : 'text-blue-600 hover:bg-blue-50'
                         }`}
@@ -552,7 +564,11 @@ export const KendaraanHistoryPage = () => {
         >
           <span className="text-xs text-gray-500 font-medium">
             Menampilkan {currentItems.length > 0 ? indexOfFirstItem + 1 : 0} -{' '}
-            {currentItems.length > 0 ? indexOfFirstItem + currentItems.length : 0} dari {filteredData.length} data
+            {currentItems.length > 0 ? indexOfFirstItem + currentItems.length : 0}
+            {total !== null ? ` dari ${total} data` : isCounting ? ' · Menghitung total...' : ' · Total belum tersedia'}
+            {countError && (
+              <button type="button" onClick={() => setCountRetry((value) => value + 1)} className="ml-2 text-blue-500 underline" title={countError}>Hitung ulang</button>
+            )}
           </span>
           <div className="flex gap-1 items-center">
             <button
@@ -562,7 +578,7 @@ export const KendaraanHistoryPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -581,12 +597,12 @@ export const KendaraanHistoryPage = () => {
             ))}
             <button
               onClick={() => goToPage(currentPage + 1)}
-              disabled={isLoading || currentPage === totalPages}
+              disabled={isLoading || (total === null ? !hasMore : currentPage >= totalPages)}
               className={`px-3 py-1 text-xs font-bold rounded border ${
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>
@@ -638,9 +654,19 @@ export const KendaraanHistoryPage = () => {
 
             <div className={`rounded-lg border ${isDarkMode ? 'border-slate-600' : 'border-gray-200'}`}>
               <div className={`px-4 py-2 text-xs font-bold uppercase ${isDarkMode ? 'bg-slate-700 text-slate-200' : 'bg-gray-100 text-gray-600'}`}>
-                Riwayat Dari Awal Sampai Terbaru
+                Riwayat Kendaraan (Terbaru Dahulu)
+              </div>
+              <div className="flex items-center justify-between px-4 py-2 text-xs">
+                <span>{detailTotal} riwayat · Halaman {detailPage} / {Math.max(1, Math.ceil(detailTotal / 20))}</span>
+                <div className="flex gap-3">
+                  <button disabled={detailLoading || detailPage === 1} onClick={() => setDetailPage((page) => page - 1)} className="disabled:opacity-50">Sebelumnya</button>
+                  <button disabled={detailLoading || detailPage * 20 >= detailTotal} onClick={() => setDetailPage((page) => page + 1)} className="disabled:opacity-50">Berikutnya</button>
+                </div>
               </div>
               <div className="max-h-72 overflow-auto divide-y divide-gray-200 dark:divide-slate-700">
+                {detailLoading && <p className="px-4 py-3 text-xs" role="status">Memuat detail riwayat...</p>}
+                {detailError && <p className="px-4 py-3 text-xs text-red-500" role="alert">{detailError}</p>}
+                {!detailLoading && !detailError && selectedHistory.length === 0 && <p className="px-4 py-3 text-xs">Tidak ada riwayat.</p>}
                 {selectedHistory.map((history, index) => (
                   <div key={`${history.id}-${history.update}-${index}`} className="px-4 py-3 text-xs">
                     <div className={`font-semibold ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>
@@ -650,7 +676,7 @@ export const KendaraanHistoryPage = () => {
                       Pemilik: {history.pemilik || '-'} | Wilayah: {history.wilayah || '-'} | No. Lama: {history.noLama || '-'}
                     </div>
                     <div className={isDarkMode ? 'text-slate-300' : 'text-gray-600'}>
-                      TNK: {history.tnk || '-'} | Jenis: {history.jenis || '-'} | Blokir: {history.blokir || '-'}
+                      TNK: {history.tnk || '-'} | Jenis Riwayat: {history.jenis || '-'} | Blokir: {history.blokir || '-'}
                     </div>
                     <div className={isDarkMode ? 'text-slate-300' : 'text-gray-600'}>
                       Rangka: {history.rangka || '-'} | Mesin: {history.mesin || '-'}

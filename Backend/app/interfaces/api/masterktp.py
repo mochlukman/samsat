@@ -1,3 +1,5 @@
+from app.interfaces.api.appuser import get_current_appuser
+from app.interfaces.api.regional_access import region_for
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
@@ -22,8 +24,8 @@ def get_db():
         db.close()
 
 
-def get_usecase(db: Session = Depends(get_db)):
-    repo = MasterKtpRepositoryImpl(db)
+def get_usecase(user=Depends(get_current_appuser), db: Session = Depends(get_db)):
+    repo = MasterKtpRepositoryImpl(db, region_for(user, "idkabkota"))
     return MasterKtpUseCase(repo)
 
 

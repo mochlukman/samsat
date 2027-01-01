@@ -1,6 +1,6 @@
 import { Filter, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import {
   penetapanApi,
   type PenetapanPendingDTO,
@@ -45,22 +45,61 @@ const toHaystackValue = (row: PenetapanPendingDTO, field: SearchFieldKey) => {
   return normalize((row as unknown as Record<string, unknown>)[field]);
 };
 
+type PenetapanListState = {
+  currentPage: number;
+  itemsPerPage: number;
+  sortConfig: SortConfig;
+  searchField: SearchFieldKey;
+  matchExact: boolean;
+  searchInput: string;
+  searchQuery: string | null;
+};
+
 export const TransaksiPenetapanPage = () => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const navigationState = location.state as {
+    penetapanList?: PenetapanListState;
+  } | null;
+  const savedList = navigationState?.penetapanList;
 
-  const [sortConfig, setSortConfig] = useState<SortConfig>({
-    key: "nopol",
-    direction: "asc",
-  });
+  const [sortConfig, setSortConfig] = useState<SortConfig>(
+    savedList?.sortConfig ?? { key: "nopol", direction: "asc" },
+  );
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [currentPage, setCurrentPage] = useState(savedList?.currentPage ?? 1);
+  const [itemsPerPage, setItemsPerPage] = useState(savedList?.itemsPerPage ?? 10);
 
-  const [searchField, setSearchField] = useState<SearchFieldKey>("nopol");
-  const [matchExact, setMatchExact] = useState(false);
-  const [searchInput, setSearchInput] = useState("");
-  const [searchQuery, setSearchQuery] = useState<string | null>(null);
+  const [searchField, setSearchField] = useState<SearchFieldKey>(
+    savedList?.searchField ?? "nopol",
+  );
+  const [matchExact, setMatchExact] = useState(savedList?.matchExact ?? false);
+  const [searchInput, setSearchInput] = useState(savedList?.searchInput ?? "");
+  const [searchQuery, setSearchQuery] = useState<string | null>(
+    savedList?.searchQuery ?? null,
+  );
+
+  const listState = useMemo<PenetapanListState>(
+    () => ({
+      currentPage,
+      itemsPerPage,
+      sortConfig,
+      searchField,
+      matchExact,
+      searchInput,
+      searchQuery,
+    }),
+    [currentPage, itemsPerPage, sortConfig, searchField, matchExact, searchInput, searchQuery],
+  );
+
+  useEffect(() => {
+    if (navigationState?.penetapanList === listState) return;
+    void navigate(location.pathname + location.search + location.hash, {
+      replace: true,
+      state: { ...navigationState, penetapanList: listState },
+    });
+  }, [listState, location.hash, location.pathname, location.search, navigate, navigationState]);
 
   const [items, setItems] = useState<PenetapanPendingDTO[]>([]);
   const [total, setTotal] = useState(0);
@@ -69,12 +108,13 @@ export const TransaksiPenetapanPage = () => {
 
   useEffect(() => {
     const trimmed = searchInput.trim();
+    if (trimmed === (searchQuery ?? "")) return;
     const handle = setTimeout(() => {
       setCurrentPage((page) => (page === 1 ? page : 1));
       setSearchQuery(trimmed ? trimmed : null);
     }, 400);
     return () => clearTimeout(handle);
-  }, [searchInput]);
+  }, [searchInput, searchQuery]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -97,8 +137,12 @@ export const TransaksiPenetapanPage = () => {
         { auth: auth ?? undefined, signal: controller.signal },
       )
       .then((res) => {
+        if (controller.signal.aborted) return;
         setItems(res.data?.items ?? []);
         setTotal(res.data?.total ?? 0);
+        // Clamp only after the API returns the actual total, including after processing a row.
+        const lastPage = Math.max(1, Math.ceil((res.data?.total ?? 0) / itemsPerPage));
+        if (currentPage > lastPage) setCurrentPage(lastPage);
       })
       .catch((err: unknown) => {
         if (isAbortError(err)) return;
@@ -115,10 +159,6 @@ export const TransaksiPenetapanPage = () => {
     const pages = Math.ceil((total || 0) / itemsPerPage);
     return pages > 0 ? pages : 1;
   }, [itemsPerPage, total]);
-
-  useEffect(() => {
-    setCurrentPage((page) => (page > totalPages ? totalPages : page));
-  }, [totalPages]);
 
   const visiblePages = useMemo(() => {
     const maxVisible = 3;
@@ -194,6 +234,7 @@ export const TransaksiPenetapanPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto flex-wrap">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(e) => setSearchField(e.target.value as SearchFieldKey)}
             className={`px-3 py-2 w-full sm:w-56 border rounded-md text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -211,6 +252,7 @@ export const TransaksiPenetapanPage = () => {
             <input
               type="text"
               placeholder="Cari penetapan..."
+              aria-label="Cari penetapan"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               className={`pl-10 pr-4 py-2 w-full border rounded-md text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -262,6 +304,7 @@ export const TransaksiPenetapanPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value));
@@ -438,7 +481,7 @@ export const TransaksiPenetapanPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -465,7 +508,7 @@ export const TransaksiPenetapanPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

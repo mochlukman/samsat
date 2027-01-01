@@ -1,5 +1,5 @@
-import { ChevronLeft, Save } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Calculator, ChevronLeft, Save } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useNavigate,
   useOutletContext,
@@ -137,6 +137,8 @@ export const FormKetetapanEdit = () => {
   );
   const [keterangan, setKeterangan] = useState("");
   const [saving, setSaving] = useState(false);
+  const [calculating, setCalculating] = useState(false);
+  const calculationRequest = useRef<AbortController | null>(null);
 
   const [dialog, setDialog] = useState<null | {
     title: string;
@@ -171,6 +173,7 @@ export const FormKetetapanEdit = () => {
     const load = async () => {
       try {
         setLoading(true);
+        setCalculating(false);
         setError(null);
 
         const result = await ketetapanApi.detail(parsedId, {
@@ -212,6 +215,8 @@ export const FormKetetapanEdit = () => {
     return () => {
       isMounted = false;
       controller.abort();
+      calculationRequest.current?.abort();
+      calculationRequest.current = null;
     };
   }, [parsedId]);
 
@@ -238,6 +243,48 @@ export const FormKetetapanEdit = () => {
       ]) || "-"
     );
   }, [detail?.data_kendaraan]);
+
+  const checkFineDate = () => {
+    if (tglDenda && (!detail?.tgljatuhtempo || tglDenda.slice(0, 10) >= detail.tgljatuhtempo.slice(0, 10))) return true;
+    setDialog({
+      title: "Tanggal denda tidak valid",
+      message: "Tanggal denda wajib diisi dan tidak boleh sebelum jatuh tempo.",
+      variant: "warning",
+      onConfirm: closeDialog,
+    });
+    return false;
+  };
+
+  const handleCalculate = async () => {
+    if (!parsedId || calculationRequest.current || !checkFineDate()) return;
+
+    const controller = new AbortController();
+    calculationRequest.current = controller;
+    setCalculating(true);
+    try {
+      const result = await ketetapanApi.calculateDenda(parsedId, tglDenda.slice(0, 10), {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (result.status !== "success" || !result.data) {
+        throw new Error(result.message ?? "Gagal menghitung denda.");
+      }
+      setDendaRaw(toIdrIntegerDigitsFromApi(result.data.denda));
+    } catch (err) {
+      if (controller.signal.aborted || isAbortError(err)) return;
+      setDialog({
+        title: "Gagal menghitung denda",
+        message: getErrorMessage(err),
+        variant: "error",
+        onConfirm: closeDialog,
+      });
+    } finally {
+      if (calculationRequest.current === controller) {
+        calculationRequest.current = null;
+        setCalculating(false);
+      }
+    }
+  };
 
   const performSave = async () => {
     if (!parsedId) return;
@@ -274,6 +321,7 @@ export const FormKetetapanEdit = () => {
   };
 
   const handleSave = () => {
+    if (Number(dendaRaw) > 0 && !checkFineDate()) return;
     setDialog({
       title: "Konfirmasi",
       message: "Simpan perubahan data denda?",
@@ -494,6 +542,7 @@ export const FormKetetapanEdit = () => {
                 }
                 placeholder="Masukkan denda"
                 inputMode="numeric"
+                disabled={calculating}
               />
 
               <label
@@ -509,6 +558,7 @@ export const FormKetetapanEdit = () => {
                 style={{ colorScheme: isDarkMode ? "dark" : "light" }}
                 value={tglDenda}
                 onChange={(event) => setTglDenda(event.target.value)}
+                disabled={calculating}
               />
 
               <label
@@ -541,12 +591,24 @@ export const FormKetetapanEdit = () => {
           )}
 
           <div
-            className={`mt-4 pt-4 border-t ${isDarkMode ? "border-slate-700" : "border-gray-100"} flex justify-end`}
+            className={`mt-4 pt-4 border-t ${isDarkMode ? "border-slate-700" : "border-gray-100"} flex flex-wrap justify-end gap-2`}
           >
             <button
               type="button"
+              onClick={() => void handleCalculate()}
+              disabled={!detail || loading || !tglDenda || calculating || saving}
+              className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-bold disabled:opacity-60 ${
+                isDarkMode
+                  ? "border-slate-700 text-slate-200 hover:bg-slate-800"
+                  : "border-gray-200 text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              <Calculator size={16} /> {calculating ? "Menghitung..." : "Hitung Denda"}
+            </button>
+            <button
+              type="button"
               onClick={handleSave}
-              disabled={!detail || saving}
+              disabled={!detail || loading || calculating || saving}
               className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-60"
             >
               <Save size={16} /> {saving ? "Menyimpan..." : "Simpan"}

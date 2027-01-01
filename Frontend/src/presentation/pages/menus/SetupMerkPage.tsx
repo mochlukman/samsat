@@ -268,7 +268,7 @@ export const SetupMerkPage = () => {
     return Array.from({ length: maxVisible }, (_, idx) => start + idx);
   }, [currentPage, totalPages]);
 
-  const subtitleContent = `Manajemen data ${title} aktif`;
+  const subtitleContent = `Kelola ${title} dan statusnya`;
   const isEditing = editingId !== null;
 
   const loadData = async () => {
@@ -375,7 +375,7 @@ export const SetupMerkPage = () => {
     return (
       <div className="space-y-6">
         <SectionCard
-          title={`Input Data ${title}`}
+          title={`${isEditing ? 'Edit' : 'Tambah'} ${title}`}
           subtitle={
             isEditing
               ? "Perbarui data yang dipilih"
@@ -391,6 +391,7 @@ export const SetupMerkPage = () => {
                 </label>
                 <input
                   type="text"
+                  required minLength={2} maxLength={2}
                   value={formState.kdmerk}
                   onChange={(event) =>
                     setFormState((prev) => ({
@@ -413,6 +414,7 @@ export const SetupMerkPage = () => {
                 </label>
                 <input
                   type="text"
+                  required maxLength={30}
                   value={formState.nmmerk}
                   onChange={(event) =>
                     setFormState((prev) => ({
@@ -468,6 +470,7 @@ export const SetupMerkPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => setSearchField(event.target.value)}
             className={`search-param-select px-3 py-2 w-full sm:w-48 border rounded-md text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -489,7 +492,8 @@ export const SetupMerkPage = () => {
             />
             <input
               type="text"
-              placeholder={`Cari data ${title}...`}
+              aria-label={`Cari ${title}`}
+              placeholder={`Cari ${title}...`}
               value={searchQuery}
               onChange={(event) => {
                 setSearchQuery(event.target.value);
@@ -503,6 +507,7 @@ export const SetupMerkPage = () => {
             />
           </div>
           <button
+            aria-label="Filter"
             className={`p-2 border rounded-md ${
               isDarkMode ? "border-slate-600" : "border-gray-300"
             }`}
@@ -550,6 +555,7 @@ export const SetupMerkPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value));
@@ -689,7 +695,7 @@ export const SetupMerkPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -717,7 +723,7 @@ export const SetupMerkPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

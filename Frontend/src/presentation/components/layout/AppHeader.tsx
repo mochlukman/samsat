@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { appUserMe, getStoredAuth } from '../../../Api/appuser'
 
 export type AppHeaderProps = {
+  sidebarOpen: boolean
   isDarkMode: boolean
   onToggleSidebar: () => void
   onToggleTheme: () => void
@@ -10,10 +11,11 @@ export type AppHeaderProps = {
 }
 
 export const AppHeader = ({
+  sidebarOpen,
   isDarkMode,
   onToggleSidebar,
   onToggleTheme,
-  organizationLabel = 'UPT Surabaya Selatan',
+  organizationLabel = 'UPT -',
 }: AppHeaderProps) => {
   const [resolvedOrganizationLabel, setResolvedOrganizationLabel] = useState(organizationLabel)
 
@@ -55,6 +57,10 @@ export const AppHeader = ({
     >
       <div className="flex items-center gap-4">
         <button
+          id="sidebar-trigger"
+          aria-controls="sidebar"
+          aria-expanded={sidebarOpen}
+          aria-label={sidebarOpen ? 'Tutup menu' : 'Buka menu'}
           onClick={onToggleSidebar}
           className="p-2 rounded hover:bg-gray-100 dark:hover:bg-slate-700"
         >
@@ -80,12 +86,13 @@ export const AppHeader = ({
       </div>
       <div className="flex items-center gap-3">
         <button
+          aria-label={isDarkMode ? 'Gunakan tema terang' : 'Gunakan tema gelap'}
           onClick={onToggleTheme}
           className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-slate-700"
         >
           {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
         </button>
-        <button className="relative p-2 rounded-full hover:bg-gray-100 dark:hover:bg-slate-700">
+        <button aria-label="Notifikasi" className="relative p-2 rounded-full hover:bg-gray-100 dark:hover:bg-slate-700">
           <Bell size={18} />
           <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
         </button>

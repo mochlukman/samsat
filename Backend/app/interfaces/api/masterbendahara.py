@@ -1,18 +1,22 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.core.access_policy import permits
 from app.core.database import SessionLocal
 from app.infrastructure.repositories.masterbendahara_repository_impl import (
     MasterBendaharaRepositoryImpl,
 )
-from app.usecases.masterbendahara_usecase import MasterBendaharaUseCase
+from app.interfaces.api.appuser import get_current_appuser
+from app.interfaces.api.regional_access import region_for
 from app.schemas.masterbendahara_schema import (
+    BendaharaLookup,
     MasterBendaharaCreate,
     MasterBendaharaPaginatedResponse,
     MasterBendaharaPegawaiResponse,
     MasterBendaharaResponse,
     MasterBendaharaUpdate,
 )
+from app.usecases.masterbendahara_usecase import MasterBendaharaUseCase
 
 router = APIRouter(prefix="/api/v1/masterbendahara", tags=["masterbendahara"])
 
@@ -25,8 +29,8 @@ def get_db():
         db.close()
 
 
-def get_usecase(db: Session = Depends(get_db)):
-    repo = MasterBendaharaRepositoryImpl(db)
+def get_usecase(db: Session = Depends(get_db), user=Depends(get_current_appuser), own_only: bool = False):
+    repo = MasterBendaharaRepositoryImpl(db, region_for(user, "idupt"), own_only=own_only)
     return MasterBendaharaUseCase(repo)
 
 
@@ -35,23 +39,10 @@ def create_masterbendahara(
     payload: MasterBendaharaCreate,
     uc: MasterBendaharaUseCase = Depends(get_usecase),
 ):
-    return uc.create(
-        payload.idpegawai,
-        payload.idbank,
-        payload.norek,
-        payload.namarek,
-        payload.jnsbend,
-        payload.status,
-        payload.jabatan,
-        payload.pangkat,
-        payload.uid,
-        payload.koordinator,
-        payload.idreknrc,
-        payload.telepon,
-        payload.ket,
-        payload.created_by,
-        payload.updated_by,
-    )
+    try:
+        return uc.create(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/", response_model=MasterBendaharaPaginatedResponse)
@@ -69,6 +60,16 @@ def get_masterbendaharas(
         search_value=search_value,
     )
     return {"total": total, "items": items}
+
+
+@router.get("/employee-lookup", response_model=BendaharaLookup)
+def employee_lookup(db: Session = Depends(get_db), user=Depends(get_current_appuser)):
+    repo = MasterBendaharaRepositoryImpl(db, region_for(user, "idupt"))
+    can_edit = permits(user.kdgroup, "POST", router.prefix)
+    return BendaharaLookup(
+        can_edit=can_edit,
+        employees=repo.employee_lookup(include_candidates=can_edit),
+    )
 
 
 @router.get("/by-idupt", response_model=list[MasterBendaharaPegawaiResponse])
@@ -96,23 +97,14 @@ def update_masterbendahara(
     payload: MasterBendaharaUpdate,
     uc: MasterBendaharaUseCase = Depends(get_usecase),
 ):
-    master_bendahara = uc.update(
-        idbend,
-        payload.idpegawai,
-        payload.idbank,
-        payload.norek,
-        payload.namarek,
-        payload.jnsbend,
-        payload.status,
-        payload.jabatan,
-        payload.pangkat,
-        payload.uid,
-        payload.koordinator,
-        payload.idreknrc,
-        payload.telepon,
-        payload.ket,
-        payload.updated_by,
-    )
+    try:
+        master_bendahara = uc.update(
+            idbend,
+            **payload.model_dump(),
+            clear_coordinator="koordinator" in payload.model_fields_set and payload.koordinator is None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not master_bendahara:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

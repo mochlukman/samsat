@@ -1,8 +1,8 @@
 from datetime import date
 from decimal import Decimal
-from typing import List, Optional, TypeVar, Generic
+from typing import Annotated, List, Optional, TypeVar, Generic
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, PositiveInt, StringConstraints
 from enum import Enum
 
 T = TypeVar('T')
@@ -16,7 +16,13 @@ class PaginatedResponse(BaseModel, Generic[T]):
 class PenetapanPendingDTO(BaseModel):
     idpendataan: int
     idwpdata: int
+    obn: str
     nopol: str
+    spt: str
+    pajak: Decimal
+    swd: str
+    bbn: str
+    pnb: str
     pemilik: str
     wilayah: str
     masaawal: Optional[date] = None
@@ -93,24 +99,29 @@ class ProcessPenetapanResponse(BaseModel):
     idkohir: int
     nokohir: str
 
+
+class PendataanSptDTO(BaseModel):
+    spt: str
+    obyekbadanid: int
+    idpendataan: int
+    masaawal: date | None = None
+    masaakhir: date | None = None
+
+
+class DeletePendataanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nopol: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+    idpendataan: PositiveInt
+
 class PenetapanStatus(str, Enum):
-    TERDATA = "1"
-    SKP = "2"
-    SKP_KETETAPAN = "3"
-    KB = "4"
+    INACTIVE = "0"
+    ACTIVE = "1"
 
     @property
     def penetapan_label(self) -> str:
-        """Return display name for penetapan. SKP_KETETAPAN is remapped to SKP
-        because it is a backend-only distinction."""
-        if self == PenetapanStatus.SKP_KETETAPAN or self == PenetapanStatus.KB:
-            return "SKP"
-        return self.name
+        return "Tidak Aktif" if self == PenetapanStatus.INACTIVE else "Aktif"
     
     @property
     def pembayaran_label(self) -> str:
-        """Return display name for pembayaran. SKP_KETETAPAN is remapped to SKP
-        because it is a backend-only distinction."""
-        if self == PenetapanStatus.SKP_KETETAPAN:
-            return "SKP"
-        return self.name
+        return "Tidak Aktif" if self == PenetapanStatus.INACTIVE else "Aktif"

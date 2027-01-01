@@ -47,8 +47,14 @@ def create_masterjnspendapatan(
 
 
 @router.get("/", response_model=list[MasterJnsPendapatanResponse])
-def get_masterjnspendapatans(uc: MasterJnsPendapatanUseCase = Depends(get_usecase)):
-    return uc.get_all()
+def get_masterjnspendapatans(
+    parentid: str | None = None,
+    uc: MasterJnsPendapatanUseCase = Depends(get_usecase)):
+
+    filters = {
+        "parentid": parentid,
+    }
+    return uc.get_all(filters)
 
 
 @router.get("/{idjnsd}", response_model=MasterJnsPendapatanResponse)

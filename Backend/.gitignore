@@ -5,7 +5,10 @@ __pycache__/
 
 # env
 .venv/
+venv/
 .env
+env.zip
+*.zip
 
 # instructions
 instructions/
@@ -13,8 +16,23 @@ instructions/
 # temporary report comparison/export files
 tmp_*/
 tmp_*
+__MACOSX/
 
 # database
 app/core/database.py
 db/backups/
 *.dump
+
+.DS_Store
+.macos-venv/
+.pytest_cache/
+*.bak
+/newsamsat
+tesapi
+.env.*
+!.env.example
+/app/deployment-origin.txt
+.vscode/settings.json
+docs/LAPORAN_PERBAIKAN_MIGRASI_DATABASE_ESAMSAT_2026-12-08.txt
+/docs/LAPORAN_REKONSILIASI_MASTERWP_2026-12-18.txt
+/scripts/sync_sqlserver_masterwp.py

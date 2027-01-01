@@ -396,6 +396,14 @@ const toApiPayload = (draft: MasterWpDraft): Omit<MasterWp, "idwp"> => ({
   created_by: draft.created_by ?? "dummy",
   updated_by: draft.updated_by ?? "dummy",
 });
+
+const getTodayDate = () => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
 void toApiPayload;
 
 export const FormHapusKendaraanEdit = () => {
@@ -1402,9 +1410,10 @@ export const FormHapusKendaraanEdit = () => {
               String(draft.idwp) !== ""
             ) {
               if (useDummy) {
-                await masterWpDummyApi.remove(draft.idwp);
+                const tglhapus = getTodayDate();
+                await masterWpDummyApi.upsert({ ...draft, tglhapus });
               } else {
-                await masterWpApi.remove(draft.idwp);
+                await masterWpApi.softDelete(draft.idwp);
               }
             }
             showSuccess("Berhasil", "Data berhasil dihapus", () => {
@@ -1484,7 +1493,7 @@ export const FormHapusKendaraanEdit = () => {
                 <div className={`h-9 w-28 rounded ${skeletonBaseClass}`} />
               </div>
 
-              <div className="flex mb-6 gap-2">
+              <div className="flex flex-wrap mb-6 gap-2" aria-hidden="true">
                 <div className={`h-10 flex-1 min-w-[150px] rounded ${skeletonBaseClass}`} />
                 <div className={`h-10 flex-1 min-w-[150px] rounded ${skeletonBaseClass}`} />
                 <div className={`h-10 flex-1 min-w-[150px] rounded ${skeletonBaseClass}`} />

@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.infrastructure.repositories.jnspajak_repository_impl import JnsPajakRepositoryImpl
-from app.schemas.jnspajak_schema import JnsPajakCreate, JnsPajakResponse, JnsPajakUpdate
+from app.schemas.jnspajak_schema import JnsPajakCreate, JnsPajakDropdownPage, JnsPajakResponse, JnsPajakUpdate
 from app.usecases.jnspajak_usecase import JnsPajakUseCase
 
 router = APIRouter(prefix="/api/v1/jnspajak", tags=["JnsPajak"])
@@ -36,6 +36,25 @@ def create_jnspajak(payload: JnsPajakCreate, uc: JnsPajakUseCase = Depends(get_u
 @router.get("/", response_model=list[JnsPajakResponse])
 def get_jnspajaks(uc: JnsPajakUseCase = Depends(get_usecase)):
     return uc.get_all()
+
+
+@router.get("/dropdown", response_model=JnsPajakDropdownPage)
+def get_jnspajak_dropdown(
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=200),
+    search: str | None = None,
+    uc: JnsPajakUseCase = Depends(get_usecase),
+):
+    items = uc.get_all()
+    term = (search or "").strip().casefold()
+    if term:
+        items = [
+            item for item in items
+            if any(term in (field or "").casefold()
+                   for field in (item.kdjnspjk, item.nmjnspjk, item.keterangan))
+        ]
+    start = (page - 1) * limit
+    return {"total": len(items), "items": items[start:start + limit]}
 
 
 @router.get("/{kdjnspjk}", response_model=JnsPajakResponse)

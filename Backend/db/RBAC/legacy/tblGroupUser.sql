@@ -1,0 +1,14 @@
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'ADM', N'Administrator', N'', 90, '2017-01-01 10:00:00.000', N'ab');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'DLR', N'Dealer', N'', 60, '2017-09-09 00:00:00.000', N'ab');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'KRD', N'Bapenda', N'', 80, '2017-01-01 10:00:00.000', N'ab');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'POL', N'Kepolisian', N'', 60, '2017-01-01 10:00:00.000', N'ab');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'POL1', N'Admin Kepolisian', N'', 75, '2017-01-01 10:00:00.000', N'ab');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'UJR', N'Jasa Raharja', N'', 60, '2017-01-01 10:00:00.000', N'ab');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'UJR1', N'Admin Jasa Raharja', N'', 60, '2017-01-01 00:00:00.000', N'ab');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'UPT', N'Admin UPTB', N'', 75, '2017-11-15 01:00:08.793', N'burhan');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'UPT1', N'Pendaftaran', N'', 60, '2017-01-01 10:00:00.000', N'ab');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'UPT2', N'Penetapan', N'', 60, '2017-01-01 10:00:00.000', N'ab');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'UPT3', N'Penerimaan', N'', 60, '2017-01-01 10:00:00.000', N'ab');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'UPT4', N'Penagihan', N'', 60, '2017-01-01 10:00:00.000', N'ab');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'UPT5', N'Hitung Tarif', N'', 60, '2017-01-01 00:00:00.000', N'ab');
+INSERT INTO esamsat_malut_20260511120100.dbo.tblGroupUser (code_group, nama_group, description, level_group, DateUpd, UserUpd) VALUES(N'UPT6', N'STPD', N'', 60, '2026-04-04 00:00:00.000', N'ab');

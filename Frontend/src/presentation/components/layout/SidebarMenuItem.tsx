@@ -5,7 +5,6 @@ import type { MenuConfig } from '../../mappers/menuMapper'
 
 export type SidebarMenuItemProps = {
   item: NonNullable<MenuConfig['children']>[number]
-  depth?: number
 }
 
 const normalizePath = (path: string) =>
@@ -30,7 +29,7 @@ const hasActiveDescendant = (
   )
 }
 
-export const SidebarMenuItem = ({ item, depth = 0 }: SidebarMenuItemProps) => {
+export const SidebarMenuItem = ({ item }: SidebarMenuItemProps) => {
   const location = useLocation()
   const children = useMemo(
     () => item.children?.filter((child) => !child.hidden) ?? [],
@@ -45,8 +44,7 @@ export const SidebarMenuItem = ({ item, depth = 0 }: SidebarMenuItemProps) => {
   }, [hasChildren, isActiveBranch])
 
   const baseClassName =
-    'w-full block text-left py-2 rounded-lg text-xs font-medium transition-all'
-  const paddingLeft = `${0.75 + depth * 0.75}rem`
+    'sidebar-item block w-full rounded-lg border border-transparent px-2.5 py-2 text-left text-xs font-medium transition-colors duration-200'
 
   if (hasChildren) {
     return (
@@ -54,12 +52,8 @@ export const SidebarMenuItem = ({ item, depth = 0 }: SidebarMenuItemProps) => {
         <button
           type="button"
           onClick={() => setIsExpanded((prev) => !prev)}
-          style={{ paddingLeft, paddingRight: '0.75rem' }}
-          className={`${baseClassName} ${
-            isActiveBranch
-              ? 'bg-slate-800 text-white'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800'
-          }`}
+          aria-expanded={isExpanded}
+          className={`${baseClassName} ${isActiveBranch ? 'is-active' : ''}`}
         >
           <div className="flex items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
@@ -79,13 +73,9 @@ export const SidebarMenuItem = ({ item, depth = 0 }: SidebarMenuItemProps) => {
           </div>
         </button>
         {isExpanded ? (
-          <div className="space-y-1">
+          <div className="sidebar-divider ml-2.5 space-y-1 border-l pl-2 transition-colors duration-200">
             {children.map((child) => (
-              <SidebarMenuItem
-                key={child.id ?? child.route}
-                item={child}
-                depth={depth + 1}
-              />
+              <SidebarMenuItem key={child.id ?? child.route} item={child} />
             ))}
           </div>
         ) : null}
@@ -96,13 +86,8 @@ export const SidebarMenuItem = ({ item, depth = 0 }: SidebarMenuItemProps) => {
   return (
     <NavLink
       to={item.route}
-      style={{ paddingLeft, paddingRight: '0.75rem' }}
       className={({ isActive }) =>
-        `${baseClassName} ${
-          isActive
-            ? 'bg-blue-700 text-white'
-            : 'text-slate-400 hover:text-white hover:bg-slate-800'
-        }`
+        `${baseClassName} ${isActive ? 'is-active' : ''}`
       }
     >
       <div className="flex items-center gap-2 min-w-0">

@@ -12,12 +12,20 @@ class MasterJnsPendapatanRepositoryImpl(MasterJnsPendapatanRepository):
     def __init__(self, db: Session):
         self.db = db
 
-    def get_all(self):
-        return (
-            self.db.query(MasterJnsPendapatanModel)
-            .order_by(MasterJnsPendapatanModel.idjnsd.asc())
-            .all()
-        )
+    def _apply_filters(self, query, filters: dict | None = None):
+        if filters:
+            stberharga = filters.get("stberharga")
+            
+            if stberharga:
+                query = query.filter(MasterJnsPendapatanModel.stberharga == stberharga)
+        return query
+
+    def get_all(self, filters: dict | None = None):
+        query = self.db.query(MasterJnsPendapatanModel)
+        query = self._apply_filters(query, filters=filters)
+
+        query.order_by(MasterJnsPendapatanModel.idjnsd.asc())
+        return query.all()
 
     def get_by_id(self, idjnsd: int):
         return (

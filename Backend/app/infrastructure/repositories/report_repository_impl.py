@@ -9,6 +9,53 @@ class ReportRepositoryImpl(ReportRepository):
     def __init__(self, db: Session):
         self.db = db
 
+    def get_upt_summary(self) -> list[dict]:
+        # Aggregate before joining. A vehicle can have multiple tax components
+        # and a deposit can have multiple STS details.
+        query = text("""
+            WITH units AS (
+                SELECT idupt, nmupt, akroupt, idkabkota,
+                       count(*) OVER (PARTITION BY idkabkota) AS owners
+                FROM masterupt WHERE idparent = 2
+            ), candidates AS (
+                SELECT u.idupt, CASE
+                    WHEN u.idkabkota IS NOT NULL AND u.owners = 1 THEN u.idkabkota
+                    ELSE (
+                        SELECT CASE WHEN count(*) = 1 THEN min(k.idkabkota) END
+                        FROM masterkabkota k
+                        WHERE lower(trim(u.nmupt)) LIKE '% ' ||
+                              regexp_replace(lower(trim(k.nmkabkota)), '^kabupaten +', '')
+                    )
+                END AS region
+                FROM units u
+            ), regions AS (
+                SELECT region, min(idupt) AS idupt FROM candidates
+                WHERE region IS NOT NULL GROUP BY region HAVING count(*) = 1
+            ), vehicles AS (
+                SELECT r.idupt, count(*) AS kendaraan,
+                       count(*) FILTER (WHERE w.akhirskp < CURRENT_DATE
+                           AND coalesce(w.insidentil, 'N') = 'N') AS menunggak
+                FROM masterwp w
+                LEFT JOIN regions r ON r.region = w.idkabkokta
+                WHERE w.status = '1'
+                GROUP BY r.idupt
+            ), deposits AS (
+                SELECT h.idupt, sum(d.nilaists) AS setoran
+                FROM transsts h JOIN transstsdet d ON d.idsts = h.idsts
+                WHERE h.tglsts >= date_trunc('year', CURRENT_DATE)
+                  AND h.tglsts < CURRENT_DATE + 1
+                GROUP BY h.idupt
+            )
+            SELECT u.idupt, coalesce(nullif(nullif(trim(u.akroupt), ''), '-'), u.nmupt) AS upt,
+                   coalesce(v.kendaraan, 0) AS kendaraan, coalesce(v.menunggak, 0) AS menunggak,
+                   coalesce(d.setoran, 0) AS setoran, CURRENT_DATE AS tanggal
+            FROM units u
+            FULL JOIN vehicles v ON v.idupt = u.idupt
+            LEFT JOIN deposits d ON d.idupt = u.idupt
+            ORDER BY u.idupt NULLS LAST
+        """)
+        return [dict(row) for row in self.db.execute(query).mappings()]
+
     def get_sample_report(self) -> list[dict]:
         # rows = (
         #     self.db.query(

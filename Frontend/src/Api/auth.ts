@@ -16,9 +16,9 @@ export const normalizeTokenType = (tokenType?: string | null) => {
 
 export const getStoredAuth = (): StoredAuth | null => {
   if (typeof window === 'undefined') return null
-  const token = window.localStorage.getItem(TOKEN_STORAGE_KEY)
+  const token = window.sessionStorage.getItem(TOKEN_STORAGE_KEY)
   if (!token) return null
-  const tokenType = normalizeTokenType(window.localStorage.getItem(TOKEN_TYPE_STORAGE_KEY))
+  const tokenType = normalizeTokenType(window.sessionStorage.getItem(TOKEN_TYPE_STORAGE_KEY))
   return { token, tokenType }
 }
 

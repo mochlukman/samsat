@@ -1,29 +1,33 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
+
+KdkabkotaValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^(?:[0-9]{4}|[0-9]\.[0-9]{2}\.[0-9]{2}\.?)$"),
+]
 
 
 class MasterKabKotaCreate(BaseModel):
     idprovinsi: int
-    nmkabkota: str
+    nmkabkota: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)]
     akronim: str
     ibukota: str
     status: str
     bpkbid: str
-    kdkabkota: Optional[str] = None
+    kdkabkota: KdkabkotaValue
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
 
 
 class MasterKabKotaUpdate(BaseModel):
     idprovinsi: Optional[int] = None
-    nmkabkota: Optional[str] = None
+    nmkabkota: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     akronim: Optional[str] = None
     ibukota: Optional[str] = None
     status: Optional[str] = None
     bpkbid: Optional[str] = None
-    kdkabkota: Optional[str] = None
+    kdkabkota: KdkabkotaValue | None = None
     updated_by: Optional[str] = None
 
 

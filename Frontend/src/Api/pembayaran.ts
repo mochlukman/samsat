@@ -35,11 +35,13 @@ export type PembayaranListItemDTO = {
   status?: string | null
   validjr?: string | null
   validpol?: string | null
+  police_approved?: boolean
   lokasi?: string | null
   noseri?: string | null
   kodebayar?: string | null
+  ntpd?: string | null
   kodentpd?: string | null
-  hitung?: string | null
+  allow_calculate: boolean
   idbank?: string | null
 }
 
@@ -109,7 +111,7 @@ export type ProcessPembayaranRequest = {
 }
 
 export type UpdateNoSeriRequest = {
-  idbayar: number
+  idkohir: number
   noseri: string
 }
 
@@ -236,9 +238,9 @@ export const pembayaranApi = {
 
   validasiJr: async (
     idpenetapan: number,
-    options?: { auth?: PembayaranAuth; signal?: AbortSignal },
+    options?: { auth?: PembayaranAuth; signal?: AbortSignal; cancel?: boolean },
   ): Promise<ValidasiResponse> => {
-    const url = joinUrl(PEMBAYARAN_API_BASE_URL, `${idpenetapan}/validasi-jr`)
+    const url = joinUrl(PEMBAYARAN_API_BASE_URL, `${idpenetapan}/validasi-jr`) + (options?.cancel ? "?cancel=true" : "")
     return await apiFetchJson<ValidasiResponse>(url, {
       method: 'PATCH',
       headers: withAuthHeaders(options?.auth),
@@ -248,9 +250,9 @@ export const pembayaranApi = {
 
   validasiPolisi: async (
     idpenetapan: number,
-    options?: { auth?: PembayaranAuth; signal?: AbortSignal },
+    options?: { auth?: PembayaranAuth; signal?: AbortSignal; cancel?: boolean },
   ): Promise<ValidasiResponse> => {
-    const url = joinUrl(PEMBAYARAN_API_BASE_URL, `${idpenetapan}/validasi-polisi`)
+    const url = joinUrl(PEMBAYARAN_API_BASE_URL, `${idpenetapan}/validasi-polisi`) + (options?.cancel ? "?cancel=true" : "")
     return await apiFetchJson<ValidasiResponse>(url, {
       method: 'PATCH',
       headers: withAuthHeaders(options?.auth),

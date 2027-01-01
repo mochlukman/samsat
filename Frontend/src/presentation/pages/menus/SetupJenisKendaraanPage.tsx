@@ -355,7 +355,7 @@ export const SetupJenisKendaraanPage = () => {
     return Array.from({ length: maxVisible }, (_, idx) => start + idx)
   }, [currentPage, totalPages])
 
-  const subtitleContent = `Manajemen data ${title} aktif`
+  const subtitleContent = `Kelola ${title} dan statusnya`
   const isEditing = editingId !== null
 
   const loadData = async () => {
@@ -421,6 +421,9 @@ export const SetupJenisKendaraanPage = () => {
     setIsSubmitting(true)
     setSubmitError(null)
     try {
+      if (formState.jnskendid.trim()[0] !== formState.katid) {
+        throw new Error('Awalan kode jenis harus sesuai kategori kendaraan.')
+      }
       if (!isEditing && isDuplicateKode(formState.jnskendid, apiItems, editingId)) {
         setSubmitError('Kode Jenis sudah ada.')
         return
@@ -459,7 +462,7 @@ export const SetupJenisKendaraanPage = () => {
     return (
       <div className="space-y-6">
         <SectionCard
-          title={`Input Data ${title}`}
+          title={`${isEditing ? 'Edit' : 'Tambah'} ${title}`}
           subtitle={isEditing ? 'Perbarui data yang dipilih' : 'Formulir entri data baru'}
           isDarkMode={isDarkMode}
         >
@@ -471,6 +474,7 @@ export const SetupJenisKendaraanPage = () => {
                 </label>
                 <input
                   type="text"
+                  required minLength={3} maxLength={3}
                   value={formState.jnskendid}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, jnskendid: event.target.value }))
@@ -490,6 +494,7 @@ export const SetupJenisKendaraanPage = () => {
                 </label>
                 <input
                   type="text"
+                  required maxLength={30}
                   value={formState.jnskend}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, jnskend: event.target.value }))
@@ -507,6 +512,7 @@ export const SetupJenisKendaraanPage = () => {
                   Kendaraan
                 </label>
                 <select
+                  required
                   value={formState.katid}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, katid: event.target.value }))
@@ -560,6 +566,7 @@ export const SetupJenisKendaraanPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => setSearchField(event.target.value)}
             className={`search-param-select px-3 py-2 w-full sm:w-48 border rounded-md text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -581,7 +588,8 @@ export const SetupJenisKendaraanPage = () => {
             />
             <input
               type="text"
-              placeholder={`Cari data ${title}...`}
+              aria-label={`Cari ${title}`}
+              placeholder={`Cari ${title}...`}
               value={searchQuery}
               onChange={(event) => {
                 setSearchQuery(event.target.value)
@@ -595,6 +603,7 @@ export const SetupJenisKendaraanPage = () => {
             />
           </div>
           <button
+            aria-label="Filter"
             className={`p-2 border rounded-md ${
               isDarkMode ? 'border-slate-600' : 'border-gray-300'
             }`}
@@ -642,6 +651,7 @@ export const SetupJenisKendaraanPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value))
@@ -776,7 +786,7 @@ export const SetupJenisKendaraanPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -800,7 +810,7 @@ export const SetupJenisKendaraanPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

@@ -1,7 +1,27 @@
 from datetime import date, datetime
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, computed_field, field_validator
+
+
+def validate_owner_name(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return value
+    trimmed = value.strip()
+    if trimmed and trimmed not in {"-", "."}:
+        return trimmed
+    raise ValueError("Nama pemilik wajib diisi.")
+
+
+def validate_owner_nik(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return value
+    trimmed = value.strip()
+    if not trimmed:
+        return None
+    if len(trimmed) != 16 or not trimmed.isascii() or not trimmed.isdigit():
+        raise ValueError("NIK pemilik harus tepat 16 digit angka.")
+    return trimmed
 
 
 class MasterWpCreate(BaseModel):
@@ -50,7 +70,7 @@ class MasterWpCreate(BaseModel):
     nobpkb: Optional[str] = None
     kdmilik: Optional[str] = None
     kdguna: Optional[str] = None
-    kendke: Optional[int] = None
+    kendke: int
     warna: Optional[str] = None
     nostnkb: Optional[str] = None
     daftarstnk: Optional[str] = None
@@ -88,8 +108,13 @@ class MasterWpCreate(BaseModel):
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
 
+    _validate_namapemilik = field_validator("namapemilik", mode="before")(validate_owner_name)
+    _validate_nikpemilik = field_validator("nikpemilik", mode="before")(validate_owner_nik)
+
 
 class MasterWpUpdate(BaseModel):
+    perubahan: str | None = Field(None, pattern=r"^[0-9]{2}$")
+    idkabkotaall: int | None = None
     objekbadanno: Optional[str] = None
     namabadan: Optional[str] = None
     insidentil: Optional[str] = None
@@ -172,8 +197,12 @@ class MasterWpUpdate(BaseModel):
     validoutbypol: Optional[str] = None
     updated_by: Optional[str] = None
 
+    _validate_namapemilik = field_validator("namapemilik", mode="before")(validate_owner_name)
+    _validate_nikpemilik = field_validator("nikpemilik", mode="before")(validate_owner_nik)
+
 
 class MasterWpResponse(BaseModel):
+    idkabkotaall: int | None = None
     idwp: int
     objekbadanno: str
     namabadan: str
@@ -186,6 +215,8 @@ class MasterWpResponse(BaseModel):
     alamat: Optional[str]
     idkabkokta: Optional[int]
     nmkabkota: Optional[str] = None
+    jnskend: Optional[str] = None
+    plat: Optional[str] = None
     idkecamatan: Optional[int]
     nmkecamatan: Optional[str] = None
     idkelurahan: Optional[int]
@@ -268,11 +299,72 @@ class MasterWpResponse(BaseModel):
         from_attributes = True
 
 
+class MasterWpMutasiKeluarResponse(MasterWpResponse):
+    dateupdhist: datetime = Field(default_factory=lambda: datetime.now().astimezone())
+
+    @computed_field
+    @property
+    def mutasi(self) -> str:
+        return self.idklasifikasi or "X"
+
+    @computed_field
+    @property
+    def blokirby(self) -> str:
+        if self.groupblokir is None:
+            return "-"
+        return "UPTD" if self.groupblokir == "UPT" else "Polisi"
+
+
+class MasterWpMutasiMasukListResponse(MasterWpResponse):
+    idwpdata: int
+    parentid: int | None
+    koderekening: str | None
+    dateupdhist: datetime = Field(default_factory=lambda: datetime.now().astimezone())
+
+    @computed_field
+    @property
+    def mutasi(self) -> str | None:
+        return "X" if self.idklasifikasi == "" else self.idklasifikasi
+
+    @computed_field
+    @property
+    def blokirby(self) -> str:
+        if self.groupblokir is None:
+            return "-"
+        return "UPTD" if self.groupblokir == "UPT" else "Polisi"
+
+
+class MasterWpMutasiKeluarDetail(MasterWpMutasiKeluarResponse):
+    mutasi_restriction: str | None
+    external_mutasi_restriction: str | None
+    idwpdata: int
+    cekdata: int | None
+    parentid: int | None
+    pk: str | None
+    blokiroleh: str
+    tid: str
+    kendid: str
+    golongan: str
+    viewgol: str
+
+
+class MasterWpMutasiMasukDetail(MasterWpMutasiKeluarDetail):
+    external_mutasi_restriction: str | None = None
+    can_cancel: bool
+
+
 class MasterWpPaginatedResponse(BaseModel):
     total: int
     page: int
     limit: int
     data: list[MasterWpResponse]
+
+
+class MasterWpMutasiMasukPaginatedResponse(BaseModel):
+    total: int
+    page: int
+    limit: int
+    data: list[MasterWpMutasiMasukListResponse]
 
 
 class MasterWpMutasiMasukResponse(BaseModel):
@@ -370,9 +462,24 @@ class MasterWpMutasiMasukResponse(BaseModel):
         from_attributes = True
 
 
+class MutasiKeluarDestination(BaseModel):
+    idkabkota: int | None = None
+    idkabkotaall: int | None = None
+    luar_provinsi: bool
+    nmkabkota: str
+    nmprovinsi: str
+
+
 class MasterWpMutasiKeluarValidasiRequest(BaseModel):
+    idkabkotaall: int | None = None
+    namapemilik: str | None = None
+    alamat: str | None = None
     objekbadanno: str
     tglvalidasi: date
+    idkabkota: int | None = None
+    idkecamatan: int | None = None
+    idkelurahan: int | None = None
+
 
 class MasterWpMutasiMasukValidasiRequest(BaseModel):
     objekbadanno: str
@@ -380,4 +487,34 @@ class MasterWpMutasiMasukValidasiRequest(BaseModel):
 
 
 class MasterWpMutasiMasukCancelRequest(BaseModel):
+    idwp: int
     objekbadanno: str
+
+
+class VehicleBlock(BaseModel):
+    model_config = {"extra": "forbid"}
+    tglblokir: date | None
+    keteblokir: str | None = Field(None, max_length=255)
+
+
+class StnkRegistration(BaseModel):
+    model_config = {"extra": "forbid", "str_strip_whitespace": True}
+    daftarstnk: str = Field(min_length=1, max_length=50)
+    nostnkb: str = Field(min_length=1, max_length=50)
+    nobpkb: str = Field(min_length=1, max_length=50)
+    tglcetakstnk: date
+    tglstnk: date
+    sdstnk: date
+    nodaftar: str | None = Field(None, max_length=30)
+
+
+class StnkEndorsement(BaseModel):
+    model_config = {"extra": "forbid"}
+    nosah1: str | None
+    tglsah1: date | None
+    nosah2: str | None
+    tglsah2: date | None
+    nosah3: str | None
+    tglsah3: date | None
+    nosah4: str | None
+    tglsah4: date | None

@@ -1,5 +1,5 @@
 import { Edit, Filter, Search } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { appUserMe, getStoredAuth } from '../../../Api/appuser'
 import {
@@ -58,6 +58,7 @@ const toRow = (wp: MasterWp): Record<string, string | number> => ({
   keteblokir: wp.keteblokir ?? '',
   groupblokir: wp.groupblokir ?? '',
   status: wp.status ?? '',
+  stblokir: String(wp.stblokir ?? ''),
   sdstnk: wp.sdstnk ?? '',
   akhirskp: wp.akhirskp ?? '',
 })
@@ -69,15 +70,12 @@ const toModuleConfig = (list: MasterWp[]): ModuleConfig => ({
 
 const emptyConfig: ModuleConfig = { columns, data: [] }
 
-const normalizeNopol = (value: string) => value.replace(/\s+/g, '').toUpperCase()
-
 const parsePlateParts = (value: string) => {
-  const cleaned = value.trim().toUpperCase().replace(/\s+/g, ' ')
-  const parts = cleaned.split(' ').filter(Boolean)
+  const parsed = parseNopol(value)
   return {
-    prefix: parts[0] ?? '',
-    number: parts[1] ?? '',
-    suffix: parts[2] ?? '',
+    prefix: parsed?.kodepolisi ?? '',
+    number: parsed?.objekbadanno ?? '',
+    suffix: parsed?.kodelokasi ?? '',
   }
 }
 
@@ -92,6 +90,7 @@ const parseDateOnly = (value: string | null | undefined): Date | null => {
 }
 
 const hasBlockedStatus = (wp: MasterWp) => {
+  if (String(wp.stblokir ?? '') === '1' || String(wp.status ?? '') === '0') return true
   if (hasValue(wp.keteblokir) || hasValue(wp.groupblokir)) return true
   const status = String(wp.status ?? '').trim().toUpperCase()
   return status === 'B' || status === '2' || status.includes('BLOKIR')
@@ -115,12 +114,15 @@ const hasTaxArrearsOrNearDue = (wp: MasterWp) => {
 const toApiSearchParams = (input: {
   searchQuery: string
   isMatch: boolean
+  page: number
+  limit: number
+  sort: SortConfig
 }): MasterWpListParams => {
   const trimmedQuery = input.searchQuery.trim()
   const params: MasterWpListParams = {
-    page: 1,
-    limit: 50,
-    ordering: '-idwp',
+    page: input.page,
+    limit: input.limit,
+    ordering: `${input.sort.direction === 'desc' ? '-' : ''}${({ nopol: 'objekbadanno', tnk: 'kdplat', pemilik: 'namabadan', wilayah: 'nmkabkota', noLama: 'nopollama', jenis: 'jnskendid' } as Record<string, string>)[input.sort.key] ?? 'idwp'}`,
   }
   if (!trimmedQuery) return params
   params.is_match = input.isMatch
@@ -149,6 +151,8 @@ export const KendaraanNopolPage = () => {
   const [searchField, setSearchField] = useState('nopol')
   const [matchExact, setMatchExact] = useState(false)
   const [moduleConfig, setModuleConfig] = useState<ModuleConfig | null>(null)
+  const [total, setTotal] = useState(0)
+  const [resolvedPage, setResolvedPage] = useState<number | null>(null)
   const [sourceItems, setSourceItems] = useState<MasterWp[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -164,7 +168,7 @@ export const KendaraanNopolPage = () => {
   const [editActionMessage, setEditActionMessage] = useState<string | null>(null)
 
   const [groupPerm, setGroupPerm] = useState<AppGroupUserRead | null>(null)
-  const canEdit = groupPerm?.stupdate === 'Y'
+  const canEdit = groupPerm?.stinsert === 'Y'
 
   const setPageInUrl = (page: number) => {
     const next = new URLSearchParams(searchParams)
@@ -215,7 +219,7 @@ export const KendaraanNopolPage = () => {
   }, [searchQuery])
 
   useEffect(() => {
-    let isMounted = true
+    const controller = new AbortController()
 
     const load = async () => {
       setIsLoading(true)
@@ -225,14 +229,20 @@ export const KendaraanNopolPage = () => {
           toApiSearchParams({
             searchQuery: debouncedSearchQuery,
             isMatch: matchExact,
+            page: currentPage,
+            limit: itemsPerPage,
+            sort: sortConfig,
           }),
+          { signal: controller.signal },
         )
-        if (!isMounted) return
-        const rows = Array.isArray(data) ? data : data.items
+        if (controller.signal.aborted) return
+        const rows = data.items
+        setTotal(data.total ?? rows.length)
+        setResolvedPage(currentPage)
         setSourceItems(rows)
         setModuleConfig(toModuleConfig(rows))
       } catch (error) {
-        if (!isMounted) return
+        if (controller.signal.aborted) return
         setSourceItems([])
         setModuleConfig(emptyConfig)
         setLoadError(
@@ -241,76 +251,36 @@ export const KendaraanNopolPage = () => {
             : 'Gagal memuat data Perubahan Nopol.',
         )
       } finally {
-        if (isMounted) setIsLoading(false)
+        if (!controller.signal.aborted) setIsLoading(false)
       }
     }
 
     void load()
     return () => {
-      isMounted = false
+      controller.abort()
     }
-  }, [debouncedSearchQuery, matchExact])
+  }, [debouncedSearchQuery, matchExact, currentPage, itemsPerPage, sortConfig])
 
   const activeConfig = moduleConfig ?? emptyConfig
-  const [dataList, setDataList] = useState(activeConfig.data)
-
-  useEffect(() => {
-    setDataList(activeConfig.data)
-  }, [activeConfig.data])
+  const dataList = activeConfig.data
 
   const handleSort = (key: string) => {
     let direction: SortConfig['direction'] = 'asc'
     if (sortConfig.key === key && sortConfig.direction === 'asc') {
       direction = 'desc'
     }
+    goToPage(1)
     setSortConfig({ key, direction })
   }
 
-  const filteredData = useMemo(() => {
-    const sortedItems = [...dataList]
-    if (sortConfig.key) {
-      sortedItems.sort((a, b) => {
-        const sortKey = sortConfig.key
-        const left = a[sortKey]
-        const right = b[sortKey]
-        if (left === right) return 0
-        if (left === undefined) return 1
-        if (right === undefined) return -1
-        return left < right
-          ? sortConfig.direction === 'asc'
-            ? -1
-            : 1
-          : sortConfig.direction === 'asc'
-            ? 1
-            : -1
-      })
-    }
-
-    const query = debouncedSearchQuery.trim()
-    if (!query) return sortedItems
-
-    const needle = normalizeNopol(query)
-    return sortedItems.filter((item) => {
-      const value = normalizeNopol(String(item.nopol ?? ''))
-      if (!matchExact) return value.includes(needle)
-      const queryParts = parseNopol(needle)
-      const rowParts = parseNopol(value)
-      if (!queryParts || !rowParts) return value === needle
-      if (queryParts.objekbadanno !== rowParts.objekbadanno) return false
-      if (queryParts.kodepolisi !== rowParts.kodepolisi) return false
-      if (queryParts.kodelokasi !== rowParts.kodelokasi) return false
-      return true
-    })
-  }, [dataList, sortConfig, debouncedSearchQuery, matchExact])
-
   const indexOfFirstItem = (currentPage - 1) * itemsPerPage
-  const currentItems = filteredData.slice(indexOfFirstItem, indexOfFirstItem + itemsPerPage)
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage))
+  const currentItems = isLoading ? [] : dataList
+  const totalPages = Math.max(1, Math.ceil(total / itemsPerPage))
 
   useEffect(() => {
-    if (currentPage > totalPages) goToPage(totalPages)
+    if (!isLoading && resolvedPage === currentPage && currentPage > totalPages) goToPage(totalPages)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage, totalPages])
+  }, [currentPage, totalPages, isLoading, resolvedPage])
 
   const visiblePages = useMemo(() => {
     const maxVisible = 3
@@ -324,7 +294,11 @@ export const KendaraanNopolPage = () => {
     return Array.from({ length: maxVisible }, (_, idx) => start + idx)
   }, [currentPage, totalPages])
 
+  const validationController = useRef<AbortController | null>(null)
+  useEffect(() => () => validationController.current?.abort(), [])
+
   const closeEditPlateForm = () => {
+    validationController.current?.abort()
     setEditPlateState(null)
     setNopolValidationMessage(null)
     setIsValidatingNopol(false)
@@ -338,6 +312,7 @@ export const KendaraanNopolPage = () => {
       keteblokir: String(item.keteblokir ?? ''),
       groupblokir: String(item.groupblokir ?? ''),
       status: String(item.status ?? ''),
+      stblokir: String(item.stblokir ?? ''),
       sdstnk: String(item.sdstnk ?? ''),
       akhirskp: String(item.akhirskp ?? ''),
     } as MasterWp
@@ -369,56 +344,42 @@ export const KendaraanNopolPage = () => {
   }
 
   const goToNopolEditForm = async () => {
-    if (!editPlateState?.id) return
-    const composedNopolBaru = [
-      editPlateState.prefix.trim().toUpperCase(),
-      editPlateState.number.trim(),
-      editPlateState.suffix.trim().toUpperCase(),
-    ]
-      .filter(Boolean)
-      .join(' ')
-    const notFoundMessage = `Tidak ditemukan data nopol (${composedNopolBaru}) di SIM BPKB`
-    let validationMessage: string | null = null
-    const isNotFoundError = (message: string) => {
-      const normalized = message.toLowerCase()
-      return (
-        normalized.includes('not found') ||
-        normalized.includes('tidak ditemukan') ||
-        normalized.includes('data tidak ditemukan')
-      )
+    if (!editPlateState?.id || isValidatingNopol) return
+    const plate = editPlateState
+    const composedNopolBaru = [plate.prefix, plate.number, plate.suffix].map((part) => part.trim().toUpperCase()).join(' ')
+    const parsed = parseNopol(composedNopolBaru)
+    if (!plate.number || !plate.suffix || !parsed || plate.number.length > 4 || plate.suffix.length > 3) {
+      setNopolValidationMessage('Nopol baru wajib diisi lengkap dengan format yang benar.')
+      return
     }
-    if (!composedNopolBaru) return
+    if (composedNopolBaru.replace(/\s+/g, '') === plate.nopolLama.replace(/\s+/g, '').toUpperCase()) {
+      setNopolValidationMessage('Nopol baru harus berbeda dari nopol lama.')
+      return
+    }
+    validationController.current?.abort()
+    const controller = new AbortController()
+    validationController.current = controller
     setNopolValidationMessage(null)
     setIsValidatingNopol(true)
     try {
-      const fetched = await simeriPendaftaranApi.getByObjekbadanno(composedNopolBaru)
-      if (!fetched) {
-        validationMessage = notFoundMessage
-        setNopolValidationMessage(validationMessage)
-      }
+      const fetched = await simeriPendaftaranApi.getByObjekbadanno(composedNopolBaru, { signal: controller.signal })
+      if (controller.signal.aborted) return
+      navigate(`/kendaraan/kendaraan-nopol/edit/${plate.id}?page=${currentPage}`, {
+        state: {
+          masterWp: sourceItems.find((item) => String(item.idwp ?? '') === plate.id) ?? null,
+          simeriWp: fetched,
+          simeriNotFound: !fetched,
+          nopolWarning: !fetched ? 'Data nopol baru tidak ditemukan di SIM-ERI. Form diisi dengan data nopol lama. Periksa dan lengkapi data secara manual sebelum menyimpan.' : null,
+          nopolBaru: composedNopolBaru,
+          nopolLama: plate.nopolLama,
+        },
+      })
     } catch (error) {
-      const apiMessage =
-        error instanceof Error && error.message.trim()
-          ? error.message.trim()
-          : 'Gagal validasi nopol ke SIM BPKB.'
-      validationMessage = isNotFoundError(apiMessage)
-        ? notFoundMessage
-        : apiMessage
-      setNopolValidationMessage(validationMessage)
+      if (controller.signal.aborted) return
+      setNopolValidationMessage(error instanceof Error ? error.message : 'Gagal memeriksa nopol di SIM-ERI. Silakan coba kembali.')
     } finally {
-      setIsValidatingNopol(false)
+      if (!controller.signal.aborted) setIsValidatingNopol(false)
     }
-    navigate(`/kendaraan/kendaraan-nopol/edit/${editPlateState.id}?page=${currentPage}`, {
-      state: {
-        masterWp:
-          sourceItems.find(
-            (item) => String(item.idwp ?? '') === editPlateState.id,
-          ) ?? null,
-        nopolBaru: composedNopolBaru,
-        nopolLama: editPlateState.nopolLama,
-        nopolWarning: validationMessage,
-      },
-    })
   }
 
   return (
@@ -432,6 +393,7 @@ export const KendaraanNopolPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => {
               setSearchField(event.target.value)
@@ -456,7 +418,8 @@ export const KendaraanNopolPage = () => {
             />
             <input
               type="text"
-              placeholder={`Cari data ${title}...`}
+              aria-label={`Cari ${title}`}
+              placeholder={`Cari ${title}...`}
               value={searchQuery}
               onChange={(event) => {
                 setSearchQuery(event.target.value)
@@ -470,6 +433,7 @@ export const KendaraanNopolPage = () => {
             />
           </div>
           <button
+            aria-label="Filter"
             className={`p-2 border rounded-md ${
               isDarkMode ? 'border-slate-600' : 'border-gray-300'
             }`}
@@ -508,6 +472,7 @@ export const KendaraanNopolPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value))
@@ -658,7 +623,7 @@ export const KendaraanNopolPage = () => {
             {currentItems.length > 0
               ? indexOfFirstItem + currentItems.length
               : 0}{' '}
-            dari {filteredData.length} data
+            dari {total} data
           </span>
           <div className="flex gap-1 items-center">
             <button
@@ -670,7 +635,7 @@ export const KendaraanNopolPage = () => {
                   : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -696,7 +661,7 @@ export const KendaraanNopolPage = () => {
                   : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>
@@ -721,7 +686,7 @@ export const KendaraanNopolPage = () => {
               Perubahan Nomor Polisi
             </div>
             <div className="grid grid-cols-1 md:grid-cols-6 border-t border-slate-700/40">
-              <div className="px-4 py-3 text-sm font-semibold md:col-span-1">Nopol Baru</div>
+              <div className="px-4 py-3 text-sm font-semibold md:col-span-1">Nopol Baru <span className="text-red-500">*</span></div>
               <div className="px-4 py-3 md:col-span-2">
                 <div className="flex gap-2">
                   <input
@@ -738,6 +703,9 @@ export const KendaraanNopolPage = () => {
                   <input
                     type="text"
                     value={editPlateState.number}
+                    disabled={isValidatingNopol}
+                    required
+                    maxLength={4}
                     onChange={(event) =>
                       setEditPlateState((prev) =>
                         prev
@@ -758,6 +726,9 @@ export const KendaraanNopolPage = () => {
                   <input
                     type="text"
                     value={editPlateState.suffix}
+                    disabled={isValidatingNopol}
+                    required
+                    maxLength={3}
                     onChange={(event) =>
                       setEditPlateState((prev) =>
                         prev
@@ -785,7 +756,7 @@ export const KendaraanNopolPage = () => {
               </div>
             </div>
             {nopolValidationMessage ? (
-              <div className="px-4 py-2 text-xs font-semibold text-red-400">
+              <div role="alert" className="px-4 py-2 text-xs font-semibold text-red-400">
                 {nopolValidationMessage}
               </div>
             ) : null}

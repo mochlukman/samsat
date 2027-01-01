@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.infrastructure.repositories.payment_history import add_payment, delete_payment, sync_payment
 from app.domain.entities.transpembayaran import TransPembayaran
 from app.domain.repositories.transpembayaran_repository import TransPembayaranRepository
 from app.infrastructure.orm.models import TransPembayaran as TransPembayaranModel
@@ -26,7 +27,7 @@ class TransPembayaranRepositoryImpl(TransPembayaranRepository):
 
     def create(self, trans_pembayaran: TransPembayaran):
         db_trans_pembayaran = TransPembayaranModel(**trans_pembayaran.__dict__)
-        self.db.add(db_trans_pembayaran)
+        add_payment(self.db, db_trans_pembayaran)
         self.db.commit()
         self.db.refresh(db_trans_pembayaran)
         return db_trans_pembayaran
@@ -42,6 +43,7 @@ class TransPembayaranRepositoryImpl(TransPembayaranRepository):
             if value is not None:
                 setattr(db_trans_pembayaran, key, value)
 
+        sync_payment(self.db, db_trans_pembayaran)
         self.db.commit()
         self.db.refresh(db_trans_pembayaran)
         return db_trans_pembayaran
@@ -50,7 +52,7 @@ class TransPembayaranRepositoryImpl(TransPembayaranRepository):
         db_trans_pembayaran = self.get_by_id(idbayar)
         if not db_trans_pembayaran:
             return False
-        self.db.delete(db_trans_pembayaran)
+        delete_payment(self.db, db_trans_pembayaran)
         self.db.commit()
         return True
 

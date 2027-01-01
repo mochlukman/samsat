@@ -39,3 +39,7 @@ class MasterKecamatanRepository(ABC):
     @abstractmethod
     def delete(self, idkecamatan: int) -> bool:
         pass
+
+    @abstractmethod
+    def get_by_nmkecamatan(self, nmkecamatan: str) -> Optional[MasterKecamatan]:
+        pass

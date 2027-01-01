@@ -6,7 +6,7 @@ import type { ApiError } from "../../../../Api/http";
 import { getStoredAuth, getStoredUserId } from "../../../../Api/appuser";
 import { masterWpApi, type MasterWp } from "../../../../Api/masterwp";
 import { jnsPajakApi, type JnsPajak } from "../../../../Api/jnspajak";
-import { masterKtpApi, type MasterKtp } from "../../../../Api/masterktp";
+import { masterKtpApi, type MasterKtpDropdownItem } from "../../../../Api/masterktp";
 import {
   masterKecamatanApi,
   type MasterKecamatan,
@@ -274,8 +274,15 @@ const normalizeError = (error: unknown) => {
   return getErrorMessage(error) || "Terjadi kesalahan.";
 };
 
-const normalizeNopolQuery = (value: string) =>
-  value.toUpperCase().replace(/\\s+/g, " ").trim();
+const normalizeNopolQuery = (value: string) => {
+  const normalized = value.toUpperCase().replace(/\s+/g, " ").trim();
+  const parsed = parseNopol(normalized);
+  if (!parsed) return normalized;
+
+  return [parsed.kodepolisi, parsed.objekbadanno, parsed.kodelokasi]
+    .filter(Boolean)
+    .join(" ");
+};
 
 const ensureDraftDefaults = (draft: MasterWpDraft): MasterWpDraft => ({
   ...draft,
@@ -305,7 +312,7 @@ const ensureDraftDefaults = (draft: MasterWpDraft): MasterWpDraft => ({
 
 const toApiPayload = (draft: MasterWpDraft): Omit<MasterWp, "idwp"> => ({
   objekbadanno: formatNopol(draft),
-  namabadan: draft.namabadan ?? "",
+  namabadan: draft.namapemilik?.trim() || draft.namabadan || "",
   insidentil: draft.insidentil ?? "0",
   nopollama: typeof draft.nopollama === "string" ? draft.nopollama : "",
   kdplat: draft.kdplat ?? "",
@@ -550,44 +557,6 @@ export const FormMutasiMasukLuarProv = () => {
           }),
       });
     } catch (e) {
-      const status =
-        typeof e === "object" && e !== null && "status" in e
-          ? (e as { status?: unknown }).status
-          : undefined;
-      if (status === 409) {
-        try {
-          await masterWpApi.mutasiMasukValidasi(
-            {
-              objekbadanno: formatNopol(draft),
-              tglvalidasi: draft.tglvalidpolin ?? todayDate(),
-            },
-            { auth },
-          );
-          setDialog({
-            title: "Berhasil",
-            message:
-              "Data sudah ada, berhasil divalidasi sebagai mutasi masuk.",
-            variant: "success",
-            onConfirm: () =>
-              navigate("/kendaraan/kendaraan-mutasi-masuk", {
-                state: {
-                  created: true,
-                  objekbadanno: formatNopol(draft),
-                  message:
-                    "Data sudah ada, berhasil divalidasi sebagai mutasi masuk.",
-                },
-              }),
-          });
-          return;
-        } catch (inner) {
-          setDialog({
-            title: "Gagal validasi",
-            message: normalizeError(inner),
-            variant: "error",
-          });
-          return;
-        }
-      }
       setDialog({
         title: "Gagal menyimpan",
         message: normalizeError(e),
@@ -603,7 +572,7 @@ export const FormMutasiMasukLuarProv = () => {
   const [jnsPajakError, setJnsPajakError] = useState<string | null>(null);
   const [jnsPajakSearch, setJnsPajakSearch] = useState("");
 
-  const [ktpItems, setKtpItems] = useState<MasterKtp[]>([]);
+  const [ktpItems, setKtpItems] = useState<MasterKtpDropdownItem[]>([]);
   const [ktpLoading, setKtpLoading] = useState(false);
   const [ktpError, setKtpError] = useState<string | null>(null);
   const [ktpSearch, setKtpSearch] = useState("");
@@ -1120,10 +1089,10 @@ export const FormMutasiMasukLuarProv = () => {
           >
             Form Mutasi Masuk (Luar Prov)
           </div>
-          <div className="text-xs text-slate-500">
+          {/* <div className="text-xs text-slate-500">
             Cari kendaraan via `/simeri/pendaftaran?objekbadanno=...` lalu
             simpan.
-          </div>
+          </div> */}
         </div>
       </div>
 
@@ -1147,7 +1116,8 @@ export const FormMutasiMasukLuarProv = () => {
                 value={nopol}
                 onChange={(e) => setNopol(e.target.value)}
                 className={`${inputClass} pl-10`}
-                placeholder="Contoh: DG 5792 TE"
+                aria-label="Nomor polisi"
+                placeholder="Contoh: DG5898NU atau DG 5898 NU"
                 autoComplete="off"
               />
             </div>
@@ -1417,6 +1387,7 @@ export const FormMutasiMasukLuarProv = () => {
                         setRwSearch("");
                         setRtSearch("");
                         updateDraft({
+                          idkabkokta: kecamatanItems.find(item => item.idkecamatan === nextId)?.idkabkota ?? null,
                           idkecamatan: nextId,
                           idkelurahan: null,
                           idrw: null,

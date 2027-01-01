@@ -1,30 +1,26 @@
-import { useEffect, useState, useRef } from "react";
-import { ChevronDown } from "lucide-react";
-import { useNavigate, useParams, useOutletContext } from "react-router-dom";
+import { useEffect, useState, useRef, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
+import { ChevronDown, ChevronLeft } from "lucide-react";
+import { useLocation, useNavigate, useParams, useOutletContext } from "react-router-dom";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { SavingOverlay, AppDialog } from "../../../../shared/ui";
+import { SavingOverlay, AppDialog, SectionCard } from "../../../../shared/ui";
 import type { MainLayoutOutletContext } from "../../../layouts/MainLayout";
 import {
   getSetoranDetail,
   getCetakData,
+  getPegawaiList,
   type SetoranPajakDetail,
 } from "../../../../Api/setoranpajak";
-import {
-  masterBendaharaApi,
-  type MasterBendaharaRead,
-} from "../../../../Api/masterbendahara";
-import {
-  masterPegawaiApi,
-  type MasterPegawaiRead,
-} from "../../../../Api/masterpegawai";
 import { getStoredAuth } from "../../../../Api/appuser";
 import { LOGO_MALUT_BASE64 } from "./logoBase64";
+import { REGION_NAME } from "../../../../shared/config/env";
+import type { OfficeCell, OfficeReport, OfficeRow } from "./exportSetoranPajak";
 
 type CetakFormat = "sts" | "rekap" | "rinci";
+type OutputFormat = "pdf" | "xlsx" | "docx";
 
 type MengetahuiOption = {
-  idbend: number;
   idpegawai: number;
   nama: string;
   jabatan?: string | null;
@@ -204,6 +200,7 @@ const formatNumberId = (val: number | string | undefined | null) => {
 export const FormCetakSetoranPajak = () => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { idsts } = useParams<{ idsts: string }>();
 
   const [detail, setDetail] = useState<SetoranPajakDetail | null>(null);
@@ -217,21 +214,78 @@ export const FormCetakSetoranPajak = () => {
   const [showMengetahuiDropdown, setShowMengetahuiDropdown] = useState(false);
   const [mengetahuiSearch, setMengetahuiSearch] = useState("");
   const mengetahuiRef = useRef<HTMLDivElement>(null);
+  const mengetahuiMenuRef = useRef<HTMLDivElement>(null);
+  const [mengetahuiMenuStyle, setMengetahuiMenuStyle] = useState<CSSProperties>({});
 
   const [cetakFormat, setCetakFormat] = useState<CetakFormat>("sts");
-  const [outputFormat, setOutputFormat] = useState<string>("pdf");
+  const [outputFormat, setOutputFormat] = useState<OutputFormat>("pdf");
   const [isAddAn, setIsAddAn] = useState<boolean>(false);
 
   // Close dropdown on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (mengetahuiRef.current && !mengetahuiRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        mengetahuiRef.current &&
+        !mengetahuiRef.current.contains(target) &&
+        !mengetahuiMenuRef.current?.contains(target)
+      ) {
         setShowMengetahuiDropdown(false);
       }
     };
+    const keyHandler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowMengetahuiDropdown(false);
+    };
     document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    document.addEventListener("keydown", keyHandler);
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("keydown", keyHandler);
+    };
   }, []);
+
+  const toggleMengetahuiDropdown = () => {
+    if (showMengetahuiDropdown) {
+      setShowMengetahuiDropdown(false);
+      return;
+    }
+    const anchor = mengetahuiRef.current?.getBoundingClientRect();
+    if (anchor) {
+      const menuHeight = Math.min(280, window.innerHeight - 32);
+      const openAbove = window.innerHeight - anchor.bottom < menuHeight + 16 && anchor.top > menuHeight;
+      setMengetahuiMenuStyle({
+        position: "fixed",
+        left: Math.max(12, Math.min(anchor.left, window.innerWidth - Math.max(anchor.width, 320) - 12)),
+        width: Math.max(anchor.width, 320),
+        ...(openAbove ? { bottom: window.innerHeight - anchor.top + 6 } : { top: anchor.bottom + 6 }),
+        maxHeight: menuHeight,
+      });
+    }
+    setShowMengetahuiDropdown(true);
+  };
+
+  useEffect(() => {
+    if (!showMengetahuiDropdown) return;
+    const reposition = () => {
+      const anchor = mengetahuiRef.current?.getBoundingClientRect();
+      if (!anchor) return;
+      const menuHeight = Math.min(280, window.innerHeight - 32);
+      const openAbove = window.innerHeight - anchor.bottom < menuHeight + 16 && anchor.top > menuHeight;
+      setMengetahuiMenuStyle({
+        position: "fixed",
+        left: Math.max(12, Math.min(anchor.left, window.innerWidth - Math.max(anchor.width, 320) - 12)),
+        width: Math.max(anchor.width, 320),
+        ...(openAbove ? { bottom: window.innerHeight - anchor.top + 6 } : { top: anchor.bottom + 6 }),
+        maxHeight: menuHeight,
+      });
+    };
+    window.addEventListener("resize", reposition);
+    window.addEventListener("scroll", reposition, true);
+    return () => {
+      window.removeEventListener("resize", reposition);
+      window.removeEventListener("scroll", reposition, true);
+    };
+  }, [showMengetahuiDropdown]);
 
   // Fetch detail setoran & mengetahui options
   useEffect(() => {
@@ -243,57 +297,13 @@ export const FormCetakSetoranPajak = () => {
         setLoading(true);
         setError(null);
 
-        const [detailData, bendaharaList] = await Promise.all([
-          getSetoranDetail(Number(idsts)),
-          masterBendaharaApi.list(auth),
-        ]);
-
+        const detailData = await getSetoranDetail(Number(idsts));
         setDetail(detailData);
-
-        const bendWithPegawai = bendaharaList.filter(
-          (b: MasterBendaharaRead) => b.idpegawai != null
-        );
-
-        const uniquePegawaiIds = [
-          ...new Set(
-            bendWithPegawai
-              .map((b: MasterBendaharaRead) => b.idpegawai as number)
-              .filter((id: number) => id != null)
-          ),
-        ];
-
-        const pegawaiMap = new Map<number, MasterPegawaiRead>();
-        const pegawaiResults = await Promise.allSettled(
-          uniquePegawaiIds.map((idpegawai: number) =>
-            masterPegawaiApi.getById(auth, idpegawai)
-          )
-        );
-
-        pegawaiResults.forEach((result, idx) => {
-          if (result.status === "fulfilled" && result.value) {
-            pegawaiMap.set(uniquePegawaiIds[idx], result.value);
-          }
-        });
-
-        const options = bendWithPegawai
-          .map((b: MasterBendaharaRead): MengetahuiOption | null => {
-            const idpeg = b.idpegawai as number;
-            const pegawai = pegawaiMap.get(idpeg);
-            if (!pegawai?.nama) return null;
-            return {
-              idbend: b.idbend,
-              idpegawai: idpeg,
-              nama: pegawai.nama as string,
-              jabatan: (b.jabatan as string) || (pegawai.jabatan as string) || null,
-              nip: (pegawai.nip as string) || null,
-            };
-          })
-          .filter((o): o is MengetahuiOption => o !== null);
-
-        setMengetahuiOptions(options);
-        if (options.length > 0) {
-          setSelectedMengetahui(options[0]);
-        }
+        setSelectedMengetahui(null);
+        const { data } = await getPegawaiList({ idupt: detailData.idupt });
+        setMengetahuiOptions(data.flatMap((employee) =>
+          employee.nama ? [{ ...employee, nama: employee.nama }] : []
+        ));
       } catch (err) {
         console.error("Error loading cetak data:", err);
         setError("Gagal memuat data. Silakan coba lagi.");
@@ -308,6 +318,12 @@ export const FormCetakSetoranPajak = () => {
   const filteredMengetahui = mengetahuiOptions.filter((o) =>
     o.nama.toLowerCase().includes(mengetahuiSearch.toLowerCase())
   );
+  const borderClass = isDarkMode ? "border-slate-700" : "border-gray-200";
+  const cellClass = `border-b px-4 py-2.5 text-left align-middle ${borderClass}`;
+  const labelClass = `${cellClass} w-[15%] text-xs font-semibold ${isDarkMode ? "bg-slate-900/30 text-gray-400" : "bg-gray-50 text-gray-500"}`;
+  const fieldClass = isDarkMode
+    ? "w-full p-2 rounded border border-slate-700 bg-slate-900 text-white focus:ring-2 focus:ring-blue-500 outline-none"
+    : "w-full p-2 rounded border border-gray-300 bg-white text-black focus:ring-2 focus:ring-blue-500 outline-none";
 
   const safeString = (value: unknown, fallback = "-") => {
     if (value === null || value === undefined || value === "") return fallback;
@@ -330,7 +346,7 @@ export const FormCetakSetoranPajak = () => {
     addLogo(doc);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
-    doc.text("PEMERINTAH PROVINSI MALUKU UTARA", pageWidth / 2, 12, { align: "center" });
+    doc.text(`PEMERINTAH PROVINSI ${REGION_NAME}`, pageWidth / 2, 12, { align: "center" });
     doc.setFontSize(10);
     doc.text(title, pageWidth / 2, 18, { align: "center" });
     if (subtitle) {
@@ -351,14 +367,6 @@ export const FormCetakSetoranPajak = () => {
 
   const getTableFinalY = (doc: jsPDF, fallback = 90) =>
     (doc as AutoTableDoc).lastAutoTable?.finalY || fallback;
-
-  const ensureSignatureSpace = (doc: jsPDF, desiredY: number, requiredHeight = 42) => {
-    const pageHeight = doc.internal.pageSize.getHeight();
-    const bottomMargin = 14;
-    if (desiredY + requiredHeight <= pageHeight - bottomMargin) return desiredY;
-    doc.addPage();
-    return 42;
-  };
 
   const formatNip = (nip?: string | null) => {
     const value = safeString(nip, "").replace(/^NIP\.?\s*/i, "");
@@ -453,6 +461,105 @@ export const FormCetakSetoranPajak = () => {
     doc.text(formatNip(data.nip_bendahara), rightX, signatureY + 39, { align: "center" });
   };
 
+  const addRinciFooter = (doc: jsPDF, data: SetoranPajakCetakData, y: number) => {
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const marginX = 10;
+    const detailColumnWidths = {
+      rekening: 48,
+      uraian: pageWidth - 20 - 48 - 18 - 36 - 36 - 36,
+      fisik: 18,
+      pokok: 36,
+      denda: 36,
+      jumlah: 36,
+    };
+
+    const pokokPkb = Number(String(data.pokok_pkb ?? 0).replace(/,/g, "")) || 0;
+    const dendaPkb = Number(String(data.denda_pkb ?? 0).replace(/,/g, "")) || 0;
+    const pokokBbnKb = Number(String(data.pokok_bbnkb ?? 0).replace(/,/g, "")) || 0;
+    const dendaBbnKb = Number(String(data.denda_bbnkb ?? 0).replace(/,/g, "")) || 0;
+    const totalPokok = pokokPkb + pokokBbnKb;
+    const totalDenda = dendaPkb + dendaBbnKb;
+
+    let currentY = y;
+    if (currentY + 62 > pageHeight - 10) {
+      doc.addPage();
+      addCommonHeader(doc, "Badan Pendapatan Daerah", safeString(data.header, ""), "RINCI");
+      currentY = 43;
+    }
+
+    autoTable(doc, {
+      startY: currentY,
+      theme: "grid",
+      styles: {
+        font: "helvetica",
+        fontSize: 7.8,
+        cellPadding: { top: 1.8, right: 1.5, bottom: 1.8, left: 1.5 },
+        lineColor: [0, 0, 0],
+        lineWidth: 0.2,
+        textColor: [0, 0, 0],
+        fontStyle: "bold",
+        valign: "middle",
+      },
+      body: [
+        [
+          { content: "Jumlah PKB", colSpan: 2, styles: { halign: "center" } },
+          { content: "-", styles: { halign: "center" } },
+          { content: formatNumberId(data.pokok_pkb), styles: { halign: "right" } },
+          { content: formatNumberId(data.denda_pkb), styles: { halign: "right" } },
+          { content: formatNumberId(data.total_pkb), styles: { halign: "right" } },
+        ],
+        [
+          { content: "Jumlah BBN-KB", colSpan: 2, styles: { halign: "center" } },
+          { content: "-", styles: { halign: "center" } },
+          { content: formatNumberId(data.pokok_bbnkb), styles: { halign: "right" } },
+          { content: formatNumberId(data.denda_bbnkb), styles: { halign: "right" } },
+          { content: formatNumberId(data.total_bbn_kb), styles: { halign: "right" } },
+        ],
+        [
+          { content: "JUMLAH TOTAL", colSpan: 3, styles: { halign: "center" } },
+          { content: formatNumberId(totalPokok), styles: { halign: "right" } },
+          { content: formatNumberId(totalDenda), styles: { halign: "right" } },
+          { content: formatNumberId(data.total_nominal), styles: { halign: "right" } },
+        ],
+      ],
+      columnStyles: {
+        0: { cellWidth: detailColumnWidths.rekening },
+        1: { cellWidth: detailColumnWidths.uraian },
+        2: { cellWidth: detailColumnWidths.fisik },
+        3: { cellWidth: detailColumnWidths.pokok },
+        4: { cellWidth: detailColumnWidths.denda },
+        5: { cellWidth: detailColumnWidths.jumlah },
+      },
+      margin: { left: marginX, right: marginX },
+    });
+
+    const signatureY = getTableFinalY(doc, currentY + 18) + 10;
+    const leftX = 78;
+    const rightX = pageWidth - 78;
+    const leftJabatan = `${isAddAn ? "a.n. " : ""}${safeString(data.user_signature_jabatan, "")}`.trim();
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.text("Mengetahui", leftX, signatureY, { align: "center" });
+    doc.text(leftJabatan, leftX, signatureY + 5, { align: "center" });
+    doc.text(safeString(formatIndonesianDate(data.tglsetor), ""), rightX, signatureY, { align: "center" });
+    doc.text(safeString(data.jabatan, ""), rightX, signatureY + 5, { align: "center" });
+
+    doc.setFont("helvetica", "bold");
+    const leftName = safeString(data.user_signature_name, "").toUpperCase();
+    const rightName = safeString(data.nama_bendahara, "").toUpperCase();
+    drawCenteredUnderlinedText(doc, leftName, leftX, signatureY + 28);
+    drawCenteredUnderlinedText(doc, rightName, rightX, signatureY + 28);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.text(safeString(data.user_signature_pangkat, ""), leftX, signatureY + 34, { align: "center" });
+    doc.text(formatNip(data.user_signature_nip), leftX, signatureY + 39, { align: "center" });
+    doc.text(safeString(data.pangkat_bendahara, ""), rightX, signatureY + 34, { align: "center" });
+    doc.text(formatNip(data.nip_bendahara), rightX, signatureY + 39, { align: "center" });
+  };
+
  const addSignatureBlockSts = (
   doc: jsPDF,
   leftJabatan: string,
@@ -513,7 +620,7 @@ const generateStsPdf = (data: SetoranPajakCetakData) => {
 
   // 2. Judul Instansi
   doc.setFontSize(11);
-  doc.text("PEMERINTAH PROVINSI MALUKU UTARA", 105, 38, { align: "center" });
+  doc.text(`PEMERINTAH PROVINSI ${REGION_NAME}`, 105, 38, { align: "center" });
 
   // 3. Nominal Utama (Besar & Tebal)
   doc.setFontSize(12);
@@ -550,8 +657,8 @@ const generateStsPdf = (data: SetoranPajakCetakData) => {
 
   // 6. Blok Tanda Tangan
   const leftJabatanText = isAddAn
-    ? `a.n. ${safeString(data.jabatan || selectedMengetahui?.jabatan, "Bendahara Penerima")}`
-    : safeString(data.jabatan || selectedMengetahui?.jabatan, "Bendahara Penerima");
+    ? `a.n. ${safeString(data.user_signature_jabatan, "")}`
+    : safeString(data.user_signature_jabatan, "");
 
   addSignatureBlockSts(
     doc,
@@ -631,18 +738,38 @@ const generateStsPdf = (data: SetoranPajakCetakData) => {
   const generateRinciPdf = (data: SetoranPajakCetakData) => {
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
-    addCommonHeader(doc, "Badan Pendapatan Daerah", safeString(data.header, ""), "RINCI");
+    addCommonHeader(doc, "Badan Pendapatan Daerah", safeString(data.nama_upt, ""), "RINCI");
 
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.5);
-    doc.text(`Nomor STS : ${safeString(data.nosts)}`, 14, 43);
-    doc.text(`Tanggal   : ${safeString(formatIndonesianDate(data.tglsetor))}`, 14, 49);
-    doc.text(`Bank      : ${safeString(data.bank_name, "-")}`, 150, 43);
-    doc.text(`No. Rek   : ${safeString(data.bank_account_number, "-")}`, 150, 49);
+    const leftLabelX = 10;
+    const leftColonX = 36;
+    const leftValueX = 42;
+    const rightLabelX = 198;
+    const rightColonX = 232;
+    const rightValueX = 238;
+    const drawInfoRow = (label: string, value: string, x: number, colonX: number, valueX: number, y: number) => {
+      doc.text(label, x, y);
+      doc.text(":", colonX, y);
+      doc.text(value, valueX, y);
+    };
 
-    const terbilangLines = doc.splitTextToSize(`Terbilang : ${safeString(data.terbilang)}`, pageWidth - 28);
-    doc.text(terbilangLines, 14, 56);
-    const tableStartY = 60 + terbilangLines.length * 4;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.8);
+    drawInfoRow("STS Nomor", safeString(data.nosts), leftLabelX, leftColonX, leftValueX, 43);
+    drawInfoRow("Tanggal", safeString(formatIndonesianDate(data.tglsetor)), leftLabelX, leftColonX, leftValueX, 49);
+    drawInfoRow("Jmlh Total", `Rp. ${formatNumberId(data.total_nominal)}`, leftLabelX, leftColonX, leftValueX, 55);
+    drawInfoRow("Bank", safeString(data.bank_name, "-"), rightLabelX, rightColonX, rightValueX, 43);
+    drawInfoRow("Rekening", safeString(data.bank_account_number, "-"), rightLabelX, rightColonX, rightValueX, 49);
+
+    const terbilangLines = doc.splitTextToSize(safeString(data.terbilang), 145);
+    drawInfoRow("Terbilang", terbilangLines[0] || "-", leftLabelX, leftColonX, leftValueX, 61);
+    terbilangLines.slice(1).forEach((line: string, index: number) => {
+      doc.text(line, leftValueX, 67 + index * 4);
+    });
+
+    const summaryStartY = 76 + Math.max(0, terbilangLines.length - 1) * 4;
+    drawInfoRow("P K B", `Rp. ${formatNumberId(data.total_pkb)}`, leftLabelX, leftColonX, leftValueX, summaryStartY);
+    drawInfoRow("BBN - KB", `Rp. ${formatNumberId(data.total_bbn_kb)}`, leftLabelX, leftColonX, leftValueX, summaryStartY + 7);
+    const tableStartY = summaryStartY + 12;
 
     const body = collectRinciRows(data);
 
@@ -682,43 +809,120 @@ const generateStsPdf = (data: SetoranPajakCetakData) => {
         no: { halign: "center", cellWidth: 10 },
         rekening: { cellWidth: 38 },
         uraian: { cellWidth: pageWidth - 20 - 10 - 38 - 18 - 36 - 36 - 36 },
-        fisik: { halign: "center", cellWidth: 15 },
+        fisik: { halign: "center", cellWidth: 18 },
         pokok: { halign: "right", cellWidth: 36 },
         denda: { halign: "right", cellWidth: 36 },
         jumlah: { halign: "right", cellWidth: 36 },
       },
       willDrawPage: () => {
         if (doc.getCurrentPageInfo().pageNumber > 1) {
-          addCommonHeader(doc, "Badan Pendapatan Daerah", safeString(data.header, ""), "RINCI");
+          addCommonHeader(doc, "Badan Pendapatan Daerah", safeString(data.nama_upt, ""), "RINCI");
         }
       },
     });
 
-    const finalY = getTableFinalY(doc);
-    const totalPkb = formatNumberId(data.total_pkb ?? data.pokok_pkb);
-    const totalBbn = formatNumberId(data.total_bbn_kb ?? data.pokok_bbnkb);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.text(`TOTAL PKB    : Rp ${totalPkb}`, 14, finalY + 8);
-    doc.text(`TOTAL BBN-KB : Rp ${totalBbn}`, 14, finalY + 14);
-    doc.text(`TOTAL        : Rp ${formatNumberId(data.total_nominal)}`, 14, finalY + 20);
-
-    const signatureY = ensureSignatureSpace(doc, finalY + 32);
-    addSignatureBlockSts(
-      doc,
-      `a.n. ${safeString(data.jabatan || data.user_signature_jabatan || selectedMengetahui?.jabatan, "Bendahara Penerima")}`,
-      safeString(data.user_signature_name),
-      safeString(data.user_signature_nip, ""),
-      safeString(data.nama_bendahara),
-      safeString(data.nip_bendahara, ""),
-      signatureY,
-    );
+    addRinciFooter(doc, data, getTableFinalY(doc) + 1);
 
     return doc;
   };
 
+  const generateOfficeReport = (data: SetoranPajakCetakData): OfficeReport => {
+    const landscape = cetakFormat === "rinci";
+    // Use the same column proportions, values and signature choices as the PDF.
+    const widths = cetakFormat === "sts" ? [45, 40, 50, 55]
+      : landscape ? [10, 38, 83, 18, 36, 36, 36] : [12, 32, 116, 30];
+    const count = widths.length;
+    const rows: OfficeRow[] = [];
+    const cell = (value: string | number, span = 1, align: OfficeCell["align"] = "left"): OfficeCell => ({ value, span, align });
+    const full = (value: string | number, height = 7, bold = false, align: OfficeCell["align"] = "left") => {
+      rows.push({ cells: [cell(value, count, align)], height, bold });
+    };
+    const amount = (value: unknown) => Number(String(value ?? 0).replace(/,/g, "")) || 0;
+    const money = (value: string) => value === "-" ? "-" : Number(value.replace(/\./g, "").replace(",", "."));
+    const signatures = (sts = false) => {
+      const leftSpan = landscape ? 3 : 2;
+      const pair = (left: string, right: string, height = 6, bold = false, underline = false) => {
+        rows.push({ height, bold, cells: [
+          { ...cell(left, leftSpan, sts ? "left" : "center"), underline },
+          { ...cell(right, count - leftSpan, sts ? "left" : "center"), underline },
+        ] });
+      };
+      if (sts) {
+        pair(`${isAddAn ? "a.n. " : ""}${safeString(data.user_signature_jabatan, "")}`, "", 7, true);
+      } else {
+        pair("Mengetahui", formatIndonesianDate(data.tglsetor));
+        pair(`${isAddAn ? "a.n. " : ""}${safeString(data.user_signature_jabatan, "")}`.trim(), safeString(data.jabatan, ""));
+      }
+      full("", sts ? 28 : 18);
+      pair(safeString(data.user_signature_name, sts ? "-" : "").toUpperCase(), safeString(data.nama_bendahara, sts ? "-" : "").toUpperCase(), 6, true, true);
+      if (!sts) pair(safeString(data.user_signature_pangkat, ""), safeString(data.pangkat_bendahara, ""));
+      pair(formatNip(data.user_signature_nip), formatNip(data.nip_bendahara), 6, sts);
+    };
+
+    if (cetakFormat === "sts") {
+      full("", 18);
+      full(safeString(data.nosts), 13, true, "center");
+      full(`PEMERINTAH PROVINSI ${REGION_NAME}`, 12, true, "center");
+      full(amount(data.total_nominal), 12, true, "center");
+      rows.push({ height: 12, bold: true, cells: [{ ...cell(safeString(data.terbilang), count, "center"), italic: true }] });
+      rows.push({ height: 9, bold: true, cells: [cell(""), cell("Penerimaan Tanggal"), cell(`: ${formatIndonesianDate(data.tglsetor)}`, 2)] });
+      for (const [label, value] of [["Penerimaan PKB", data.total_pkb], ["Penerimaan BBN-KB", data.total_bbn_kb]] as const) {
+        rows.push({ height: 7, bold: true, cells: [cell(""), cell(label), cell("Rp."), cell(amount(value), 1, "right")] });
+      }
+      full("", 42);
+      signatures(true);
+    } else {
+      full("", 6);
+      full(`PEMERINTAH PROVINSI ${REGION_NAME}`, 7, true, "center");
+      full("Badan Pendapatan Daerah", 6, true, "center");
+      full(safeString(data.nama_upt, ""), 6, false, "center");
+      rows.push({ cells: [cell("", count)], height: 4, border: true });
+      full(landscape ? "RINCI" : "REKAPITULASI PENERIMAAN", 9, true, "center");
+      const info = (label: string, value: string, right = "") => {
+        if (landscape) rows.push({ cells: [cell(`${label} : ${value}`, 4), cell(right, 3)], height: 6, bold: true });
+        else full(`${label} : ${value}`, 6);
+      };
+      info(landscape ? "STS Nomor" : "Nomor STS", safeString(data.nosts), `Bank : ${safeString(data.bank_name)}`);
+      info("Tanggal", formatIndonesianDate(data.tglsetor), `Rekening : ${safeString(data.bank_account_number)}`);
+      if (landscape) {
+        info("Jmlh Total", `Rp. ${formatNumberId(data.total_nominal)}`);
+        info("Terbilang", safeString(data.terbilang));
+        full("", 8);
+        info("P K B", `Rp. ${formatNumberId(data.total_pkb)}`);
+        info("BBN - KB", `Rp. ${formatNumberId(data.total_bbn_kb)}`);
+      }
+      full("", 3);
+      const headings = landscape ? ["NO", "REKENING", "URAIAN RINCIAN OBYEK", "FISIK", "POKOK", "DENDA", "JUMLAH"] : ["NO", "KODE REK", "JENIS PAJAK", "JUMLAH"];
+      rows.push({ cells: headings.map((text) => cell(text, 1, "center")), border: true, bold: true, height: 9 });
+      // Repeat the report heading and table columns on subsequent printed pages.
+      rows.forEach((row) => { row.header = true; });
+      const details = landscape ? collectRinciRows(data).map((row) => [
+        cell(row.no, 1, "center"), cell(row.rekening), cell(row.uraian), cell(row.fisik, 1, "center"),
+        cell(money(row.pokok), 1, "right"), cell(money(row.denda), 1, "right"), cell(money(row.jumlah), 1, "right"),
+      ]) : collectRekapRows(data).map((row) => [cell(row.no, 1, "center"), cell(row.kode, 1, "center"), cell(row.jenis), cell(money(row.jumlah), 1, "right")]);
+      if (details.length) details.forEach((cells) => rows.push({ cells, border: true }));
+      else rows.push({ cells: [cell("Tidak ada data", count, "center")], border: true });
+      const summary = (label: string, values: Array<string | number>) => rows.push({
+        cells: [cell(label, count - values.length, "center"), ...values.map((value) => cell(value, 1, "right"))], border: true, bold: true,
+      });
+      if (landscape) {
+        summary("Jumlah PKB", ["-", amount(data.pokok_pkb), amount(data.denda_pkb), amount(data.total_pkb)]);
+        summary("Jumlah BBN-KB", ["-", amount(data.pokok_bbnkb), amount(data.denda_bbnkb), amount(data.total_bbn_kb)]);
+        summary("JUMLAH TOTAL", [amount(data.pokok_pkb) + amount(data.pokok_bbnkb), amount(data.denda_pkb) + amount(data.denda_bbnkb), amount(data.total_nominal)]);
+      } else {
+        summary("Jumlah PKB", [amount(data.total_pkb)]);
+        summary("Jumlah BBN-KB", [amount(data.total_bbn_kb)]);
+        summary("Total Jumlah PKB + Jumlah BBN-KB", [amount(data.total_pkb) + amount(data.total_bbn_kb)]);
+        full(`Terbilang : ${safeString(data.terbilang)}`, 12, true);
+      }
+      full("", 10);
+      signatures();
+    }
+    return { landscape, widths, rows, logo: cetakFormat !== "sts" };
+  };
+
   const handleCetak = async () => {
-    if (!selectedMengetahui) {
+    if (cetakFormat === "sts" && !selectedMengetahui) {
       setDialog({
         title: "Perhatian",
         message: "Silakan pilih nama Mengetahui terlebih dahulu.",
@@ -727,19 +931,25 @@ const generateStsPdf = (data: SetoranPajakCetakData) => {
       return;
     }
 
-    const popup = window.open("", "_blank");
+    const popup = outputFormat === "pdf" ? window.open("", "_blank") : null;
 
     try {
       setPrinting(true);
       const res = await getCetakData(Number(idsts), {
         format: cetakFormat,
-        user_signature_name: selectedMengetahui.nama,
-        user_signature_nip: selectedMengetahui.nip || "",
         is_add_an: isAddAn,
-        user_signature_id: selectedMengetahui.idpegawai,
+        user_signature_id: selectedMengetahui?.idpegawai,
       });
 
       const cetakData = res?.data ?? res;
+      if (outputFormat !== "pdf") {
+        const { exportSetoranExcel, exportSetoranWord } = await import("./exportSetoranPajak");
+        const report = generateOfficeReport(cetakData);
+        const filename = `Setoran_Pajak_${cetakFormat.toUpperCase()}_${safeString(cetakData.nosts, idsts).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+        if (outputFormat === "xlsx") await exportSetoranExcel(report, filename);
+        else await exportSetoranWord(report, filename);
+        return;
+      }
       const doc = cetakFormat === "rekap" ? generateRekapPdf(cetakData) : cetakFormat === "rinci" ? generateRinciPdf(cetakData) : generateStsPdf(cetakData);
       const blobUrl = doc.output("bloburl");
 
@@ -780,7 +990,7 @@ const generateStsPdf = (data: SetoranPajakCetakData) => {
 
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-3 p-2">
+    <div className={`-mb-6 -mt-3 flex min-h-0 flex-col gap-3 text-sm ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
       <SavingOverlay open={printing} isDarkMode={isDarkMode} label="Memproses cetak..." />
 
       {dialog && (
@@ -795,59 +1005,34 @@ const generateStsPdf = (data: SetoranPajakCetakData) => {
         />
       )}
 
-      {/* Main Form Table Card matching reference image */}
-      <div
-        className={`rounded-md border shadow-xs overflow-visible text-xs ${
-          isDarkMode
-            ? "bg-slate-800 border-slate-700 text-white"
-            : "bg-white border-gray-300 text-gray-900"
-        }`}
-      >
-        {/* Banner Header */}
-        <div
-          className={`py-1.5 px-4 text-center font-bold text-sm tracking-wide border-b ${
-            isDarkMode
-              ? "bg-blue-900/80 border-slate-700 text-blue-100"
-              : "bg-[#b0d0ff] border-gray-300 text-gray-900"
-          }`}
-        >
-          Cetak STS
-        </div>
+      <section aria-label="Cetak Setoran Pajak" className="[&>div]:mb-0">
+      <SectionCard title="Cetak Setoran Pajak" subtitle="Informasi setoran dan pilihan format cetak" isDarkMode={isDarkMode} noPadding>
 
-        {/* Table Controls */}
-        <div className="p-1">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <tbody>
               {/* Row 1: Nomor STS & UPTD Penyetor */}
-              <tr className={`border-b ${isDarkMode ? "border-slate-700" : "border-gray-200"}`}>
-                <td className="w-32 py-1.5 px-3 font-bold whitespace-nowrap align-middle">
+              <tr className={`border-b ${isDarkMode ? "border-slate-600" : "border-gray-300"}`}>
+                <th scope="row" className={`${labelClass} whitespace-nowrap`}>
                   Nomor STS
-                </td>
-                <td className="py-1.5 px-2 align-middle">
+                </th>
+                <td className={cellClass}>
                   <input
                     type="text"
                     value={detail?.nosts || ""}
                     disabled
                     readOnly
-                    className={`w-full max-w-md px-2 py-1 font-bold rounded border text-xs cursor-not-allowed ${
-                      isDarkMode
-                        ? "bg-slate-900/50 border-slate-600 text-slate-200"
-                        : "bg-gray-50 border-gray-300 text-gray-900"
-                    }`}
+                    className={`${fieldClass} max-w-md font-semibold disabled:cursor-not-allowed disabled:opacity-70`}
                   />
                 </td>
-                <td className="w-32 py-1.5 px-3 whitespace-nowrap align-middle">
+                <th scope="row" className={`${labelClass} whitespace-nowrap`}>
                   UPTD Penyetor
-                </td>
-                <td className="py-1.5 px-2 align-middle">
+                </th>
+                <td className={cellClass}>
                   <select
                     disabled
                     value={detail?.uptd_penyetor || ""}
-                    className={`w-full px-2 py-1 rounded border text-xs cursor-not-allowed ${
-                      isDarkMode
-                        ? "bg-slate-900/50 border-slate-600 text-slate-200"
-                        : "bg-gray-50 border-gray-300 text-gray-900"
-                    }`}
+                    className={`${fieldClass} disabled:cursor-not-allowed disabled:opacity-70`}
                   >
                     <option value={detail?.uptd_penyetor || ""}>
                       - {detail?.uptd_penyetor || "-"}
@@ -857,35 +1042,27 @@ const generateStsPdf = (data: SetoranPajakCetakData) => {
               </tr>
 
               {/* Row 2: Keterangan & Bendahara */}
-              <tr className={`border-b ${isDarkMode ? "border-slate-700" : "border-gray-200"}`}>
-                <td className="w-32 py-1.5 px-3 whitespace-nowrap align-middle">
+              <tr className={`border-b ${isDarkMode ? "border-slate-600" : "border-gray-300"}`}>
+                <th scope="row" className={`${labelClass} whitespace-nowrap`}>
                   Keterangan
-                </td>
-                <td className="py-1.5 px-2 align-middle">
+                </th>
+                <td className={cellClass}>
                   <input
                     type="text"
                     value={detail?.keterangan || ""}
                     disabled
                     readOnly
-                    className={`w-full max-w-md px-2 py-1 rounded border text-xs cursor-not-allowed ${
-                      isDarkMode
-                        ? "bg-slate-900/50 border-slate-600 text-slate-200"
-                        : "bg-gray-50 border-gray-300 text-gray-900"
-                    }`}
+                    className={`${fieldClass} max-w-md disabled:cursor-not-allowed disabled:opacity-70`}
                   />
                 </td>
-                <td className="w-32 py-1.5 px-3 whitespace-nowrap align-middle">
+                <th scope="row" className={`${labelClass} whitespace-nowrap`}>
                   Bendahara
-                </td>
-                <td className="py-1.5 px-2 align-middle">
+                </th>
+                <td className={cellClass}>
                   <select
                     disabled
                     value={detail?.penyetor || ""}
-                    className={`w-full px-2 py-1 rounded border text-xs cursor-not-allowed uppercase ${
-                      isDarkMode
-                        ? "bg-slate-900/50 border-slate-600 text-slate-200"
-                        : "bg-gray-50 border-gray-300 text-gray-900"
-                    }`}
+                    className={`${fieldClass} uppercase disabled:cursor-not-allowed disabled:opacity-70`}
                   >
                     <option value={detail?.penyetor || ""}>
                       {detail?.penyetor || "-"}
@@ -896,42 +1073,34 @@ const generateStsPdf = (data: SetoranPajakCetakData) => {
 
 
               {/* Row 3: Tanggal STS */}
-              <tr className={`border-b ${isDarkMode ? "border-slate-700" : "border-gray-200"}`}>
-                <td className="w-32 py-1.5 px-3 whitespace-nowrap align-middle">
+              <tr className={`border-b ${isDarkMode ? "border-slate-600" : "border-gray-300"}`}>
+                <th scope="row" className={`${labelClass} whitespace-nowrap`}>
                   Tanggal STS
-                </td>
-                <td className="py-1.5 px-2 align-middle">
+                </th>
+                <td className={cellClass}>
                   <input
                     type="text"
                     value={formatDate(detail?.tglsts)}
                     disabled
                     readOnly
-                    className={`w-36 px-2 py-1 rounded border text-xs cursor-not-allowed ${
-                      isDarkMode
-                        ? "bg-slate-900/50 border-slate-600 text-slate-200"
-                        : "bg-gray-50 border-gray-300 text-gray-900"
-                    }`}
+                    className={`${fieldClass} w-36 disabled:cursor-not-allowed disabled:opacity-70`}
                   />
                 </td>
-                <td className="w-32 py-1.5 px-3 whitespace-nowrap align-middle"></td>
-                <td className="py-1.5 px-2 align-middle"></td>
+                <th className={labelClass}></th>
+                <td className={cellClass}></td>
               </tr>
               {/* Row 4: Mengetahui & Pilihan Cetak Format */}
               <tr>
-                <td className="w-32 py-1.5 px-3 whitespace-nowrap align-middle">
+                <th scope="row" className={`${labelClass} whitespace-nowrap`}>
                   Mengetahui
-                </td>
-                <td className="py-1.5 px-2 align-middle">
+                </th>
+                <td className={cellClass}>
                   <div className="flex items-center gap-2">
                     <div ref={mengetahuiRef} className="relative w-64">
                       <button
                         type="button"
-                        onClick={() => setShowMengetahuiDropdown(!showMengetahuiDropdown)}
-                        className={`w-full px-2.5 py-1 rounded border text-xs flex items-center justify-between font-semibold ${
-                          isDarkMode
-                            ? "bg-slate-700 border-slate-600 text-white hover:bg-slate-650"
-                            : "bg-white border-gray-300 text-gray-900 hover:bg-gray-50"
-                        }`}
+                        onClick={toggleMengetahuiDropdown}
+                        className={`${fieldClass} flex items-center justify-between gap-2 text-left text-sm font-normal`}
                       >
                         <span className="truncate">
                           {selectedMengetahui ? selectedMengetahui.nama : "Pilih Mengetahui..."}
@@ -939,84 +1108,75 @@ const generateStsPdf = (data: SetoranPajakCetakData) => {
                         <ChevronDown size={14} className="ml-1 opacity-60 flex-shrink-0" />
                       </button>
 
-                      {showMengetahuiDropdown && (
+                      {showMengetahuiDropdown && createPortal(
                         <div
-                          className={`absolute left-0 top-full mt-1 w-80 rounded-md border shadow-xl z-50 overflow-hidden ${
+                          ref={mengetahuiMenuRef}
+                          style={mengetahuiMenuStyle}
+                          className={`z-[1100] rounded-md border shadow-lg overflow-hidden ${
                             isDarkMode
-                              ? "bg-slate-800 border-slate-700 text-white"
-                              : "bg-white border-gray-300 text-gray-900"
+                              ? "bg-slate-900 border-slate-700 text-white"
+                              : "bg-white border-gray-200 text-gray-900"
                           }`}
                         >
-                          <div className="p-1.5 border-b border-gray-200 dark:border-slate-700">
+                          <div className={`p-2 border-b ${isDarkMode ? "border-slate-700" : "border-gray-200"}`}>
                             <input
                               type="text"
                               placeholder="Cari nama pegawai..."
                               value={mengetahuiSearch}
                               onChange={(e) => setMengetahuiSearch(e.target.value)}
                               autoFocus
-                              className={`w-full px-2.5 py-1 rounded border text-xs outline-none ${
-                                isDarkMode
-                                  ? "bg-slate-900 border-slate-600 text-white"
-                                  : "bg-gray-50 border-gray-300 text-gray-900"
-                              }`}
+                              className={fieldClass}
                             />
                           </div>
-                          <div className="max-h-48 overflow-y-auto divide-y divide-gray-100 dark:divide-slate-700">
+                          <div className="max-h-64 overflow-auto py-1">
                             {filteredMengetahui.length === 0 ? (
-                              <div className="px-3 py-2 text-xs text-gray-400 text-center">
-                                tidak ada data
+                              <div className={`px-3 py-2 text-sm text-center ${isDarkMode ? "text-slate-400" : "text-gray-500"}`}>
+                                Pegawai tidak ditemukan
                               </div>
                             ) : (
                               filteredMengetahui.map((opt) => (
                                 <button
-                                  key={opt.idbend}
+                                  key={opt.idpegawai}
                                   type="button"
                                   onClick={() => {
                                     setSelectedMengetahui(opt);
                                     setShowMengetahuiDropdown(false);
                                   }}
-                                  className={`w-full text-left px-3 py-1.5 hover:bg-blue-600 hover:text-white transition-colors ${
-                                    selectedMengetahui?.idbend === opt.idbend
-                                      ? "bg-blue-500 text-white"
-                                      : ""
+                                  className={`w-full px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${
+                                    selectedMengetahui?.idpegawai === opt.idpegawai
+                                      ? isDarkMode ? "bg-slate-800" : "bg-slate-50"
+                                      : isDarkMode ? "hover:bg-slate-800" : "hover:bg-slate-50"
                                   }`}
                                 >
-                                  <div className="font-semibold text-xs">{opt.nama}</div>
+                                  <div className="font-medium">{opt.nama}</div>
                                   {opt.nip && (
-                                    <div className="text-[10px] opacity-75">NIP: {opt.nip}</div>
+                                    <div className="mt-0.5 text-xs opacity-75">NIP: {opt.nip}</div>
                                   )}
                                 </button>
                               ))
                             )}
                           </div>
-                        </div>
+                        </div>,
+                        document.body,
                       )}
                     </div>
 
                     <select
                       value={isAddAn ? "true" : "false"}
                       onChange={(e) => setIsAddAn(e.target.value === "true")}
-                      className={`px-2.5 py-1 rounded border text-xs font-semibold ${
-                        isDarkMode
-                          ? "bg-slate-700 border-slate-600 text-white"
-                          : "bg-white border-gray-300 text-gray-900"
-                      }`}
+                      className={`${fieldClass} w-20 text-sm`}
                     >
                       <option value="false">-</option>
                       <option value="true">a.n.</option>
                     </select>
                   </div>
                 </td>
-                <td className="w-32 py-1.5 px-3 whitespace-nowrap align-middle"></td>
-                <td className="py-1.5 px-2 align-middle">
+                <th className={labelClass}></th>
+                <td className={cellClass}>
                   <select
                     value={cetakFormat}
                     onChange={(e) => setCetakFormat(e.target.value as CetakFormat)}
-                    className={`w-32 px-2.5 py-1 rounded border text-xs font-bold ${
-                      isDarkMode
-                        ? "bg-slate-700 border-slate-600 text-white"
-                        : "bg-white border-gray-300 text-gray-900"
-                    }`}
+                    className={`${fieldClass} w-32 font-semibold`}
                   >
                     <option value="sts">STS</option>
                     <option value="rekap">Rekap</option>
@@ -1027,47 +1187,37 @@ const generateStsPdf = (data: SetoranPajakCetakData) => {
             </tbody>
           </table>
         </div>
-      </div>
-
-      {/* Footer Controls matching reference image */}
-      <div className="flex items-center justify-end gap-2 pt-1">
+      <div className="flex flex-wrap justify-end gap-2 border-t px-4 py-3">
         <select
           value={outputFormat}
-          onChange={(e) => setOutputFormat(e.target.value)}
-          className={`h-7 px-2 rounded border text-xs ${
-            isDarkMode
-              ? "bg-slate-800 border-slate-600 text-slate-200"
-              : "bg-white border-gray-300 text-gray-800 shadow-xs"
-          }`}
+          onChange={(e) => setOutputFormat(e.target.value as OutputFormat)}
+          style={{ width: "112px" }}
+          className={`${fieldClass} h-7 min-w-0 px-2 py-0 text-xs`}
         >
           <option value="pdf">pdf</option>
+          <option value="xlsx">Excel (.xlsx)</option>
+          <option value="docx">Word (.docx)</option>
         </select>
 
         <button
           type="button"
           onClick={handleCetak}
-          disabled={printing || !selectedMengetahui}
-          className={`h-7 px-4 rounded border text-xs font-bold shadow-xs active:translate-y-0.5 transition-all disabled:opacity-50 ${
-            isDarkMode
-              ? "bg-slate-700 hover:bg-slate-600 border-slate-500 text-white"
-              : "bg-gradient-to-b from-gray-50 to-gray-200 hover:from-gray-100 hover:to-gray-300 border-gray-400 text-gray-800"
-          }`}
+          disabled={printing || (cetakFormat === "sts" && !selectedMengetahui)}
+          className="px-10 py-2 rounded-md text-xs font-bold tracking-widest text-white shadow-lg transition bg-green-600 hover:bg-green-700 disabled:opacity-60"
         >
           CETAK DATA
         </button>
 
         <button
           type="button"
-          onClick={() => navigate("/setoran/setoran-pajak")}
-          className={`h-7 px-4 rounded border text-xs font-bold shadow-xs active:translate-y-0.5 transition-all ${
-            isDarkMode
-              ? "bg-slate-700 hover:bg-slate-600 border-slate-500 text-slate-200"
-              : "bg-gradient-to-b from-gray-50 to-gray-200 hover:from-gray-100 hover:to-gray-300 border-gray-400 text-gray-800"
-          }`}
+          onClick={() => navigate("/setoran/setoran-pajak", { state: location.state })}
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-bold transition-colors ${isDarkMode ? "text-slate-400 hover:text-white hover:bg-slate-800" : "text-gray-600 hover:text-blue-600 hover:bg-gray-100"}`}
         >
-          KELUAR
+          <ChevronLeft size={18} /> KEMBALI
         </button>
       </div>
+      </SectionCard>
+      </section>
     </div>
   );
 };

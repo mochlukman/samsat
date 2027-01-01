@@ -37,7 +37,7 @@ class TransHistPendataanDetUpdate(BaseModel):
 class TransHistPendataanDetResponse(BaseModel):
     idhistpendataandet: int
     idhistpendataan: int
-    idpenetapan: int
+    idpenetapan: Optional[int]
     nourut: int
     transid: str
     ket1: str
@@ -46,6 +46,9 @@ class TransHistPendataanDetResponse(BaseModel):
     histid: str
     status: str
     lokasi: Optional[str]
+    nokohir: Optional[str] = None
+    archived_at: Optional[datetime] = None
+    archived_by: Optional[str] = None
     created_at: datetime
     created_by: Optional[str]
     updated_at: datetime

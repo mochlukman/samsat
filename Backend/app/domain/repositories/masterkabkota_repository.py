@@ -47,3 +47,7 @@ class MasterKabKotaRepository(ABC):
     @abstractmethod
     def get_by_bpkbid(self, bpkbid: str) -> Optional[MasterKabKota]:
         pass
+
+    @abstractmethod
+    def get_by_nmkabkota(self, nmkabkota: str) -> Optional[MasterKabKota]:
+        pass

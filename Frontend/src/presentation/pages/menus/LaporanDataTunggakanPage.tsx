@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { PeriodeInduk, WilayahInduk } from './FilterDaftarInduk'
+import { useFilterDaftarInduk } from './useFilterDaftarInduk'
+import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import * as XLSX from 'xlsx'
-import { apiFetchJson, joinUrl } from '../../../Api/http'
+import { rptDataTunggakanApi } from '../../../Api/rptdatatunggakan'
 import { jnsKendaraanApi, type JnsKendaraan } from '../../../Api/jnskendaraan'
-import { masterKabKotaApi, type MasterKabKota } from '../../../Api/masterkabkota'
-import { masterKecamatanApi, type MasterKecamatan } from '../../../Api/masterkecamatan'
-import { masterKelurahanApi, type MasterKelurahan } from '../../../Api/masterkelurahan'
 import { masterMerkApi, type MasterMerk } from '../../../Api/mastermerk'
-import { AppDialog, type AppDialogVariant } from '../../../shared/ui'
+import { AppDialog, SavingOverlay, SectionCard, type AppDialogVariant } from '../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
+import { REGION_NAME } from '../../../shared/config/env'
 
 const laporanDefault = 'Data Tunggakan'
 
@@ -30,7 +30,6 @@ const penandatanganMeta: Record<
 
 type LaporanDataTunggakanPageProps = {
   laporanLabel?: string
-  reportPath?: string
 }
 
 type DialogState = {
@@ -39,24 +38,15 @@ type DialogState = {
   variant: AppDialogVariant
 }
 
-const getTodayDateValue = () => {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
+const tnkLabels: Record<string, string> = { H: 'Pribadi', K: 'Umum', M: 'Pemerintah' }
 
 export const LaporanDataTunggakanPage = ({
   laporanLabel = laporanDefault,
-  reportPath = '/report/datatunggakan/',
 }: LaporanDataTunggakanPageProps) => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>()
   const laporan = laporanLabel
-  const periodeInputRef = useRef<HTMLInputElement | null>(null)
   const [reportLoading, setReportLoading] = useState(false)
   const [reportFormat, setReportFormat] = useState('pdf')
-  const [selectedPeriode, setSelectedPeriode] = useState(getTodayDateValue)
   const [showRekap, setShowRekap] = useState(false)
   const [kodeKendaraan, setKodeKendaraan] = useState('')
   const [jenisRoda, setJenisRoda] = useState('')
@@ -64,18 +54,18 @@ export const LaporanDataTunggakanPage = ({
   const [selectedJnsKendaraanId, setSelectedJnsKendaraanId] = useState('')
   const [merkOptions, setMerkOptions] = useState<MasterMerk[]>([])
   const [selectedMerkId, setSelectedMerkId] = useState('')
-  const [kabKotaOptions, setKabKotaOptions] = useState<MasterKabKota[]>([])
-  const [selectedKabKotaId, setSelectedKabKotaId] = useState('')
-  const [kecamatanOptions, setKecamatanOptions] = useState<MasterKecamatan[]>([])
-  const [selectedKecamatanId, setSelectedKecamatanId] = useState('')
-  const [kelurahanOptions, setKelurahanOptions] = useState<MasterKelurahan[]>([])
-  const [selectedKelurahanId, setSelectedKelurahanId] = useState('')
+  const filter = useFilterDaftarInduk()
+  const { kabKotaOptions, selectedKabKotaId, selectedKecamatanId, selectedKelurahanId } = filter
   const [selectedPenandatangan, setSelectedPenandatangan] = useState('Astuty Djamin')
   const [dialog, setDialog] = useState<DialogState | null>(null)
-  const reportBaseUrl = joinUrl('/api/v1', reportPath)
-  const inputSurfaceClass = isDarkMode
-    ? 'bg-slate-900 border-slate-500 text-slate-100'
-    : 'bg-gray-100 border-gray-300 text-gray-700'
+  const borderClass = isDarkMode ? 'border-slate-700' : 'border-gray-200'
+  const cellClass = 'px-3 py-2.5 text-left align-middle sm:px-4'
+  const labelClass = `${cellClass} w-32 text-xs font-semibold sm:w-[15%] ${
+    isDarkMode ? 'bg-slate-900/30 text-gray-400' : 'bg-gray-50 text-gray-500'
+  }`
+  const fieldClass = `min-w-0 rounded border p-2 outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-70 ${
+    isDarkMode ? 'border-slate-700 bg-slate-900 text-white' : 'border-gray-300 bg-white text-black'
+  }`
 
   const rowsFromResponse = (payload: unknown): Array<Record<string, unknown>> => {
     if (Array.isArray(payload)) {
@@ -107,18 +97,6 @@ export const LaporanDataTunggakanPage = ({
       }
     }
     return ''
-  }
-
-  const formatPeriodeDisplay = (value: string) => {
-    if (!value) return ''
-    const [year, month, day] = value.split('-')
-    if (!year || !month || !day) return value
-    return `${day}/${month}/${year}`
-  }
-
-  const formatPeriodeFileName = (value: string) => {
-    if (!value) return 'periode'
-    return value.replaceAll('-', '')
   }
 
   const formatTanggalFooter = () => {
@@ -174,57 +152,22 @@ export const LaporanDataTunggakanPage = ({
 
   const closeDialog = () => setDialog(null)
 
-  const handleKabKotaChange = (value: string) => {
-    setSelectedKabKotaId(value)
-    setKecamatanOptions([])
-    setSelectedKecamatanId('')
-    setKelurahanOptions([])
-    setSelectedKelurahanId('')
-  }
-
-  const handleKecamatanChange = (value: string) => {
-    setSelectedKecamatanId(value)
-    setKelurahanOptions([])
-    setSelectedKelurahanId('')
-  }
-
   const handleCetakData = async () => {
     setReportLoading(true)
     const startedAt = performance.now()
     try {
-      const reportQuery = new URLSearchParams()
-      if (selectedPeriode) {
-        reportQuery.set('periode', selectedPeriode.slice(0, 4))
-        reportQuery.set('akhirskp', selectedPeriode)
-      }
-      if (selectedJnsKendaraanId) {
-        reportQuery.set('jnskendid', selectedJnsKendaraanId)
-      }
-      if (jenisRoda === 'Roda 4') {
-        reportQuery.set('roda', '4')
-      }
-      if (jenisRoda === 'Roda 2,3') {
-        reportQuery.set('roda', '2')
-      }
-      if (kodeKendaraan) {
-        reportQuery.set('kodeplat', kodeKendaraan)
-      }
-      if (selectedMerkId) {
-        reportQuery.set('idmerk', selectedMerkId)
-      }
-      if (selectedKabKotaId) {
-        reportQuery.set('idkabkota', selectedKabKotaId)
-      }
-      if (selectedKecamatanId) {
-        reportQuery.set('idkecamatan', selectedKecamatanId)
-      }
-      if (selectedKelurahanId) {
-        reportQuery.set('idkelurahan', selectedKelurahanId)
-      }
-      reportQuery.set('rekap', showRekap ? 'true' : 'false')
-
-      const reportUrl = reportQuery.size > 0 ? `${reportBaseUrl}?${reportQuery.toString()}` : reportBaseUrl
-      const response = await apiFetchJson<unknown>(reportUrl, { method: 'GET' })
+      const response = await rptDataTunggakanApi.get({
+        p_thn: Number(filter.selectedTahun),
+        p_bln: Number(filter.selectedBulan),
+        jnskendid: selectedJnsKendaraanId || undefined,
+        roda: jenisRoda === 'Roda 4' ? 4 : jenisRoda === 'Roda 2,3' ? 2 : undefined,
+        kodeplat: kodeKendaraan || undefined,
+        idmerk: selectedMerkId ? Number(selectedMerkId) : undefined,
+        idkabkota: selectedKabKotaId ? Number(selectedKabKotaId) : undefined,
+        idkecamatan: selectedKecamatanId ? Number(selectedKecamatanId) : undefined,
+        idkelurahan: selectedKelurahanId ? Number(selectedKelurahanId) : undefined,
+        rekap: showRekap,
+      })
       const rows = rowsFromResponse(response)
       const sortedRows = [...rows].sort((left, right) => {
         const leftYear = parseNumber(getFirstValue(left, ['tahuntunggakan', 'tahun_tunggakan', 'tahun']))
@@ -246,6 +189,14 @@ export const LaporanDataTunggakanPage = ({
         ])
         return leftNopol.localeCompare(rightNopol, 'id', { sensitivity: 'base' })
       })
+
+      const vehicleInfo = (row: Record<string, unknown>) => {
+        const code = getFirstValue(row, ['tnk', 'kdplat', 'kodeplat']) || kodeKendaraan
+        return {
+          tnk: tnkLabels[code] ?? (code || '-'),
+          roda: getFirstValue(row, ['roda', 'jumlah_roda']) || '-',
+        }
+      }
 
       const preparedRows = sortedRows.map((row, index) => ({
         no: String(index + 1),
@@ -270,7 +221,7 @@ export const LaporanDataTunggakanPage = ({
         ]),
         merk: getFirstValue(row, ['merk']),
         tipeKendaraan: getFirstValue(row, ['tipekendaraan', 'tipe', 'type']),
-        tnk: getFirstValue(row, ['tnk']),
+        ...vehicleInfo(row),
         rangkaMesinWarna: [
           getFirstValue(row, ['norangka', 'no_rangka']),
           `${getFirstValue(row, ['nomesin', 'no_mesin'])} / ${getFirstValue(row, ['warna'])}`.trim(),
@@ -279,6 +230,7 @@ export const LaporanDataTunggakanPage = ({
       }))
 
       const preparedRekapRows = sortedRows.map((row) => ({
+        ...vehicleInfo(row),
         tahunTunggakan: getFirstValue(row, ['tahuntunggakan', 'tahun_tunggakan']) || '-',
         jenis: getFirstValue(row, ['kelompokkendaraan', 'jenis', 'jnskendaraan', 'groupjeniskend']) || '-',
         fisik: parseNumber(getFirstValue(row, ['fisik', 'jumlah_fisik', 'count'])),
@@ -308,7 +260,7 @@ export const LaporanDataTunggakanPage = ({
               row.pajakSd,
               row.stnkSd,
               row.nopol,
-              row.tnk,
+              `${row.tnk}\nRoda ${row.roda}`,
               row.tipeKendaraan || row.jenis,
               row.rangkaMesinWarna,
               row.telepon || '-',
@@ -369,7 +321,7 @@ export const LaporanDataTunggakanPage = ({
           ])
           items.forEach((row) => {
             body.push([
-              row.jenis,
+              `${row.jenis} / Roda ${row.roda} / ${row.tnk}`,
               formatNumberReport(row.fisik),
               formatNumberReport(row.dendaPkb),
               formatNumberReport(row.pokokPkb),
@@ -388,14 +340,16 @@ export const LaporanDataTunggakanPage = ({
       const selectedKabKotaLabel =
         kabKotaOptions.find((item) => String(item.idkabkota ?? '') === selectedKabKotaId)?.nmkabkota ??
         'SEMUA WILAYAH'
-      const periodeTahun = selectedPeriode ? selectedPeriode.slice(0, 4) : String(new Date().getFullYear())
-      const jenisLaporan = jenisRoda?.trim() || 'Roda 4'
+      const tnkLabel = kodeKendaraan ? `${kodeKendaraan} - ${tnkLabels[kodeKendaraan]}` : 'Semua TNK'
+      const jenisLaporan = `${jenisRoda || 'Semua roda'} / ${tnkLabel}`
 
       if (reportFormat === 'xlsx') {
         const excelRows = showRekap
           ? preparedRekapRows.map((row) => ({
               Tahun: row.tahunTunggakan,
               Kendaraan: row.jenis,
+              TNK: row.tnk,
+              Roda: row.roda,
               Fisik: row.fisik,
               'Denda PKB': row.dendaPkb,
               'Pokok PKB': row.pokokPkb,
@@ -411,6 +365,7 @@ export const LaporanDataTunggakanPage = ({
               'STNK s/d': row.stnkSd,
               'No.Polisi': row.nopol,
               TNK: row.tnk,
+              Roda: row.roda,
               'Tipe Kendaraan': row.tipeKendaraan || row.jenis,
               'Nomor Rangka / Mesin / Warna': row.rangkaMesinWarna,
               'No. Telp': row.telepon,
@@ -421,7 +376,7 @@ export const LaporanDataTunggakanPage = ({
         const worksheet = XLSX.utils.json_to_sheet(excelRows)
         const workbook = XLSX.utils.book_new()
         XLSX.utils.book_append_sheet(workbook, worksheet, showRekap ? 'Rekap Tunggakan' : 'Data Tunggakan')
-        XLSX.writeFile(workbook, `DATA_TUNGGAKAN_${formatPeriodeFileName(selectedPeriode)}.xlsx`)
+        XLSX.writeFile(workbook, `DATA_TUNGGAKAN_${filter.periodeFile}.xlsx`)
         setDialog({
           title: 'Berhasil',
           message: `Laporan data tunggakan berhasil dibuat dalam ${formatElapsedTime(
@@ -448,7 +403,7 @@ export const LaporanDataTunggakanPage = ({
       autoTable(doc, {
         startY: showRekap ? 78 : 70,
         head: showRekap
-          ? [['Tahun /\nKendaraan', 'Fisik', 'Denda PKB', 'Pokok PKB', 'PKB', 'SWDKLLJ']]
+          ? [['Tahun /\nKendaraan / Roda / TNK', 'Fisik', 'Denda PKB', 'Pokok PKB', 'PKB', 'SWDKLLJ']]
           : [[
               'No.',
               'Nama / Alamat Pemilik',
@@ -457,7 +412,7 @@ export const LaporanDataTunggakanPage = ({
               'Pajak\ns/d',
               'STNK\ns/d',
               'No.Polisi',
-              'TNK',
+              'TNK / Roda',
               'Tipe Kendaraan',
               'Nomor Rangka /\nMesin / Warna',
               'No.\nTelp',
@@ -559,14 +514,14 @@ export const LaporanDataTunggakanPage = ({
           doc.setFont('helvetica', 'bold')
           doc.setFontSize(8)
           const titleCenterX = pageWidth / 2
-          doc.text('PEMERINTAH PROVINSI MALUKU UTARA', titleCenterX, 20, { align: 'center' })
+          doc.text(`PEMERINTAH PROVINSI ${REGION_NAME.toUpperCase()}`, titleCenterX, 20, { align: 'center' })
           doc.text(showRekap ? 'DATA TUNGGAKAN PAJAK KENDARAAN' : `DATA TUNGGAKAN PAJAK KENDARAAN ${jenisLaporan.toUpperCase()}`, titleCenterX, 31, {
             align: 'center',
           })
           doc.text(`DI ${selectedKabKotaLabel.toUpperCase()}`, titleCenterX, 42, {
             align: 'center',
           })
-          doc.text(`PERIODE TAHUN : ${periodeTahun}`, titleCenterX, 53, { align: 'center' })
+          doc.text(`TUNGGAKAN S/D ${filter.periodeLabel.toUpperCase()}`, titleCenterX, 53, { align: 'center' })
           if (showRekap) {
             doc.text(`KENDARAAN ${jenisLaporan.toUpperCase()}`, titleCenterX, 64, { align: 'center' })
           }
@@ -585,10 +540,10 @@ export const LaporanDataTunggakanPage = ({
         )}.`,
         variant: 'success',
       })
-    } catch {
+    } catch (error) {
       setDialog({
         title: 'Gagal',
-        message: 'Gagal mengambil report untuk dicetak.',
+        message: error instanceof Error ? error.message : 'Gagal mengambil report untuk dicetak.',
         variant: 'error',
       })
     } finally {
@@ -624,377 +579,155 @@ export const LaporanDataTunggakanPage = ({
     return () => controller.abort()
   }, [])
 
-  useEffect(() => {
-    const controller = new AbortController()
-
-    const loadKabKota = async () => {
-      try {
-        const response = await masterKabKotaApi.dropdown(
-          { page: 1, limit: 200 },
-          { signal: controller.signal },
-        )
-        const items = Array.isArray(response.items) ? response.items : []
-        setKabKotaOptions(items)
-        setSelectedKabKotaId((prev) => prev)
-      } catch {
-        setKabKotaOptions([])
-        setSelectedKabKotaId('')
-      }
-    }
-
-    void loadKabKota()
-    return () => controller.abort()
-  }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const idkabkota = Number(selectedKabKotaId)
-
-    if (!Number.isFinite(idkabkota) || idkabkota <= 0) {
-      setKecamatanOptions([])
-      setSelectedKecamatanId('')
-      setKelurahanOptions([])
-      setSelectedKelurahanId('')
-      return () => controller.abort()
-    }
-
-    const loadKecamatan = async () => {
-      try {
-        const response = await masterKecamatanApi.dropdown(
-          { page: 1, limit: 200, idkabkota },
-          { signal: controller.signal },
-        )
-        const items = (Array.isArray(response.items) ? response.items : []).filter(
-          (item) => Number(item.idkabkota) === idkabkota,
-        )
-        setKecamatanOptions(items)
-        setSelectedKecamatanId((prev) => {
-          if (prev && items.some((item) => String(item.idkecamatan) === prev)) return prev
-          return ''
-        })
-      } catch {
-        setKecamatanOptions([])
-        setSelectedKecamatanId('')
-      }
-    }
-
-    void loadKecamatan()
-    return () => controller.abort()
-  }, [selectedKabKotaId])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const idkecamatan = Number(selectedKecamatanId)
-
-    if (!Number.isFinite(idkecamatan) || idkecamatan <= 0) {
-      setKelurahanOptions([])
-      setSelectedKelurahanId('')
-      return () => controller.abort()
-    }
-
-    const loadKelurahan = async () => {
-      try {
-        const response = await masterKelurahanApi.dropdown(
-          { page: 1, limit: 200, idkecamatan },
-          { signal: controller.signal },
-        )
-        const items = (Array.isArray(response.items) ? response.items : []).filter(
-          (item) => Number(item.idkecamatan) === idkecamatan,
-        )
-        setKelurahanOptions(items)
-        setSelectedKelurahanId((prev) => {
-          if (prev && items.some((item) => String(item.idkelurahan) === prev)) return prev
-          return ''
-        })
-      } catch {
-        setKelurahanOptions([])
-        setSelectedKelurahanId('')
-      }
-    }
-
-    void loadKelurahan()
-    return () => controller.abort()
-  }, [selectedKecamatanId])
-
   return (
-    <div className="w-full overflow-x-auto">
-      <div
-        className={`min-w-[860px] border rounded-md ${
-          isDarkMode ? 'border-slate-600 bg-slate-800' : 'border-gray-300 bg-white'
-        }`}
-      >
-        <div
-          className={`px-3 py-1 text-center text-[13px] font-bold rounded-t-md ${
-            isDarkMode ? 'bg-slate-700 text-slate-100' : 'bg-[#9dbbe8] text-[#12213d]'
-          }`}
-        >
-          Daftar Induk
-        </div>
+    <div className={`-mb-6 -mt-3 flex min-h-0 flex-col gap-3 text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+      <SavingOverlay open={reportLoading} isDarkMode={isDarkMode} label="Memproses cetak..." />
 
-        <div
-          className={`grid grid-cols-[180px_1fr] text-xs border-t ${
-            isDarkMode ? 'border-slate-600' : 'border-gray-300'
-          }`}
-        >
-          <div
-            className={`px-3 py-2 border-r ${
-              isDarkMode ? 'border-slate-600 bg-slate-700 text-slate-100' : 'border-gray-300 bg-gray-100 text-gray-700'
-            }`}
-          >
-            Laporan
-          </div>
-          <div className="px-2 py-1.5">
-            <div className="flex items-center gap-3">
-              <div
-                className={`w-[220px] h-6 px-2 flex items-center border rounded-sm text-xs ${
-                  inputSurfaceClass
-                }`}
-              >
-                {laporan}
-              </div>
-              <label className={`inline-flex items-center gap-1.5 text-xs ${isDarkMode ? 'text-slate-100' : 'text-gray-700'}`}>
-                <input
-                  type="checkbox"
-                  checked={showRekap}
-                  onChange={(event) => setShowRekap(event.target.checked)}
-                  className={`h-3.5 w-3.5 border ${isDarkMode ? 'border-slate-500 bg-slate-900' : 'border-gray-400 bg-white'}`}
-                />
-                <span>Rekap</span>
-              </label>
-            </div>
-          </div>
-        </div>
+      <section aria-label={`Laporan ${laporan}`} className="[&>div]:mb-0">
+        <SectionCard title="Data tunggakan" subtitle="Filter laporan dan pilihan format cetak" isDarkMode={isDarkMode} noPadding>
+          <table className="w-full table-fixed border-collapse">
+            <tbody>
+              <tr className={`border-b ${borderClass}`}>
+                <th scope="row" className={labelClass}>
+                  Laporan
+                </th>
+                <td className={cellClass}>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      type="text"
+                      aria-label="Laporan"
+                      value={laporan}
+                      readOnly
+                      className={`${fieldClass} w-full max-w-md font-semibold`}
+                    />
+                    <label className="inline-flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={showRekap}
+                        onChange={(event) => setShowRekap(event.target.checked)}
+                        className="h-4 w-4 accent-blue-600 focus-visible:outline-blue-500"
+                      />
+                      Rekap
+                    </label>
+                  </div>
+                </td>
+              </tr>
+              <tr className={`border-b ${borderClass}`}>
+                <th scope="row" className={labelClass}>
+                  Periode
+                </th>
+                <td className={cellClass}>
+                  <PeriodeInduk filter={filter} controlClass={fieldClass + " w-full"} />
+                </td>
+              </tr>
+              <tr className={`border-b ${borderClass}`}>
+                <th scope="row" className={labelClass}>
+                  Kendaraan
+                </th>
+                <td className={cellClass}>
+                  <div className="grid max-w-3xl gap-2 sm:grid-cols-2 xl:grid-cols-[7.5rem_8rem_minmax(0,1fr)_minmax(0,1fr)]">
+                    <select
+                      aria-label="Kode kendaraan"
+                      value={kodeKendaraan}
+                      onChange={(event) => setKodeKendaraan(event.target.value)}
+                      className={`${fieldClass} w-full`}
+                    >
+                      <option value="">Semua kode</option>
+                      <option>H</option>
+                      <option>K</option>
+                      <option>M</option>
+                    </select>
+                    <select
+                      aria-label="Jenis roda"
+                      value={jenisRoda}
+                      onChange={(event) => setJenisRoda(event.target.value)}
+                      className={`${fieldClass} w-full`}
+                    >
+                      <option value="">Semua roda</option>
+                      <option>Roda 4</option>
+                      <option>Roda 2,3</option>
+                    </select>
+                    <select
+                      aria-label="Jenis kendaraan"
+                      value={selectedJnsKendaraanId}
+                      onChange={(event) => setSelectedJnsKendaraanId(event.target.value)}
+                      className={`${fieldClass} w-full`}
+                    >
+                      <option value="">Semua jenis kendaraan</option>
+                      {jenisKendaraanOptions.length === 0 && <option disabled>Data jenis kendaraan tidak tersedia</option>}
+                      {jenisKendaraanOptions.map((item) => (
+                        <option key={item.jnskendid} value={item.jnskendid}>
+                          {item.jnskendid} -- {item.jnskend}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Merk kendaraan"
+                      value={selectedMerkId}
+                      onChange={(event) => setSelectedMerkId(event.target.value)}
+                      className={`${fieldClass} w-full`}
+                    >
+                      <option value="">Semua merk</option>
+                      {merkOptions.length === 0 && <option disabled>Data merk tidak tersedia</option>}
+                      {merkOptions.map((item) => (
+                        <option key={item.idmerk} value={String(item.idmerk)}>
+                          {item.kdmerk ?? item.idmerk} . {item.nmmerk}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </td>
+              </tr>
+              <tr className={`border-b ${borderClass}`}>
+                <th scope="row" className={labelClass}>
+                  Wilayah
+                </th>
+                <td className={cellClass}>
+                  <WilayahInduk filter={filter} controlClass={`${fieldClass} w-full`} />
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" className={labelClass}>
+                  Penandatangan
+                </th>
+                <td className={cellClass}>
+                  <select
+                    aria-label="Penandatangan"
+                    value={selectedPenandatangan}
+                    onChange={(event) => setSelectedPenandatangan(event.target.value)}
+                    className={`${fieldClass} w-full max-w-[16rem]`}
+                  >
+                    {Object.keys(penandatanganMeta).map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            </tbody>
+          </table>
 
-        <div
-          className={`grid grid-cols-[180px_1fr] text-xs border-t ${
-            isDarkMode ? 'border-slate-600' : 'border-gray-300'
-          }`}
-        >
-          <div
-            className={`px-3 py-2 border-r ${
-              isDarkMode ? 'border-slate-600 bg-slate-700 text-slate-100' : 'border-gray-300 bg-gray-100 text-gray-700'
-            }`}
-          >
-            Periode
-          </div>
-          <div className="px-2 py-1.5 flex items-center gap-2">
-            <div className="relative inline-flex items-center">
-              <input
-                type="text"
-                readOnly
-                value={formatPeriodeDisplay(selectedPeriode)}
-                className={`h-6 w-[106px] px-2 pr-7 border rounded-none text-xs ${inputSurfaceClass}`}
-              />
-              <input
-                ref={periodeInputRef}
-                type="date"
-                value={selectedPeriode}
-                onChange={(event) => setSelectedPeriode(event.target.value)}
-                className="pointer-events-none absolute right-0 top-0 h-0 w-0 opacity-0"
-                tabIndex={-1}
-                aria-hidden="true"
-              />
-              <button
-                type="button"
-                onClick={() => periodeInputRef.current?.showPicker?.()}
-                className={`absolute right-0 top-0 flex h-6 w-6 items-center justify-center border rounded-none ${
-                  isDarkMode
-                    ? 'border-slate-500 bg-slate-700 text-slate-100'
-                    : 'border-gray-300 bg-gray-100 text-gray-700'
-                }`}
-                aria-label="Pilih periode"
-              >
-                <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 fill-none stroke-current" aria-hidden="true">
-                  <rect x="2" y="3" width="12" height="11" rx="1" strokeWidth="1.2" />
-                  <path d="M5 2v3M11 2v3M2 6.5h12" strokeWidth="1.2" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div
-          className={`grid grid-cols-[180px_1fr] text-xs border-t ${
-            isDarkMode ? 'border-slate-600' : 'border-gray-300'
-          }`}
-        >
-          <div
-            className={`px-3 py-2 border-r ${
-              isDarkMode ? 'border-slate-600 bg-slate-700 text-slate-100' : 'border-gray-300 bg-gray-100 text-gray-700'
-            }`}
-          >
-            Kendaraan
-          </div>
-          <div className="px-2 py-1.5 space-y-1.5">
-            <div className="flex items-center gap-2">
-              <select
-                value={kodeKendaraan}
-                onChange={(event) => setKodeKendaraan(event.target.value)}
-                className={`h-6 px-1 border rounded-sm ${inputSurfaceClass}`}
-              >
-                <option value="">Semua</option>
-                <option>H</option>
-                <option>K</option>
-                <option>M</option>
-              </select>
-              <select
-                value={jenisRoda}
-                onChange={(event) => setJenisRoda(event.target.value)}
-                className={`h-6 px-1 border rounded-sm ${inputSurfaceClass}`}
-              >
-                <option value="">Semua</option>
-                <option>Roda 4</option>
-                <option>Roda 2,3</option>
-              </select>
-              <select
-                value={selectedJnsKendaraanId}
-                onChange={(event) => setSelectedJnsKendaraanId(event.target.value)}
-                className={`h-6 min-w-[160px] px-1 border rounded-sm ${inputSurfaceClass}`}
-              >
-                <option value="">Semua</option>
-                {jenisKendaraanOptions.length === 0 ? (
-                  <option value="">Data jenis kendaraan tidak tersedia</option>
-                ) : (
-                  jenisKendaraanOptions.map((item) => (
-                    <option key={item.jnskendid} value={item.jnskendid}>
-                      {item.jnskendid} -- {item.jnskend}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
+          <div className={`flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3 ${borderClass}`}>
             <select
-              value={selectedMerkId}
-              onChange={(event) => setSelectedMerkId(event.target.value)}
-              className={`h-6 min-w-[140px] px-1 border rounded-sm ${inputSurfaceClass}`}
+              aria-label="Format cetak"
+              value={reportFormat}
+              onChange={(event) => setReportFormat(event.target.value)}
+              className={`${fieldClass} w-28 px-2 py-1 text-xs`}
             >
-              <option value="">Semua</option>
-              {merkOptions.length === 0 ? (
-                <option value="">Data merk tidak tersedia</option>
-              ) : (
-                merkOptions.map((item) => (
-                  <option key={item.idmerk} value={String(item.idmerk)}>
-                    {item.kdmerk ?? item.idmerk} . {item.nmmerk}
-                  </option>
-                ))
-              )}
+              <option value="pdf">PDF</option>
+              <option value="xlsx">Excel (.xlsx)</option>
             </select>
+            <button
+              type="button"
+              onClick={() => void handleCetakData()}
+              disabled={reportLoading || !!filter.status}
+              className="rounded-md bg-green-600 px-10 py-2 text-xs font-bold tracking-widest text-white shadow-lg transition hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 disabled:cursor-wait disabled:opacity-60"
+            >
+              CETAK DATA
+            </button>
           </div>
-        </div>
+        </SectionCard>
+      </section>
 
-        <div
-          className={`grid grid-cols-[180px_1fr] text-xs border-t ${
-            isDarkMode ? 'border-slate-600' : 'border-gray-300'
-          }`}
-        >
-          <div
-            className={`px-3 py-2 border-r ${
-              isDarkMode ? 'border-slate-600 bg-slate-700 text-slate-100' : 'border-gray-300 bg-gray-100 text-gray-700'
-            }`}
-          >
-            Wilayah
-          </div>
-          <div className="px-2 py-1.5 flex items-center gap-2">
-            <select
-              value={selectedKabKotaId}
-              onChange={(event) => handleKabKotaChange(event.target.value)}
-              className={`h-6 min-w-[120px] px-1 border rounded-sm ${inputSurfaceClass}`}
-            >
-              <option value="">Semua</option>
-              {kabKotaOptions.length === 0 ? (
-                <option value="">Data kabupaten tidak tersedia</option>
-              ) : (
-                kabKotaOptions.map((item) => (
-                  <option key={item.idkabkota} value={String(item.idkabkota)}>
-                    {item.nmkabkota}
-                  </option>
-                ))
-              )}
-            </select>
-            <select
-              value={selectedKecamatanId}
-              onChange={(event) => handleKecamatanChange(event.target.value)}
-              disabled={!selectedKabKotaId}
-              className={`h-6 min-w-[130px] px-1 border rounded-sm ${inputSurfaceClass}`}
-            >
-              <option value="">Semua</option>
-              {kecamatanOptions.length === 0 ? (
-                <option value="">Data kecamatan tidak tersedia</option>
-              ) : (
-                kecamatanOptions.map((item) => (
-                  <option key={item.idkecamatan} value={String(item.idkecamatan)}>
-                    {item.nmkecamatan}
-                  </option>
-                ))
-              )}
-            </select>
-            <select
-              value={selectedKelurahanId}
-              onChange={(event) => setSelectedKelurahanId(event.target.value)}
-              disabled={!selectedKecamatanId}
-              className={`h-6 min-w-[90px] px-1 border rounded-sm ${inputSurfaceClass}`}
-            >
-              <option value="">Semua</option>
-              {kelurahanOptions.length === 0 ? (
-                <option value="">Data kelurahan tidak tersedia</option>
-              ) : (
-                kelurahanOptions.map((item) => (
-                  <option key={item.idkelurahan} value={String(item.idkelurahan)}>
-                    {item.nmkelurahan}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
-        </div>
-
-        <div
-          className={`grid grid-cols-[180px_1fr] text-xs border-y ${
-            isDarkMode ? 'border-slate-600' : 'border-gray-300'
-          }`}
-        >
-          <div
-            className={`px-3 py-2 border-r ${
-              isDarkMode ? 'border-slate-600 bg-slate-700 text-slate-100' : 'border-gray-300 bg-gray-100 text-gray-700'
-            }`}
-          >
-            Penandatangan
-          </div>
-          <div className="px-2 py-1.5">
-            <select
-              value={selectedPenandatangan}
-              onChange={(event) => setSelectedPenandatangan(event.target.value)}
-              className={`h-6 min-w-[160px] px-1 border rounded-sm ${inputSurfaceClass}`}
-            >
-              <option>Astuty Djamin</option>
-              <option>Rahmat Hidayat</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="flex justify-end items-center gap-2 px-2 py-1.5">
-          <select
-            value={reportFormat}
-            onChange={(event) => setReportFormat(event.target.value)}
-            className={`h-6 px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
-          >
-            <option value="pdf">pdf</option>
-            <option value="xlsx">xlsx</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => void handleCetakData()}
-            disabled={reportLoading}
-            className={`h-6 px-3 rounded-full border text-[11px] font-bold tracking-wide ${
-              isDarkMode
-                ? 'bg-slate-700 border-slate-500 text-slate-100'
-                : 'bg-gradient-to-b from-white to-gray-200 border-gray-400 text-gray-700'
-            } ${reportLoading ? 'opacity-60' : ''}`}
-          >
-            {reportLoading ? 'MEMPROSES...' : 'CETAK DATA'}
-          </button>
-        </div>
-      </div>
       <AppDialog
         open={Boolean(dialog)}
         isDarkMode={isDarkMode}

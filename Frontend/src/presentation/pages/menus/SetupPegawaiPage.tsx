@@ -2,6 +2,9 @@ import { Edit, Filter, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { apiFetchJson, joinUrl } from '../../../Api/http'
+import { masterPegawaiApi, MASTERPEGAWAI_API_BASE_URL } from '../../../Api/masterpegawai'
+import { getStoredAuth } from '../../../Api/auth'
+import { masterUptApi, type MasterUptRead } from '../../../Api/masterupt'
 import { SectionCard, SortableHeader } from '../../../shared/ui'
 import type { SortConfig } from '../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
@@ -21,9 +24,9 @@ type ModuleConfig = {
 type PegawaiApiItem = {
   idpegawai?: number
   idktp?: number | null
-  nip?: string
+  nip?: string | null
   nik?: string | null
-  nama?: string
+  nama?: string | null
   idupt?: number | null
   status?: string | number | null
   jabatan?: string | null
@@ -31,21 +34,27 @@ type PegawaiApiItem = {
   golongan?: string | null
   uid?: string | null
   telepon?: string | null
-  created_at?: string
-  updated_at?: string
+  created_at?: string | null
+  updated_at?: string | null
   created_by?: string | null
   updated_by?: string | null
 }
 
-type UptApiItem = {
-  idupt?: number
-  kdupt?: string
-  nmupt?: string
+
+
+const fetchData = async (signal?: AbortSignal): Promise<PegawaiApiItem[]> => {
+  const auth = getStoredAuth()
+  if (!auth) throw new Error('Sesi login tidak tersedia. Silakan masuk kembali.')
+  const items: PegawaiApiItem[] = []
+  for (let page = 1; ; page += 1) {
+    const batch = await masterPegawaiApi.list(auth, { page, limit: 200 }, { signal })
+    items.push(...batch)
+    if (batch.length < 200) return items
+  }
 }
 
 const title = 'Data Pegawai'
-const apiBaseUrl = 'http://127.0.0.1:8000/api/v1/masterpegawai/'
-const uptApiUrl = 'http://127.0.0.1:8000/api/v1/masterupt/'
+const apiBaseUrl = `${MASTERPEGAWAI_API_BASE_URL}/`
 
 type FormState = {
   nip: string
@@ -69,16 +78,7 @@ const fallbackConfig: ModuleConfig = {
     { key: 'pangkat', label: 'Pangkat' },
     { key: 'status', label: 'Status', align: 'center' },
   ],
-  data: [
-    {
-      id: 1,
-      nip: '3124',
-      nama: 'ACHMAD A SE',
-      jabatan: 'Staf',
-      pangkat: 'III C',
-      status: 'Aktif',
-    },
-  ],
+  data: [],
 }
 
 const golonganOptions = [
@@ -140,14 +140,6 @@ const normalizeApiConfig = (payload: unknown): ModuleConfig | null => {
   }
 }
 
-const isModuleConfig = (payload: unknown): payload is ModuleConfig => {
-  if (typeof payload !== 'object' || payload === null) {
-    return false
-  }
-  const value = payload as ModuleConfig
-  return Array.isArray(value.columns) && Array.isArray(value.data)
-}
-
 const buildFormState = (item?: PegawaiApiItem | null): FormState => ({
   nip: item?.nip?.trim() ?? '',
   nik: item?.nik ?? '',
@@ -193,8 +185,11 @@ export const SetupPegawaiPage = () => {
   const [searchField, setSearchField] = useState('all')
   const [matchExact, setMatchExact] = useState(false)
   const [moduleConfig, setModuleConfig] = useState<ModuleConfig | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
   const [apiItems, setApiItems] = useState<PegawaiApiItem[]>([])
-  const [uptList, setUptList] = useState<UptApiItem[]>([])
+  const [uptError, setUptError] = useState<string | null>(null)
+  const [uptList, setUptList] = useState<MasterUptRead[]>([])
   const [editingId, setEditingId] = useState<number | null>(null)
   const [formState, setFormState] = useState<FormState>(() => buildFormState())
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -210,42 +205,50 @@ export const SetupPegawaiPage = () => {
 
   useEffect(() => {
     let isMounted = true
-    setModuleConfig(null)
-
+    const controller = new AbortController()
     const load = async () => {
       try {
-        const data = await apiFetchJson<PegawaiApiItem[]>(apiBaseUrl)
+        const data = await fetchData(controller.signal)
         if (!isMounted) return
-        const normalized = normalizeApiConfig(data)
-        setModuleConfig(
-          normalized ?? (isModuleConfig(data) ? data : fallbackConfig),
-        )
-        setApiItems(Array.isArray(data) ? data : [])
-      } catch {
+        setModuleConfig(normalizeApiConfig(data) ?? fallbackConfig)
+        setApiItems(data)
+      } catch (error) {
         if (!isMounted) return
+        setLoadError(error instanceof Error ? error.message : 'Gagal memuat data pegawai.')
         setModuleConfig(fallbackConfig)
         setApiItems([])
+      } finally {
+        if (isMounted) setIsLoading(false)
       }
     }
-
     void load()
-
     return () => {
       isMounted = false
+      controller.abort()
     }
   }, [])
 
   useEffect(() => {
     let isMounted = true
+    const controller = new AbortController()
 
     const loadUpt = async () => {
+      setUptError(null)
       try {
-        const data = await apiFetchJson<UptApiItem[]>(uptApiUrl)
-        if (!isMounted) return
-        setUptList(Array.isArray(data) ? data : [])
-      } catch {
+        const auth = getStoredAuth()
+        if (!auth) throw new Error('Sesi login tidak tersedia. Silakan masuk kembali.')
+        const items: MasterUptRead[] = []
+        for (let page = 1; ; page += 1) {
+          const batch = await masterUptApi.list(auth, { page, limit: 200 }, { signal: controller.signal })
+          if (!isMounted) return
+          items.push(...batch)
+          if (batch.length < 200) break
+        }
+        setUptList(items)
+      } catch (error) {
         if (!isMounted) return
         setUptList([])
+        setUptError(error instanceof Error ? error.message : 'Gagal memuat daftar UPT.')
       }
     }
 
@@ -253,6 +256,7 @@ export const SetupPegawaiPage = () => {
 
     return () => {
       isMounted = false
+      controller.abort()
     }
   }, [])
 
@@ -332,7 +336,7 @@ export const SetupPegawaiPage = () => {
     return Array.from({ length: maxVisible }, (_, idx) => start + idx)
   }, [currentPage, totalPages])
 
-  const subtitleContent = `Manajemen data ${title} aktif`
+  const subtitleContent = `Kelola ${title} dan statusnya`
   const isEditing = editingId !== null
 
   useEffect(() => {
@@ -350,17 +354,18 @@ export const SetupPegawaiPage = () => {
   }, [formState.golongan, formState.pangkat])
 
   const loadData = async () => {
-    setModuleConfig(null)
+    setIsLoading(true)
+    setLoadError(null)
+    setModuleConfig(fallbackConfig)
+    setApiItems([])
     try {
-      const data = await apiFetchJson<PegawaiApiItem[]>(apiBaseUrl)
-      const normalized = normalizeApiConfig(data)
-      setModuleConfig(
-        normalized ?? (isModuleConfig(data) ? data : fallbackConfig),
-      )
-      setApiItems(Array.isArray(data) ? data : [])
-    } catch {
-      setModuleConfig(fallbackConfig)
-      setApiItems([])
+      const data = await fetchData()
+      setModuleConfig(normalizeApiConfig(data) ?? fallbackConfig)
+      setApiItems(data)
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Gagal memuat data pegawai.')
+    } finally {
+      setIsLoading(false)
     }
   }
 
@@ -429,7 +434,7 @@ export const SetupPegawaiPage = () => {
     return (
       <div className="space-y-6">
         <SectionCard
-          title={`Input Data ${title}`}
+          title={`${isEditing ? 'Edit' : 'Tambah'} ${title}`}
           subtitle={isEditing ? 'Perbarui data yang dipilih' : 'Formulir entri data baru'}
           isDarkMode={isDarkMode}
         >
@@ -441,6 +446,7 @@ export const SetupPegawaiPage = () => {
                 </label>
                 <input
                   type="text"
+                  required inputMode="numeric" pattern="[0-9]{18}" maxLength={18} title="NIP harus terdiri dari 18 angka"
                   value={formState.nip}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, nip: event.target.value }))
@@ -477,6 +483,7 @@ export const SetupPegawaiPage = () => {
                 </label>
                 <input
                   type="text"
+                  maxLength={50}
                   value={formState.nama}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, nama: event.target.value }))
@@ -495,6 +502,7 @@ export const SetupPegawaiPage = () => {
                 </label>
                 <input
                   type="text"
+                  maxLength={100}
                   value={formState.jabatan}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, jabatan: event.target.value }))
@@ -547,11 +555,12 @@ export const SetupPegawaiPage = () => {
                 >
                   <option value="">Pilih UPT</option>
                   {uptList.map((upt) => (
-                    <option key={upt.idupt ?? ''} value={String(upt.idupt ?? '')}>
+                    <option key={upt.idupt} value={String(upt.idupt)}>
                       {`${upt.kdupt ?? ''} - ${upt.nmupt ?? ''}`.trim()}
                     </option>
                   ))}
                 </select>
+                {uptError ? <p role="alert" className="mt-1 text-sm text-red-500">{uptError}</p> : null}
               </div>
               <div>
                 <label className="block text-xs font-bold uppercase text-gray-500 mb-1">
@@ -559,6 +568,7 @@ export const SetupPegawaiPage = () => {
                 </label>
                 <input
                   type="text"
+                  maxLength={15}
                   value={formState.uid}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, uid: event.target.value }))
@@ -643,6 +653,7 @@ export const SetupPegawaiPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => setSearchField(event.target.value)}
             className={`search-param-select px-3 py-2 w-full sm:w-48 border rounded-md text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -664,7 +675,8 @@ export const SetupPegawaiPage = () => {
             />
             <input
               type="text"
-              placeholder={`Cari data ${title}...`}
+              aria-label={`Cari ${title}`}
+              placeholder={`Cari ${title}...`}
               value={searchQuery}
               onChange={(event) => {
                 setSearchQuery(event.target.value)
@@ -678,6 +690,7 @@ export const SetupPegawaiPage = () => {
             />
           </div>
           <button
+            aria-label="Filter"
             className={`p-2 border rounded-md ${
               isDarkMode ? 'border-slate-600' : 'border-gray-300'
             }`}
@@ -695,7 +708,7 @@ export const SetupPegawaiPage = () => {
               onChange={(event) => setMatchExact(event.target.checked)}
               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
             />
-            Sama persis
+            Match
           </label>
         </div>
         <button
@@ -705,6 +718,9 @@ export const SetupPegawaiPage = () => {
           <Plus size={16} /> Tambah Data
         </button>
       </div>
+
+      {loadError ? <p role="alert" className="text-sm text-red-500">Gagal memuat data: {loadError}</p> : null}
+      {submitError ? <p role="alert" className="text-sm text-red-500">{submitError}</p> : null}
 
       <SectionCard
         title={`Daftar ${title}`}
@@ -719,6 +735,7 @@ export const SetupPegawaiPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value))
@@ -760,6 +777,13 @@ export const SetupPegawaiPage = () => {
               </tr>
             </thead>
             <tbody className={`divide-y ${isDarkMode ? 'divide-slate-700' : 'divide-gray-100'}`}>
+              {currentItems.length === 0 ? (
+                <tr>
+                  <td colSpan={activeConfig.columns.length + 1} className="px-6 py-4 text-center text-sm text-gray-500">
+                    {isLoading ? 'Memuat data pegawai...' : loadError ? 'Data gagal dimuat.' : 'Tidak ada data pegawai.'}
+                  </td>
+                </tr>
+              ) : null}
               {currentItems.map((item, idx) => {
                 const rowId = String(item.id ?? '')
                 return (
@@ -856,7 +880,7 @@ export const SetupPegawaiPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -880,7 +904,7 @@ export const SetupPegawaiPage = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

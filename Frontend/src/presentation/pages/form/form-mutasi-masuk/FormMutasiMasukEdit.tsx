@@ -1514,7 +1514,7 @@ export const FormMutasiMasukEdit = () => {
                 <div className={`h-9 w-28 rounded ${skeletonBaseClass}`} />
               </div>
 
-              <div className="flex mb-6 gap-2">
+              <div className="flex flex-wrap mb-6 gap-2" aria-hidden="true">
                 <div
                   className={`h-10 flex-1 min-w-[150px] rounded ${skeletonBaseClass}`}
                 />

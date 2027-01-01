@@ -1,5 +1,5 @@
 import { apiFetchJson, handleUnauthorized, joinUrl } from './http'
-import { apiV1Url } from './api'
+import { apiV1Url, USE_COOKIE_SESSION } from './api'
 import {
   buildAuthorizationHeaderValue,
   getStoredAuth,
@@ -33,6 +33,7 @@ export type AppUserLoginResponse = {
 export type AppUserMeResponse = {
   userid: string
   idupt?: number | null
+  idkabkota?: number | null
   nmkabkota?: string | null
   kdtahap?: string | null
   idpeg?: number | null
@@ -171,14 +172,14 @@ const readErrorMessage = async (response: Response) => {
 
 export const isAppUserLoggedIn = () => {
   if (typeof window === 'undefined') return false
-  const userid = window.localStorage.getItem(USER_STORAGE_KEY)
-  const token = window.localStorage.getItem(TOKEN_STORAGE_KEY)
+  const userid = window.sessionStorage.getItem(USER_STORAGE_KEY)
+  const token = window.sessionStorage.getItem(TOKEN_STORAGE_KEY)
   return Boolean(userid && token)
 }
 
 export const getStoredUserId = (): string | null => {
   if (typeof window === 'undefined') return null
-  const userid = window.localStorage.getItem(USER_STORAGE_KEY)
+  const userid = window.sessionStorage.getItem(USER_STORAGE_KEY)
   if (!userid) return null
   const trimmed = userid.trim()
   return trimmed ? trimmed : null
@@ -186,9 +187,9 @@ export const getStoredUserId = (): string | null => {
 
 export const storeAuthFromLogin = (login: AppUserLoginResponse) => {
   if (typeof window === 'undefined') return
-  window.localStorage.setItem(USER_STORAGE_KEY, login.userid)
-  window.localStorage.setItem(TOKEN_STORAGE_KEY, login.access_token)
-  window.localStorage.setItem(TOKEN_TYPE_STORAGE_KEY, normalizeTokenType(login.token_type))
+  window.sessionStorage.setItem(USER_STORAGE_KEY, login.userid)
+  window.sessionStorage.setItem(TOKEN_STORAGE_KEY, login.access_token)
+  window.sessionStorage.setItem(TOKEN_TYPE_STORAGE_KEY, normalizeTokenType(login.token_type))
 }
 
 export const clearStoredAuth = () => {
@@ -201,22 +202,27 @@ export const clearStoredAuth = () => {
     }
   }
 
-  window.localStorage.removeItem(USER_STORAGE_KEY)
-  window.localStorage.removeItem(TOKEN_STORAGE_KEY)
-  window.localStorage.removeItem(TOKEN_TYPE_STORAGE_KEY)
+  window.sessionStorage.removeItem(USER_STORAGE_KEY)
+  window.sessionStorage.removeItem(TOKEN_STORAGE_KEY)
+  window.sessionStorage.removeItem(TOKEN_TYPE_STORAGE_KEY)
 }
 
 export const appUserLogin = async (
   payload: AppUserLoginRequest,
   options?: { signal?: AbortSignal },
 ): Promise<AppUserLoginResponse> => {
+  const timeoutSignal = AbortSignal.timeout(15_000)
   const response = await fetch(`${APPUSER_API_BASE_URL}/login`, {
+    credentials: 'include',
     method: 'POST',
     headers: {
+      ...(USE_COOKIE_SESSION ? { 'X-Session-Mode': 'cookie' } : {}),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(payload),
-    signal: options?.signal,
+    signal: options?.signal
+      ? AbortSignal.any([options.signal, timeoutSignal])
+      : timeoutSignal,
   })
 
   if (!response.ok) {
@@ -241,6 +247,7 @@ export const appUserMe = async (options: {
 
   const promise = (async () => {
     const init: RequestInit = {
+      credentials: 'include',
       method: 'GET',
       headers: {
         Authorization: authHeader,
@@ -283,6 +290,7 @@ export const appUserLogout = async (options: {
   signal?: AbortSignal
 }) => {
   const response = await fetch(`${APPUSER_API_BASE_URL}/logout`, {
+    credentials: 'include',
     method: 'POST',
     headers: {
       Authorization: buildAuthorizationHeaderValue({ token: options.token, tokenType: options.tokenType }),

@@ -1,3 +1,5 @@
+import { KendaraanStnkPage } from '../../presentation/pages/menus/KendaraanStnkPage'
+import { VehicleAccess } from './VehicleAccess'
 import { createBrowserRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { LandingLayout, MainLayout } from '../../presentation/layouts'
@@ -16,8 +18,10 @@ import {
   KendaraanPengesahanPage,
   KendaraanHistoryPage,
   LaporanBukuWpPage,
+  LaporanDataPiutangPage,
   LaporanIndukPage,
   LaporanRekapitulasiPage,
+  JasaRaharjaPage,
   LaporanSkpPage,
   LaporanTunggakanPage,
   LandingPage,
@@ -37,6 +41,7 @@ import {
   SetupMerkPage,
   SetupModelPage,
   SetupPegawaiPage,
+  SetupPromoPajakPage,
   SetupSkpdPage,
   SetupRunningTextPage,
   SetupTargetApbdPage,
@@ -56,13 +61,11 @@ import {
 import { FormMasterKendaraan } from '../../presentation/pages/form/form-master-kendaraan/FormMasterKendaraan'
 import { FormMasterKendaraanEdit } from '../../presentation/pages/form/form-master-kendaraan/FormMasterKendaraanEdit'
 import { FormMasterKendaraanNopol } from '../../presentation/pages/form/form-master-kendaraan/FormMasterKendaraanNopol'
-import { FormHapusKendaraanEdit } from '../../presentation/pages/form/form-master-kendaraan/FormHapusKendaraanEdit'
 import { FormMutasiKeluarEdit } from '../../presentation/pages/form/form-mutasi-keluar/FormMutasiKeluarEdit'
 import { FormMutasiKeluarKepolisian } from '../../presentation/pages/form/form-mutasi-keluar/FormMutasiKeluarKepolisian'
 import { FormMutasiMasukDalamProv } from '../../presentation/pages/form/form-mutasi-masuk/FormMutasiMasukDalamProv'
 import { FormMutasiMasukPencarianDataDalamProv } from '../../presentation/pages/form/form-mutasi-masuk/FormMutasiMasukPencarianDataDalamProv'
 import { FormMutasiMasukLuarProv } from '../../presentation/pages/form/form-mutasi-masuk/FormMutasiMasukLuarProv'
-import { FormMutasiMasukEntryManual } from '../../presentation/pages/form/form-mutasi-masuk/FormMutasiMasukEntryManual'
 import { FormBlokirKendaraanEdit } from '../../presentation/pages/form/form-master-kendaraan/FormBlokirKendaraanEdit'
 import { mapMenuToRoutes } from '../../presentation/mappers/menuMapper'
 import type { MenuConfig } from '../../presentation/mappers/menuMapper'
@@ -79,10 +82,11 @@ import { FormUserAplikasi } from '../../presentation/pages/form/form-user-aplika
 import { FormUserAplikasiEdit } from '../../presentation/pages/form/form-user-aplikasi/FormUserAplikasiEdit'
 import { FormUserGroup } from '../../presentation/pages/form/form-user-group/FormUserGroup'
 import { FormUserGroupEdit } from '../../presentation/pages/form/form-user-group/FormUserGroupEdit'
-import { FormMutasiMasukEdit } from '../../presentation/pages/form/form-mutasi-masuk/FormMutasiMasukEdit'
 import { LaporanAkhirPajakPage } from '../../presentation/pages/menus/LaporanAkhirPajakPage'
 import { LaporanDataKepemilikanPage } from '../../presentation/pages/menus/LaporanDataKepemilikanPage'
 import { LaporanDataTunggakanPage } from '../../presentation/pages/menus/LaporanDataTunggakanPage'
+import { LaporanDataSuratTeguranPage } from '../../presentation/pages/menus/LaporanDataSuratTeguranPage'
+import { LaporanSemuaTunggakanPage } from '../../presentation/pages/menus/LaporanSemuaTunggakanPage'
 import { LaporanKendaraanBaruPage } from '../../presentation/pages/menus/LaporanKendaraanBaruPage'
 import { LaporanMutasiKeluarPage } from '../../presentation/pages/menus/LaporanMutasiKeluarPage'
 import { LaporanBlokirKendaraanPage } from '../../presentation/pages/menus/LaporanBlokirKendaraanPage'
@@ -92,11 +96,18 @@ import { FormPenetapan } from '../../presentation/pages/form/form-penetapan/Form
 import { FormKetetapanEdit } from '../../presentation/pages/form/form-ketetapan/FormKetetapanEdit'
 import { FormPembayaran } from '../../presentation/pages/form/form-pembayaran/FormPembayaran'
 import { FormCetakBukti } from '../../presentation/pages/form/form-pembayaran/formCetakBuktiBayar'
+import { FormHitungTarif } from '../../presentation/pages/form/form-hitung-tarif/FormHitungTarif'
 import { FormSetoranPajakTambah } from '../../presentation/pages/form/form-setoran-pajak/FormSetoranPajakTambah'
 import { DetailSetoranPajak } from '../../presentation/pages/form/form-setoran-pajak/DetailSetoranPajak'
 import { FormSetoranPajakTambahDetail } from '../../presentation/pages/form/form-setoran-pajak/FormSetoranPajakTambahDetail'
 import { FormSetoranPajakEdit } from '../../presentation/pages/form/form-setoran-pajak/FormSetoranPajakEdit'
 import { FormCetakSetoranPajak } from '../../presentation/pages/form/form-setoran-pajak/FormCetakSetoranPajak'
+import { FormLaporanBulananPenagihan } from '../../presentation/pages/form/form-penagihan/FormLaporanBulananPenagihan'
+import { DetailDataSuratTagihanBaru } from '../../presentation/pages/form/form-surat-tagihan/detail-data-surat-tagihan-baru'
+import { FormDataSuratTagihanRoute } from '../../presentation/pages/form/form-surat-tagihan/form-data-surat-tagihan-route'
+import { FormDataSuratTagihanEdit } from '../../presentation/pages/form/form-surat-tagihan/FormDataSuratTagihanEdit'
+import { DetailDataSuratTagihan } from '../../presentation/pages/form/form-surat-tagihan/detail-data-surat-tagihan'
+import { FormCetakLaporan } from '../../presentation/pages/form/form-surat-tagihan/FormCetakLaporan'
 
 const resolveMenuElement = (menu: MenuConfig): ReactNode => {
   const guarded = (element: ReactNode) => (
@@ -132,6 +143,8 @@ const resolveMenuElement = (menu: MenuConfig): ReactNode => {
       return guarded(<SetupJenisTarifPage />)
     case 'setup-daftar-tarif':
       return guarded(<SetupDaftarTarifPage />)
+    case 'setup-promo-pajak':
+      return guarded(<SetupPromoPajakPage />)
     case 'user-daftar-menu':
       return guarded(<UserDaftarMenu />)
     case 'user-group':
@@ -143,31 +156,35 @@ const resolveMenuElement = (menu: MenuConfig): ReactNode => {
     case 'kendaraan-master':
       return guarded(<KendaraanMasterPage />)
     case 'kendaraan-master-tambah':
-      return <FormMasterKendaraan />
+      return <VehicleAccess action="create" flag="stinsert"><FormMasterKendaraan /></VehicleAccess>
+    case 'kendaraan-master-detail':
+      return <VehicleAccess action="detail" flag="stview"><FormMasterKendaraanEdit readOnly /></VehicleAccess>
     case 'kendaraan-master-edit':
-      return <FormMasterKendaraanEdit />
+      return <VehicleAccess action="edit" flag="stupdate"><FormMasterKendaraanEdit /></VehicleAccess>
     case 'kendaraan-history':
-      return guarded(<KendaraanHistoryPage />)
+      return <VehicleAccess action="history" flag="stview"><KendaraanHistoryPage /></VehicleAccess>
     case 'kendaraan-blokir':
-      return guarded(<KendaraanBlokirPage />)
+      return <VehicleAccess action="block" flag="stview"><KendaraanBlokirPage /></VehicleAccess>
     case 'kendaraan-blokir-edit':
-      return <FormBlokirKendaraanEdit />
+      return <VehicleAccess action="editBlock" flag="stupdate"><FormBlokirKendaraanEdit /></VehicleAccess>
     case 'kendaraan-hapus':
-      return guarded(<KendaraanHapusPage />)
+      return <VehicleAccess action="remove" flag="stview"><KendaraanHapusPage /></VehicleAccess>
     case 'kendaraan-hapus-edit':
-      return <FormHapusKendaraanEdit />
+      return <div role="alert">Hapus Data hanya dapat dilihat.</div>
     case 'kendaraan-nopol':
-      return guarded(<KendaraanNopolPage />)
+      return <VehicleAccess action="police" flag="stview"><KendaraanNopolPage /></VehicleAccess>
     case 'kendaraan-nopol-edit':
-      return <FormMasterKendaraanNopol />
+      return <VehicleAccess action="police" flag="stinsert"><FormMasterKendaraanNopol /></VehicleAccess>
     case 'kendaraan-mutasi-masuk':
-      return guarded(<KendaraanMutasiMasukPage />)
+      return <VehicleAccess action="transferList" flag="stview"><KendaraanMutasiMasukPage /></VehicleAccess>
     case 'kendaraan-mutasi-keluar':
-      return guarded(<KendaraanMutasiKeluarPage />)
+      return <VehicleAccess action="transferList" flag="stview"><KendaraanMutasiKeluarPage /></VehicleAccess>
+    case 'kendaraan-stnk':
+      return <VehicleAccess action="police" flag="stview"><KendaraanStnkPage readOnly /></VehicleAccess>
     case 'kendaraan-pengesahan':
-      return guarded(<KendaraanPengesahanPage />)
+      return <VehicleAccess action="police" flag="stview"><KendaraanPengesahanPage readOnly /></VehicleAccess>
     case 'kendaraan-migrasi':
-      return guarded(<KendaraanMigrasiPage />)
+      return <VehicleAccess action="police" flag="stview"><KendaraanMigrasiPage /></VehicleAccess>
     case 'transaksi-pendataan':
       return guarded(<TransaksiPendataanPage />)
     case 'transaksi-penetapan':
@@ -204,6 +221,8 @@ const resolveMenuElement = (menu: MenuConfig): ReactNode => {
       return guarded(<LaporanIndukPage />)
     case 'laporan-buku-wp':
       return guarded(<LaporanBukuWpPage />)
+    case 'jasa-raharja':
+      return guarded(<JasaRaharjaPage />)
     case 'laporan-skp':
       return guarded(<LaporanSkpPage />)
     case 'laporan-rekapitulasi':
@@ -218,6 +237,12 @@ const resolveMenuElement = (menu: MenuConfig): ReactNode => {
       return guarded(<LaporanMutasiKeluarPage />)
     case 'laporan-data-tunggakan':
       return guarded(<LaporanDataTunggakanPage />)
+    case 'laporan-data-surat-teguran':
+      return guarded(<LaporanDataSuratTeguranPage />)
+    case 'laporan-semua-tunggakan':
+      return guarded(<LaporanSemuaTunggakanPage />)
+    case 'laporan-data-piutang':
+      return guarded(<LaporanDataPiutangPage />)
     case 'sample-laporan':
       return guarded(<LaporanAkhirPajakPage />)
     case 'laporan-mutasi-masuk':
@@ -280,6 +305,30 @@ export const appRouter = createBrowserRouter([
     children: [
       ...mapMenuToRoutes(menuConfig, menuRouteElements),
       {
+        path: 'transaksi/transaksi-penagihan/laporan-bulanan',
+        element: <RequireMenuAccess><FormLaporanBulananPenagihan /></RequireMenuAccess>,
+      },
+      {
+        path: 'transaksi/transaksi-surat-tagihan/cetak-laporan',
+        element: <RequireMenuAccess><FormCetakLaporan /></RequireMenuAccess>,
+      },
+      {
+        path: 'transaksi/transaksi-surat-tagihan/detail-baru/:idwp',
+        element: <RequireMenuAccess><DetailDataSuratTagihanBaru /></RequireMenuAccess>,
+      },
+      {
+        path: 'transaksi/transaksi-surat-tagihan/detail-baru/:idwp/form',
+        element: <RequireMenuAccess><FormDataSuratTagihanRoute /></RequireMenuAccess>,
+      },
+      {
+        path: 'transaksi/transaksi-surat-tagihan/detail/:idpenagihan',
+        element: <RequireMenuAccess><DetailDataSuratTagihan /></RequireMenuAccess>,
+      },
+      {
+        path: 'transaksi/transaksi-surat-tagihan/detail/:idpenagihan/edit',
+        element: <RequireMenuAccess><FormDataSuratTagihanEdit /></RequireMenuAccess>,
+      },
+      {
         path: 'manajemen-user/daftar-menu/tambah',
         element: (
           <RequireMenuAccess>
@@ -330,57 +379,43 @@ export const appRouter = createBrowserRouter([
       {
         path: 'kendaraan/kendaraan-mutasi-keluar/:idwp',
         element: (
-          <RequireMenuAccess>
-            <FormMutasiKeluarEdit />
-          </RequireMenuAccess>
+          <VehicleAccess action="approve" flag="stinsert"><FormMutasiKeluarEdit /></VehicleAccess>
         ),
       },
       {
         path: 'kendaraan/kendaraan-mutasi-keluar-kepolisian/:idwp',
         element: (
-          <RequireMenuAccess>
-            <FormMutasiKeluarKepolisian />
-          </RequireMenuAccess>
+          <VehicleAccess action="police" flag="stview"><FormMutasiKeluarKepolisian /></VehicleAccess>
         ),
       },
       {
         path: 'kendaraan/kendaraan-mutasi-masuk/tambah',
         element: (
-          <RequireMenuAccess>
-            <FormMutasiMasukLuarProv />
-          </RequireMenuAccess>
+          <VehicleAccess action="incoming" flag="stinsert"><FormMutasiMasukLuarProv /></VehicleAccess>
         ),
       },
       {
         path: 'kendaraan/kendaraan-mutasi-masuk/tambah-entry-manual',
         element: (
-          <RequireMenuAccess>
-            <FormMutasiMasukEntryManual />
-          </RequireMenuAccess>
+          <VehicleAccess action="incoming" flag="stinsert"><FormMasterKendaraan incoming /></VehicleAccess>
         ),
       },
       {
         path: 'kendaraan/kendaraan-mutasi-masuk/tambah-dalam-prov',
         element: (
-          <RequireMenuAccess>
-            <FormMutasiMasukPencarianDataDalamProv />
-          </RequireMenuAccess>
+          <VehicleAccess action="incoming" flag="stinsert"><FormMutasiMasukPencarianDataDalamProv /></VehicleAccess>
         ),
       },
       {
         path: 'kendaraan/kendaraan-mutasi-masuk/tambah-dalam-prov/edit',
         element: (
-          <RequireMenuAccess>
-            <FormMutasiMasukDalamProv />
-          </RequireMenuAccess>
+          <VehicleAccess action="incoming" flag="stinsert"><FormMutasiMasukDalamProv /></VehicleAccess>
         ),
       },
       {
         path: 'kendaraan/kendaraan-mutasi-masuk/edit/:idwp',
         element: (
-          <RequireMenuAccess>
-            <FormMutasiMasukEdit />
-          </RequireMenuAccess>
+          <VehicleAccess action="incoming" flag="stinsert"><FormMutasiMasukDalamProv /></VehicleAccess>
         ),
       },
       {
@@ -416,10 +451,26 @@ export const appRouter = createBrowserRouter([
         ),
       },
       {
+        path: 'transaksi/transaksi-hitung/proses/:idwp',
+        element: (
+          <RequireMenuAccess>
+            <FormHitungTarif />
+          </RequireMenuAccess>
+        ),
+      },
+      {
         path: 'laporan/laporan-induk/akhir-pajak',
         element: (
           <RequireMenuAccess>
             <LaporanAkhirPajakPage />
+          </RequireMenuAccess>
+        ),
+      },
+      {
+        path: 'laporan/data-piutang',
+        element: (
+          <RequireMenuAccess>
+            <LaporanDataPiutangPage />
           </RequireMenuAccess>
         ),
       },
@@ -452,6 +503,30 @@ export const appRouter = createBrowserRouter([
         element: (
           <RequireMenuAccess>
             <LaporanDataTunggakanPage />
+          </RequireMenuAccess>
+        ),
+      },
+      {
+        path: 'laporan/laporan-induk/data-surat-teguran',
+        element: (
+          <RequireMenuAccess>
+            <LaporanDataSuratTeguranPage />
+          </RequireMenuAccess>
+        ),
+      },
+      {
+        path: 'laporan/laporan-induk/semua-tunggakan',
+        element: (
+          <RequireMenuAccess>
+            <LaporanSemuaTunggakanPage />
+          </RequireMenuAccess>
+        ),
+      },
+      {
+        path: 'laporan/laporan-induk/surat-teguran',
+        element: (
+          <RequireMenuAccess>
+            <LaporanDataSuratTeguranPage />
           </RequireMenuAccess>
         ),
       },
@@ -504,7 +579,7 @@ export const appRouter = createBrowserRouter([
         ),
       },
       {
-        path: 'form-setoran-pajak-tambah',
+        path: 'setoran/setoran-pajak/tambah',
         element: (
           <RequireMenuAccess>
             <FormSetoranPajakTambah />
@@ -512,7 +587,7 @@ export const appRouter = createBrowserRouter([
         ),
       },
       {
-        path: 'detail-setoran-pajak/:idsts',
+        path: 'setoran/setoran-pajak/detail-setoran-pajak/:idsts',
         element: (
           <RequireMenuAccess>
             <DetailSetoranPajak />
@@ -520,7 +595,7 @@ export const appRouter = createBrowserRouter([
         ),
       },
       {
-        path: 'form-setoran-pajak-tambah-detail/:idsts',
+        path: 'setoran/setoran-pajak/form-setoran-pajak-tambah-detail/:idsts',
         element: (
           <RequireMenuAccess>
             <FormSetoranPajakTambahDetail />
@@ -528,7 +603,7 @@ export const appRouter = createBrowserRouter([
         )
       },
       {
-        path: 'form-setoran-pajak-edit/:idsts',
+        path: 'setoran/setoran-pajak/form-setoran-pajak-edit/:idsts',
         element: (
           <RequireMenuAccess>
             <FormSetoranPajakEdit />
@@ -536,7 +611,7 @@ export const appRouter = createBrowserRouter([
         )
       },
       {
-        path: 'form-cetak-setoran-pajak/:idsts',
+        path: 'setoran/setoran-pajak/form-cetak-setoran-pajak/:idsts',
         element: (
           <RequireMenuAccess>
             <FormCetakSetoranPajak />

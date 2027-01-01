@@ -1,14 +1,14 @@
 from datetime import datetime
-from typing import Optional
+from typing import Annotated, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 
 class MasterBendaharaCreate(BaseModel):
     idpegawai: int
     idbank: int
-    norek: str
-    namarek: str
+    norek: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)]
+    namarek: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)]
     jnsbend: str
     status: str
     jabatan: Optional[str] = None
@@ -25,8 +25,8 @@ class MasterBendaharaCreate(BaseModel):
 class MasterBendaharaUpdate(BaseModel):
     idpegawai: Optional[int] = None
     idbank: Optional[int] = None
-    norek: Optional[str] = None
-    namarek: Optional[str] = None
+    norek: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
+    namarek: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     jnsbend: Optional[str] = None
     status: Optional[str] = None
     jabatan: Optional[str] = None
@@ -79,3 +79,16 @@ class MasterBendaharaPegawaiResponse(MasterBendaharaResponse):
 class MasterBendaharaPaginatedResponse(BaseModel):
     total: int
     items: list[MasterBendaharaResponse]
+
+
+class BendaharaEmployee(BaseModel, from_attributes=True):
+    idpegawai: int
+    idupt: int
+    nip: str
+    nama: str
+    status: str
+
+
+class BendaharaLookup(BaseModel):
+    can_edit: bool
+    employees: list[BendaharaEmployee]

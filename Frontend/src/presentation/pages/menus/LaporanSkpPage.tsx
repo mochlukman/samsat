@@ -1,14 +1,16 @@
+import { canExportSkpExcel } from '../../../shared/auth/access'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import { CalendarDays } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import { API_V1_BASE_URL } from '../../../Api/api'
 import { getStoredAuth } from '../../../Api/auth'
 import { apiFetchJson, joinUrl } from '../../../Api/http'
 import { masterKabKotaApi, type MasterKabKota } from '../../../Api/masterkabkota'
 import { masterPegawaiApi, type MasterPegawaiRead } from '../../../Api/masterpegawai'
-import { AppDialog, type AppDialogVariant } from '../../../shared/ui'
+import { AppDialog, SavingOverlay, SectionCard, type AppDialogVariant } from '../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
 
 type PeriodeMode = 'bulanan' | 'harian'
@@ -25,6 +27,7 @@ type ReportRow = {
   wheelGroup: '4' | '2 dan 3'
   tanggal: string
   skp: string
+  nomorSeri: string
   pemilikAlamat: string
   merkTipe: string
   nopolWilayah: string
@@ -144,13 +147,20 @@ export const LaporanSkpPage = () => {
   const [kabKotaOptions, setKabKotaOptions] = useState<MasterKabKota[]>([])
   const [selectedPegawaiId, setSelectedPegawaiId] = useState('')
   const [pegawaiOptions, setPegawaiOptions] = useState<MasterPegawaiRead[]>([])
+  const canExportExcel = canExportSkpExcel(jenisLaporan, periodeMode)
   const [reportFormat, setReportFormat] = useState('pdf')
   const [reportLoading, setReportLoading] = useState(false)
   const [dialog, setDialog] = useState<DialogState | null>(null)
 
-  const inputSurfaceClass = isDarkMode
-    ? 'bg-slate-900 border-slate-500 text-slate-100'
-    : 'bg-gray-100 border-gray-300 text-gray-700'
+  const borderClass = isDarkMode ? 'border-slate-700' : 'border-gray-200'
+  const cellClass = 'px-3 py-2.5 text-left align-middle sm:px-4'
+  const labelClass = `${cellClass} w-32 text-xs font-semibold sm:w-[15%] ${
+    isDarkMode ? 'bg-slate-900/30 text-gray-400' : 'bg-gray-50 text-gray-500'
+  }`
+  const fieldClass = `min-w-0 rounded border outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+    isDarkMode ? 'border-slate-700 bg-slate-900 text-white' : 'border-gray-300 bg-white text-black'
+  }`
+  const selectClass = `${fieldClass} w-full p-2`
 
   const selectedKabKota = useMemo(
     () => kabKotaOptions.find((item) => String(item.idkabkota) === selectedKabKotaId),
@@ -187,7 +197,7 @@ export const LaporanSkpPage = () => {
       if (!auth) return
 
       try {
-        const items = await masterPegawaiApi.list(
+        const items = await masterPegawaiApi.dropdown(
           auth,
           { page: 1, limit: 200 },
           { signal: controller.signal },
@@ -224,7 +234,6 @@ export const LaporanSkpPage = () => {
       const query = new URLSearchParams({
         laporan: laporanLabel[jenisLaporan],
         periode: periodeMode === 'harian' ? 'Harian' : 'Bulanan',
-        limit: '5000',
       })
       if (periodeMode === 'harian') query.set('tanggal', selectedDate)
       else {
@@ -245,11 +254,14 @@ export const LaporanSkpPage = () => {
         wheelGroup: getValue(row, ['kelompok_roda']) === '2 dan 3' ? '2 dan 3' : '4',
         tanggal: getValue(
           row,
-          jenisLaporan === 'pembayaran'
+          jenisLaporan === 'pembayaran' || jenisLaporan === 'blanko_batal'
             ? ['tglbayar', 'tanggal_bayar', 'tanggal', 'tglpenetapan']
-            : ['tglpenetapan', 'tanggal', 'tglskp', 'tgl_skp'],
+            : jenisLaporan === 'tunggakan'
+              ? ['tgljatuhtempo', 'tanggal_jatuh_tempo', 'tglpenetapan']
+              : ['tglpenetapan', 'tanggal', 'tglskp', 'tgl_skp'],
         ),
         skp: getValue(row, ['noskp', 'skp', 'no_skp']),
+        nomorSeri: getValue(row, ['nomorseri', 'nomor_seri', 'seri_skp']),
         pemilikAlamat: [
           getValue(row, ['namapemilik', 'pemilik', 'nama_pemilik']),
           getValue(row, ['alamatpemilik', 'alamat', 'alamat_pemilik']),
@@ -267,7 +279,7 @@ export const LaporanSkpPage = () => {
         jumlahSkp: asNumber(getValue(row, ['jumlah_skp'])) || 1,
       }))
 
-      if (reportFormat === 'xlsx') {
+      if (canExportExcel && reportFormat === 'xlsx') {
         const sheet = XLSX.utils.json_to_sheet(rows.map((row, index) => ({
           No: index + 1,
           'Jenis Pendapatan': row.category,
@@ -284,19 +296,25 @@ export const LaporanSkpPage = () => {
         })))
         const workbook = XLSX.utils.book_new()
         XLSX.utils.book_append_sheet(workbook, sheet, 'Laporan SKP')
-        XLSX.writeFile(workbook, `RPT_${periodeMode === 'harian' ? 'HARI' : 'DAFT_BLN'}_${laporanLabel[jenisLaporan].toUpperCase().replaceAll(' ', '_')}.xlsx`)
+        XLSX.writeFile(workbook, 'RPT_DAFT_BLN_PEMBAYARAN.xlsx')
       } else {
         const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: [612, 1008] })
         const pageWidth = doc.internal.pageSize.getWidth()
         const pageHeight = doc.internal.pageSize.getHeight()
         const amountKeys = ['ketetapan', 'denda', 'pembayaran', 'sisa'] as const
+        const isBlankoReport = jenisLaporan === 'blanko_batal'
+        const leadingColumnSpan = isBlankoReport ? 8 : 7
+        const tableColumnCount = isBlankoReport ? 12 : 11
         const totalFor = (items: ReportRow[], key: typeof amountKeys[number]) =>
           items.reduce((sum, row) => sum + row[key], 0)
-        const tableHead = [[
-          'No.', jenisLaporan === 'pembayaran' ? 'Tanggal\nBayar' : 'Tanggal\nKetetapan',
-          'Nomor\nSKP', 'Nama Pemilik / Alamat Pemilik', 'Merk / Tipe', 'Nomor\nPolisi',
-          'Masa Pajak', 'Ketetapan', 'Denda', 'Pembayaran', 'Sisa',
-        ]]
+        const dateColumnTitle = jenisLaporan === 'pembayaran' || isBlankoReport
+          ? 'Tanggal\nBayar'
+          : jenisLaporan === 'tunggakan'
+            ? 'Tanggal\nJatuh Tempo'
+            : 'Tanggal\nKetetapan'
+        const tableHead = [isBlankoReport
+          ? ['No.', dateColumnTitle, 'Nomor Seri\nNo.SKP', 'Nomor\nSKP', 'Nama Pemilik / Alamat Pemilik', 'Merk / Tipe', 'Nomor\nPolisi', 'Masa Pajak', 'Ketetapan', 'Denda', 'Pembayaran', 'Sisa']
+          : ['No.', dateColumnTitle, 'Nomor\nSKP', 'Nama Pemilik / Alamat Pemilik', 'Merk / Tipe', 'Nomor\nPolisi', 'Masa Pajak', 'Ketetapan', 'Denda', 'Pembayaran', 'Sisa']]
         const sectionRanges: Array<{ start: number; end: number; wheel: string }> = []
         const wheelSections = (['4', '2 dan 3'] as const)
           .map((wheel) => ({ wheel, items: rows.filter((row) => row.wheelGroup === wheel) }))
@@ -310,25 +328,31 @@ export const LaporanSkpPage = () => {
           section.items.forEach((row) => grouped.set(row.category, [...(grouped.get(row.category) ?? []), row]))
           const body: unknown[] = []
           grouped.forEach((items, category) => {
-            body.push([{ content: category, colSpan: 11, styles: { fillColor: [205, 205, 205], fontStyle: 'bold', halign: 'left' } }])
-            items.forEach((row, index) => body.push([
-              index + 1, formatDate(row.tanggal), row.skp || '-', row.pemilikAlamat || '-',
-              row.merkTipe || '-', row.nopolWilayah || '-', row.masaPajak || '-',
-              ...amountKeys.map((key) => row[key] ? formatNumber(row[key]) : '-'),
-            ]))
+            body.push([{ content: category, colSpan: tableColumnCount, styles: { fillColor: [205, 205, 205], fontStyle: 'bold', halign: 'left' } }])
+            items.forEach((row, index) => body.push(isBlankoReport
+              ? [
+                  index + 1, formatDate(row.tanggal), row.nomorSeri || '-', row.skp || '-',
+                  row.pemilikAlamat || '-', row.merkTipe || '-', row.nopolWilayah || '-', row.masaPajak || '-',
+                  ...amountKeys.map((key) => row[key] ? formatNumber(row[key]) : '-'),
+                ]
+              : [
+                  index + 1, formatDate(row.tanggal), row.skp || '-', row.pemilikAlamat || '-',
+                  row.merkTipe || '-', row.nopolWilayah || '-', row.masaPajak || '-',
+                  ...amountKeys.map((key) => row[key] ? formatNumber(row[key]) : '-'),
+                ]))
             body.push([
-              { content: 'Jumlah', colSpan: 7, styles: { fontStyle: 'bold', halign: 'right' } },
+              { content: 'Jumlah', colSpan: leadingColumnSpan, styles: { fontStyle: 'bold', halign: 'right' } },
               ...amountKeys.map((key) => ({ content: totalFor(items, key) ? formatNumber(totalFor(items, key)) : '-', styles: { fontStyle: 'bold', halign: 'right' } })),
             ])
           })
-          if (!body.length) body.push([{ content: 'Data tidak tersedia', colSpan: 11, styles: { halign: 'center' } }])
+          if (!body.length) body.push([{ content: 'Data tidak tersedia', colSpan: tableColumnCount, styles: { halign: 'center' } }])
           body.push([
-            { content: `Jumlah ${laporanLabel[jenisLaporan]} Kendaraan Roda ${section.wheel}`, colSpan: 7, styles: { fontStyle: 'bold', halign: 'right' } },
+            { content: `Jumlah ${isBlankoReport ? 'Pembayaran' : laporanLabel[jenisLaporan]} Kendaraan Roda ${section.wheel}`, colSpan: leadingColumnSpan, styles: { fontStyle: 'bold', halign: 'right' } },
             ...amountKeys.map((key) => ({ content: totalFor(section.items, key) ? formatNumber(totalFor(section.items, key)) : '-', styles: { fontStyle: 'bold', halign: 'right' } })),
           ])
           if (sectionIndex === wheelSections.length - 1) {
             body.push([
-              { content: 'JUMLAH TOTAL', colSpan: 7, styles: { fontStyle: 'bold', halign: 'right', lineWidth: 0.7 } },
+              { content: 'JUMLAH TOTAL', colSpan: leadingColumnSpan, styles: { fontStyle: 'bold', halign: 'right', lineWidth: 0.7 } },
               ...amountKeys.map((key) => ({ content: totalFor(rows, key) ? formatNumber(totalFor(rows, key)) : '-', styles: { fontStyle: 'bold', halign: 'right', lineWidth: 0.7 } })),
             ])
           }
@@ -337,13 +361,22 @@ export const LaporanSkpPage = () => {
             startY: 74, head: tableHead, body: body as never[],
             styles: { font: 'helvetica', fontSize: 6.5, cellPadding: 2, lineWidth: 0.25, lineColor: [95, 95, 95], valign: 'middle' },
             headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: 'bold', halign: 'center', lineWidth: 0.5 },
-            columnStyles: {
-              0: { cellWidth: 20, halign: 'center' }, 1: { cellWidth: 58, halign: 'center' },
-              2: { cellWidth: 45, halign: 'center' }, 3: { cellWidth: 265, halign: 'center' },
-              4: { cellWidth: 145, halign: 'center' }, 5: { cellWidth: 58, halign: 'center' },
-              6: { cellWidth: 68, halign: 'center' }, 7: { cellWidth: 74, halign: 'right' },
-              8: { cellWidth: 74, halign: 'right' }, 9: { cellWidth: 74, halign: 'right' }, 10: { cellWidth: 74, halign: 'right' },
-            },
+            columnStyles: isBlankoReport
+              ? {
+                  0: { cellWidth: 20, halign: 'center' }, 1: { cellWidth: 55, halign: 'center' },
+                  2: { cellWidth: 48, halign: 'center' }, 3: { cellWidth: 45, halign: 'center' },
+                  4: { cellWidth: 220, halign: 'center' }, 5: { cellWidth: 125, halign: 'center' },
+                  6: { cellWidth: 55, halign: 'center' }, 7: { cellWidth: 62, halign: 'center' },
+                  8: { cellWidth: 68, halign: 'right' }, 9: { cellWidth: 68, halign: 'right' },
+                  10: { cellWidth: 68, halign: 'right' }, 11: { cellWidth: 68, halign: 'right' },
+                }
+              : {
+                  0: { cellWidth: 20, halign: 'center' }, 1: { cellWidth: 58, halign: 'center' },
+                  2: { cellWidth: 45, halign: 'center' }, 3: { cellWidth: 265, halign: 'center' },
+                  4: { cellWidth: 145, halign: 'center' }, 5: { cellWidth: 58, halign: 'center' },
+                  6: { cellWidth: 68, halign: 'center' }, 7: { cellWidth: 74, halign: 'right' },
+                  8: { cellWidth: 74, halign: 'right' }, 9: { cellWidth: 74, halign: 'right' }, 10: { cellWidth: 74, halign: 'right' },
+                },
             margin: { left: 32, right: 32, top: 22, bottom: 18 },
           })
           sectionRanges.push({ start: startPage, end: doc.getNumberOfPages(), wheel: section.wheel })
@@ -376,14 +409,25 @@ export const LaporanSkpPage = () => {
             if (page === range.start) {
               doc.setFont('helvetica', 'bold')
               doc.setFontSize(9)
-              doc.text('PEMERINTAH PROVINSI MALUKU UTARA', pageWidth / 2, 22, { align: 'center' })
-              doc.text(`DAFTAR ${laporanLabel[jenisLaporan].toUpperCase()} PKB / BBN-KB KENDARAAN RODA ${range.wheel}`, pageWidth / 2, 34, { align: 'center' })
-              doc.text(`DI ${selectedKabKota?.nmkabkota?.toUpperCase() || 'SEMUA WILAYAH'}`, pageWidth / 2, 46, { align: 'center' })
+              doc.text('PEMERINTAH PROVINSI ${REGION_NAME}', pageWidth / 2, 22, { align: 'center' })
+              const reportTitle = isBlankoReport
+                ? `DAFTAR BLANKO SKP BATAL KENDARAAN RODA ${range.wheel}`
+                : `DAFTAR ${laporanLabel[jenisLaporan].toUpperCase()} PKB / BBN-KB KENDARAAN RODA ${range.wheel}`
+              doc.text(reportTitle, pageWidth / 2, 34, { align: 'center' })
+              const showRegionLine = !isBlankoReport || periodeMode === 'bulanan'
+              if (showRegionLine) {
+                doc.text(`DI ${selectedKabKota?.nmkabkota?.toUpperCase() || 'SEMUA WILAYAH'}`, pageWidth / 2, 46, { align: 'center' })
+              }
+              const periodY = showRegionLine ? 58 : 46
               doc.text(
-                periodeMode === 'harian'
-                  ? `TANGGAL  :  ${formatLongDate(selectedDate).toUpperCase()}`
-                  : `PERIODE  :  ${monthOptions[selectedMonth - 1].toUpperCase()} ${selectedYear}`,
-                pageWidth / 2, 58, { align: 'center' },
+                jenisLaporan === 'tunggakan'
+                  ? periodeMode === 'harian'
+                    ? `PER TANGGAL  :  ${formatLongDate(selectedDate).toUpperCase()}`
+                    : `PER BULAN  :  ${monthOptions[selectedMonth - 1].toUpperCase()} ${selectedYear}`
+                  : periodeMode === 'harian'
+                    ? `TANGGAL  :  ${formatLongDate(selectedDate).toUpperCase()}`
+                    : `PERIODE  :  ${monthOptions[selectedMonth - 1].toUpperCase()} ${selectedYear}`,
+                pageWidth / 2, periodY, { align: 'center' },
               )
             }
             doc.setFont('helvetica', 'normal')
@@ -416,132 +460,179 @@ export const LaporanSkpPage = () => {
     setDateText(formatDateInput(selectedDate))
   }
 
-  const rowClass = `grid grid-cols-[180px_1fr] min-h-9 items-stretch text-left text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`
-  const labelClass = `flex items-center justify-start px-2 py-0.5 text-left border-r ${isDarkMode ? 'border-slate-600 bg-slate-700 text-slate-100' : 'border-gray-300 bg-gray-100 text-gray-700'}`
-  const fieldClass = 'flex min-w-0 items-center justify-start gap-2 px-2 py-1.5 text-left'
-  const selectClass = `h-6 px-1 border rounded-sm text-xs ${inputSurfaceClass}`
+  const closeDialog = () => setDialog(null)
 
   return (
-    <div className="w-full overflow-x-auto">
-      <div className={`w-full min-w-[860px] overflow-hidden border rounded-md ${isDarkMode ? 'border-slate-600 bg-slate-800' : 'border-gray-300 bg-white'}`}>
-        <div className={rowClass}>
-          <div className={labelClass}>Laporan</div>
-          <div className={fieldClass}>
-            <select
-              className={`${selectClass} min-w-[180px]`}
-              value={jenisLaporan}
-              onChange={(event) => setJenisLaporan(event.target.value as JenisLaporan)}
-            >
-              <option value="penetapan">Penetapan</option>
-              <option value="pembayaran">Pembayaran</option>
-              <option value="tunggakan">Tunggakan</option>
-              <option value="blanko_batal">Blanko Batal</option>
-            </select>
-          </div>
-        </div>
+    <div className={`-mb-6 -mt-3 flex min-h-0 flex-col gap-3 text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+      <SavingOverlay open={reportLoading} isDarkMode={isDarkMode} label="Memproses cetak..." />
 
-        <div className={rowClass}>
-          <div className={labelClass}>Periode</div>
-          <div className={fieldClass}>
-            <select value={periodeMode} onChange={(event) => setPeriodeMode(event.target.value as PeriodeMode)} className={`${selectClass} min-w-[110px]`}>
-              <option value="harian">Harian</option>
-              <option value="bulanan">Bulanan</option>
-            </select>
-            {periodeMode === 'bulanan' ? (
-              <>
-                <select value={selectedMonth} onChange={(event) => setSelectedMonth(Number(event.target.value))} className={`${selectClass} min-w-[84px]`}>
-                  {monthOptions.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}
-                </select>
-                <select value={selectedYear} onChange={(event) => setSelectedYear(Number(event.target.value))} className={`${selectClass} min-w-[58px]`}>
-                  {yearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
-                </select>
-              </>
-            ) : (
-              <div className="inline-flex h-6 items-stretch">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={dateText}
-                  onChange={(event) => setDateText(event.target.value)}
-                  onBlur={commitDateText}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') event.currentTarget.blur()
-                  }}
-                  placeholder="DD/MM/YYYY"
-                  maxLength={10}
-                  className={`h-6 w-[80px] border px-1 text-[11px] font-medium tabular-nums outline-none ${inputSurfaceClass}`}
-                  aria-label="Tanggal laporan"
-                />
-                <div className="relative h-6 w-7">
-                  <input
-                    ref={datePickerRef}
-                    type="date"
-                    value={selectedDate}
-                    onChange={(event) => {
-                      setSelectedDate(event.target.value)
-                      setDateText(formatDateInput(event.target.value))
-                    }}
-                    className="pointer-events-none absolute h-0 w-0 opacity-0"
-                    tabIndex={-1}
-                    aria-hidden="true"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => datePickerRef.current?.showPicker?.()}
-                    className={`flex h-6 w-7 items-center justify-center border border-l-0 ${
-                      isDarkMode
-                        ? 'border-slate-500 bg-slate-700 text-slate-200'
-                        : 'border-gray-300 bg-gray-100 text-gray-600'
-                    }`}
-                    aria-label="Pilih tanggal"
+      <section aria-label="Laporan SKP" className="[&>div]:mb-0">
+        <SectionCard title="Laporan SKP" subtitle="Filter laporan dan pilihan format cetak" isDarkMode={isDarkMode} noPadding>
+          <table className="w-full table-fixed border-collapse">
+            <tbody>
+              <tr className={`border-b ${borderClass}`}>
+                <th scope="row" className={labelClass}>Laporan</th>
+                <td className={cellClass}>
+                  <select
+                    aria-label="Jenis laporan"
+                    value={jenisLaporan}
+                    onChange={(event) => setJenisLaporan(event.target.value as JenisLaporan)}
+                    className={`${selectClass} max-w-xs`}
                   >
-                    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 fill-none stroke-current" aria-hidden="true">
-                      <rect x="2.25" y="3.25" width="11.5" height="10.5" rx="1" strokeWidth="1.2" />
-                      <path d="M5 2v3M11 2v3M2.5 6.25h11M5 8.5h1M8 8.5h1M11 8.5h1M5 11h1M8 11h1" strokeWidth="1.2" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+                    <option value="penetapan">Penetapan</option>
+                    <option value="pembayaran">Pembayaran</option>
+                    <option value="tunggakan">Tunggakan</option>
+                    <option value="blanko_batal">Blanko Batal</option>
+                  </select>
+                </td>
+              </tr>
+              <tr className={`border-b ${borderClass}`}>
+                <th scope="row" className={labelClass}>Periode</th>
+                <td className={cellClass}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label="Jenis periode"
+                      value={periodeMode}
+                      onChange={(event) => setPeriodeMode(event.target.value as PeriodeMode)}
+                      className={`${selectClass} max-w-[8rem]`}
+                    >
+                      <option value="harian">Harian</option>
+                      <option value="bulanan">Bulanan</option>
+                    </select>
+                    {periodeMode === 'bulanan' ? (
+                      <>
+                        <select
+                          aria-label="Bulan"
+                          value={selectedMonth}
+                          onChange={(event) => setSelectedMonth(Number(event.target.value))}
+                          className={`${selectClass} max-w-[10rem]`}
+                        >
+                          {monthOptions.map((month, index) => (
+                            <option key={month} value={index + 1}>{month}</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Tahun"
+                          value={selectedYear}
+                          onChange={(event) => setSelectedYear(Number(event.target.value))}
+                          className={`${selectClass} max-w-[6rem]`}
+                        >
+                          {yearOptions.map((year) => (
+                            <option key={year} value={year}>{year}</option>
+                          ))}
+                        </select>
+                      </>
+                    ) : (
+                      <div className="relative w-full max-w-[10rem]">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={dateText}
+                          onChange={(event) => setDateText(event.target.value)}
+                          onBlur={commitDateText}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') event.currentTarget.blur()
+                          }}
+                          placeholder="DD/MM/YYYY"
+                          maxLength={10}
+                          className={`${fieldClass} w-full py-2 pl-2 pr-10 tabular-nums`}
+                          aria-label="Tanggal laporan"
+                        />
+                        <input
+                          ref={datePickerRef}
+                          type="date"
+                          value={selectedDate}
+                          onChange={(event) => {
+                            setSelectedDate(event.target.value)
+                            setDateText(formatDateInput(event.target.value))
+                          }}
+                          className="pointer-events-none absolute bottom-0 left-0 h-0 w-0 opacity-0"
+                          tabIndex={-1}
+                          aria-hidden="true"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => datePickerRef.current?.showPicker?.()}
+                          className={`absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r border-l focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${borderClass} ${
+                            isDarkMode ? 'hover:bg-slate-800' : 'hover:bg-gray-100'
+                          }`}
+                          aria-label="Pilih tanggal"
+                        >
+                          <CalendarDays size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </td>
+              </tr>
+              <tr className={`border-b ${borderClass}`}>
+                <th scope="row" className={labelClass}>Wilayah</th>
+                <td className={cellClass}>
+                  <select
+                    aria-label="Wilayah"
+                    value={selectedKabKotaId}
+                    onChange={(event) => setSelectedKabKotaId(event.target.value)}
+                    className={`${selectClass} max-w-[16rem]`}
+                  >
+                    <option value="">Semua Wilayah</option>
+                    {kabKotaOptions.map((item) => (
+                      <option key={item.idkabkota} value={item.idkabkota}>{item.nmkabkota}</option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" className={labelClass}>Penandatangan</th>
+                <td className={cellClass}>
+                  <select
+                    aria-label="Penandatangan"
+                    value={selectedPegawaiId}
+                    onChange={(event) => setSelectedPegawaiId(event.target.value)}
+                    className={`${selectClass} max-w-[16rem]`}
+                  >
+                    <option value="">- Penandatangan -</option>
+                    {pegawaiOptions.map((item) => (
+                      <option key={item.idpegawai} value={item.idpegawai}>
+                        {item.nama || `Pegawai ${item.idpegawai}`}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            </tbody>
+          </table>
 
-        <div className={rowClass}>
-          <div className={labelClass}>Wilayah</div>
-          <div className={fieldClass}>
-            <select value={selectedKabKotaId} onChange={(event) => setSelectedKabKotaId(event.target.value)} className={`${selectClass} min-w-[250px]`}>
-              <option value="">Semua Wilayah</option>
-              {kabKotaOptions.map((item) => <option key={item.idkabkota} value={item.idkabkota}>{item.nmkabkota}</option>)}
-            </select>
-          </div>
-        </div>
-
-        <div className={`${rowClass} border-b`}>
-          <div className={labelClass}>Penandatangan</div>
-          <div className={fieldClass}>
+          <div className={`flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3 ${borderClass}`}>
             <select
-              value={selectedPegawaiId}
-              onChange={(event) => setSelectedPegawaiId(event.target.value)}
-              className={`${selectClass} min-w-[250px]`}
+              aria-label="Format cetak"
+              value={canExportExcel ? reportFormat : 'pdf'}
+              onChange={(event) => setReportFormat(event.target.value)}
+              className={`${fieldClass} w-28 px-2 py-1 text-xs`}
             >
-              <option value="">- Penandatangan -</option>
-              {pegawaiOptions.map((item) => <option key={item.idpegawai} value={item.idpegawai}>{item.nama || `Pegawai ${item.idpegawai}`}</option>)}
+              <option value="pdf">PDF</option>
+              {canExportExcel && <option value="xlsx">Excel (.xlsx)</option>}
             </select>
-          </div>
-        </div>
-
-        <div className={`flex min-h-9 items-center justify-end gap-2 border-t px-2 py-1.5 ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-            <select value={reportFormat} onChange={(event) => setReportFormat(event.target.value)} className={selectClass}>
-              <option value="pdf">pdf</option>
-              <option value="xlsx">xlsx</option>
-            </select>
-            <button type="button" onClick={() => void handleCetakData()} disabled={reportLoading} className={`h-6 px-3 rounded-full border text-[11px] font-bold tracking-wide ${isDarkMode ? 'bg-slate-700 border-slate-500 text-slate-100' : 'bg-gradient-to-b from-white to-gray-200 border-gray-400 text-gray-700'} ${reportLoading ? 'opacity-60' : ''}`}>
-              {reportLoading ? 'MEMPROSES...' : 'CETAK DATA'}
+            <button
+              type="button"
+              onClick={() => void handleCetakData()}
+              disabled={reportLoading}
+              className="rounded-md bg-green-600 px-10 py-2 text-xs font-bold tracking-widest text-white shadow-lg transition hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 disabled:cursor-wait disabled:opacity-60"
+            >
+              CETAK DATA
             </button>
-        </div>
-      </div>
+          </div>
+        </SectionCard>
+      </section>
 
-      <AppDialog open={Boolean(dialog)} isDarkMode={isDarkMode} title={dialog?.title ?? ''} message={dialog?.message ?? ''} variant={dialog?.variant ?? 'info'} onConfirm={() => setDialog(null)} onClose={() => setDialog(null)} />
+      <AppDialog
+        open={Boolean(dialog)}
+        isDarkMode={isDarkMode}
+        title={dialog?.title ?? ''}
+        message={dialog?.message ?? ''}
+        variant={dialog?.variant ?? 'info'}
+        onConfirm={closeDialog}
+        onClose={closeDialog}
+      />
     </div>
   )
 }

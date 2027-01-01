@@ -36,6 +36,28 @@ export type MasterUptRead = {
   [key: string]: unknown
 }
 
+export type MasterUptCreate = {
+  kdupt: string
+  nmupt: string
+  upt_type: string
+  idparent?: number | null
+  kdlevel?: string | null
+  akroupt?: string | null
+  alamat?: string | null
+  telepon?: string | null
+  idbank?: number | null
+  idkabkota?: number | null
+  kepala?: number | null
+  koordinator?: number | null
+  bendahara?: number | null
+  norekb?: string | null
+  status?: string | null
+  created_by?: string | null
+  updated_by?: string | null
+}
+
+export type MasterUptUpdate = Partial<Omit<MasterUptCreate, 'created_by'>>
+
 export type MasterUptListParams = {
   page?: number
   limit?: number
@@ -54,6 +76,18 @@ const buildQueryString = (params?: MasterUptListParams) => {
 }
 
 export const masterUptApi = {
+  create: (auth: AppAuth, payload: MasterUptCreate): Promise<MasterUptRead> =>
+    apiFetchJson<MasterUptRead>(MASTERUPT_COLLECTION_URL, {
+      method: 'POST', headers: withAuthHeaders(auth), body: JSON.stringify(payload),
+    }),
+  update: (auth: AppAuth, idupt: number | string, payload: MasterUptUpdate): Promise<MasterUptRead> =>
+    apiFetchJson<MasterUptRead>(joinUrl(MASTERUPT_COLLECTION_URL, String(idupt)), {
+      method: 'PUT', headers: withAuthHeaders(auth), body: JSON.stringify(payload),
+    }),
+  remove: (auth: AppAuth, idupt: number | string): Promise<{ message: string }> =>
+    apiFetchJson<{ message: string }>(joinUrl(MASTERUPT_COLLECTION_URL, String(idupt)), {
+      method: 'DELETE', headers: withAuthHeaders(auth),
+    }),
   list: async (
     auth: AppAuth,
     params?: MasterUptListParams,

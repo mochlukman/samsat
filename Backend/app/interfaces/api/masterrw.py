@@ -3,13 +3,15 @@ from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.infrastructure.repositories.masterrw_repository_impl import MasterRwRepositoryImpl
-from app.usecases.masterrw_usecase import MasterRwUseCase
+from app.interfaces.api.appuser import get_current_appuser
+from app.interfaces.api.regional_access import neighbourhood_area
 from app.schemas.masterrw_schema import (
     MasterRwCreate,
     MasterRwPaginatedResponse,
     MasterRwResponse,
     MasterRwUpdate,
 )
+from app.usecases.masterrw_usecase import MasterRwUseCase
 
 router = APIRouter(prefix="/api/v1/masterrw", tags=["masterrw"])
 
@@ -22,8 +24,8 @@ def get_db():
         db.close()
 
 
-def get_usecase(db: Session = Depends(get_db)):
-    repo = MasterRwRepositoryImpl(db)
+def get_usecase(db: Session = Depends(get_db), user=Depends(get_current_appuser)):
+    repo = MasterRwRepositoryImpl(db, neighbourhood_area(user))
     return MasterRwUseCase(repo)
 
 

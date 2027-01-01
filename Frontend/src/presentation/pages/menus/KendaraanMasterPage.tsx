@@ -1,4 +1,6 @@
-import { Calendar, Edit, Filter, Plus, Search } from "lucide-react";
+import { getStoredAccess, normalizeGroupCode } from "../../../shared/auth/access";
+import { vehicleAllowed } from "../../../shared/auth/vehicle";
+import { Calendar, Edit, Eye, Filter, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useNavigate,
@@ -21,6 +23,7 @@ import type { SortConfig } from "../../../shared/ui";
 import type { MainLayoutOutletContext } from "../../layouts/MainLayout";
 import {
   appGroupUserApi,
+  canView,
   type AppGroupUserRead,
 } from "../../../Api/appgroupuser";
 
@@ -72,11 +75,11 @@ const columns: ModuleColumn[] = [
 const toRow = (wp: MasterWp): Record<string, string | number> => ({
   id: wp.idwp ?? "",
   nopol: formatNopol(wp),
-  tnk: wp.kdplat ?? "",
+  tnk: wp.plat?.trim() || wp.kdplat || "",
   pemilik: wp.namabadan || wp.namapemilik || "",
   wilayah: wp.nmkabkota || wp.alamat || "",
   noLama: wp.nopollama ?? "",
-  jenis: wp.jnskendid ?? "",
+  jenis: wp.jnskend?.trim() || wp.jnskendid || "",
   ke: wp.kendke ?? "",
   updatedAt: wp.updated_at ?? wp.created_at ?? "",
   nik: wp.nikpemilik || String(wp.idktp || ""),
@@ -113,6 +116,7 @@ const toApiSearchParams = (input: {
     limit: input.limit,
     ordering: input.ordering,
     is_match: input.isMatch,
+    is_master_kendaraan: true,
   };
 
   if (!trimmedQuery || input.searchField === "all") return params;
@@ -208,7 +212,13 @@ export const KendaraanMasterPage = () => {
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [searchField, setSearchField] = useState("nopol");
   const [matchExact, setMatchExact] = useState(false);
-  const [kendaraanLokalOnly, setKendaraanLokalOnly] = useState(false);
+  const [groupCode, setGroupCode] = useState(() =>
+    normalizeGroupCode(getStoredAccess()?.kdgroup),
+  );
+  const localAvailable = Boolean(groupCode) &&
+    !["ADMINISTRATOR", "BAPENDA", "DEALER"].includes(groupCode);
+  const [localChecked, setLocalChecked] = useState(true);
+  const kendaraanLokalOnly = localAvailable && localChecked;
   const [moduleConfig, setModuleConfig] = useState<ModuleConfig | null>(null);
   const [totalCount, setTotalCount] = useState<number | null>(null);
   const [serverHasMore, setServerHasMore] = useState(false);
@@ -219,8 +229,27 @@ export const KendaraanMasterPage = () => {
 
   // Added state for group permissions
   const [groupPerm, setGroupPerm] = useState<AppGroupUserRead | null>(null);
-  const canAdd = groupPerm?.stinsert === "Y";
-  const canEdit = groupPerm?.stupdate === "Y";
+  const canAdd = vehicleAllowed("create") && groupPerm?.stinsert === "Y";
+  const readOnlyRole = !vehicleAllowed("edit");
+  const canEdit = !readOnlyRole && vehicleAllowed("edit") && groupPerm?.stupdate === "Y";
+  const canSeeDetail = (readOnlyRole || !canEdit) && canView(groupPerm);
+  const canDelete = !useDummy && vehicleAllowed("edit") && groupPerm?.stdelete === "Y";
+  const [deleting, setDeleting] = useState(false);
+  const [revision, setRevision] = useState(0);
+
+  async function deleteVehicle(id: string, plate: string) {
+    if (!canDelete || deleting || !id || !window.confirm(`Hapus permanen kendaraan ${plate}? Tindakan ini tidak dapat dibatalkan.`)) return;
+    setDeleting(true);
+    try {
+      await masterWpApi.remove(id);
+      scanRef.current = null;
+      setRevision(value => value + 1);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Gagal menghapus kendaraan.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   const ordering = timeOrder === "oldest" ? "idwp" : "-idwp";
 
@@ -278,6 +307,7 @@ export const KendaraanMasterPage = () => {
           signal: controller.signal,
         });
 
+        setGroupCode(normalizeGroupCode(me.kdgroup));
         if (typeof me.nmkabkota === "string" && me.nmkabkota.trim() !== "") {
           setUserKabkota(me.nmkabkota.trim());
         }
@@ -633,15 +663,11 @@ export const KendaraanMasterPage = () => {
       isMounted = false;
       controller.abort();
     };
-  }, [fetchKey]);
+  }, [fetchKey, revision]);
 
   const activeConfig = moduleConfig ?? dummyConfig;
 
-  const [dataList, setDataList] = useState(activeConfig.data);
-
-  useEffect(() => {
-    setDataList(activeConfig.data);
-  }, [activeConfig.data]);
+  const dataList = activeConfig.data;
 
   const handleSort = (key: string) => {
     let direction: SortConfig["direction"] = "asc";
@@ -800,9 +826,10 @@ export const KendaraanMasterPage = () => {
       <label className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider">
         <input
           type="checkbox"
+          disabled={!localAvailable}
           checked={kendaraanLokalOnly}
           onChange={(event) => {
-            setKendaraanLokalOnly(event.target.checked);
+            setLocalChecked(event.target.checked);
             goToPage(1);
           }}
           className="w-4 h-4 accent-blue-600"
@@ -813,9 +840,9 @@ export const KendaraanMasterPage = () => {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="-mb-6 -mt-3 flex min-h-0 flex-col gap-2">
       <div
-        className={`p-4 rounded-lg border flex flex-col sm:flex-row justify-between items-center gap-4 ${
+        className={`shrink-0 rounded-lg border p-2 flex flex-col sm:flex-row justify-between items-center gap-2 ${
           isDarkMode
             ? "bg-slate-800 border-slate-700"
             : "bg-white border-gray-200"
@@ -823,6 +850,7 @@ export const KendaraanMasterPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => {
               const nextField = event.target.value;
@@ -884,6 +912,7 @@ export const KendaraanMasterPage = () => {
             />
           </div>
           <button
+            aria-label="Filter"
             className={`p-2 border rounded-md ${
               isDarkMode ? "border-slate-600" : "border-gray-300"
             }`}
@@ -934,6 +963,7 @@ export const KendaraanMasterPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value));
@@ -969,7 +999,7 @@ export const KendaraanMasterPage = () => {
           </div>
         }
       >
-        <div className="overflow-x-auto">
+        <div className="max-h-[calc(100vh-22rem)] min-h-[10rem] overflow-auto">
           <table className="w-full text-left">
             <thead
               className={`text-xs uppercase font-bold ${
@@ -1023,7 +1053,7 @@ export const KendaraanMasterPage = () => {
                   {activeConfig.columns.map((col) => (
                     <td
                       key={col.key}
-                      className={`px-6 py-4 ${
+                      className={`px-6 py-2.5 ${
                         col.align === "center" ? "text-center" : ""
                       } text-xs ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}
                     >
@@ -1041,16 +1071,34 @@ export const KendaraanMasterPage = () => {
                     </td>
                   ))}
 
-                  <td className="px-6 py-4 text-right">
+                  <td className="px-6 py-2.5 text-right">
                     <div className="flex justify-end gap-2">
-                      {canEdit ? (
+                      {canDelete && item.id != null && (
+                        <button type="button" title="Hapus kendaraan" disabled={deleting}
+                          aria-label={`Hapus kendaraan ${item.nopol}`}
+                          className="rounded-lg p-1.5 text-red-600 hover:bg-red-500/10"
+                          onClick={() => void deleteVehicle(String(item.id), String(item.nopol))}>
+                          <Trash2 size={18} />
+                        </button>
+                      )}
+                      {canSeeDetail ? (
+                        <button
+                          type="button"
+                          title="Lihat Detail"
+                          aria-label={`Lihat detail ${item.nopol}`}
+                          className="rounded-lg p-1.5 text-blue-600 hover:bg-blue-500/10 dark:text-blue-400"
+                          onClick={() => navigate(`detail/${item.id}?page=${currentPage}`)}
+                        >
+                          <Eye size={18} />
+                        </button>
+                      ) : canEdit ? (
                         <button
                           onClick={() =>
                             navigate(
                               `edit/${String(item.id ?? "")}?page=${currentPage}`,
                             )
                           }
-                          className={`p-2 rounded-lg transition-all duration-200 group ${
+                          className={`p-1.5 rounded-lg transition-all duration-200 group ${
                             isDarkMode
                               ? "text-amber-400 hover:bg-amber-400/10"
                               : "text-black-600 hover:bg-black-50"
@@ -1076,7 +1124,7 @@ export const KendaraanMasterPage = () => {
         </div>
 
         <div
-          className={`px-6 py-4 border-t flex justify-between items-center ${
+          className={`px-4 py-3 border-t flex justify-between items-center ${
             isDarkMode ? "border-slate-700" : "border-gray-100"
           }`}
         >
@@ -1098,7 +1146,7 @@ export const KendaraanMasterPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -1129,7 +1177,7 @@ export const KendaraanMasterPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

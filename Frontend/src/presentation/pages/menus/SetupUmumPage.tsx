@@ -222,7 +222,7 @@ export const SetupUmumPage = () => {
 
   const currentItems = filteredData
 
-  const subtitleContent = `Manajemen data ${title} aktif`
+  const subtitleContent = `Kelola ${title} dan statusnya`
   const isEditing = editingId !== null
 
   const loadData = async () => {
@@ -276,7 +276,7 @@ export const SetupUmumPage = () => {
     return (
       <div className="space-y-6">
         <SectionCard
-          title={`Input Data ${title}`}
+          title={`${isEditing ? 'Edit' : 'Tambah'} ${title}`}
           subtitle={isEditing ? 'Perbarui data yang dipilih' : 'Formulir entri data baru'}
           isDarkMode={isDarkMode}
         >
@@ -353,6 +353,7 @@ export const SetupUmumPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => setSearchField(event.target.value)}
             className={`search-param-select px-3 py-2 w-full sm:w-48 border rounded-md text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -374,7 +375,8 @@ export const SetupUmumPage = () => {
             />
             <input
               type="text"
-              placeholder={`Cari data ${title}...`}
+              aria-label={`Cari ${title}`}
+              placeholder={`Cari ${title}...`}
               value={searchQuery}
               onChange={(event) => {
                 setSearchQuery(event.target.value)
@@ -387,6 +389,7 @@ export const SetupUmumPage = () => {
             />
           </div>
           <button
+            aria-label="Filter"
             className={`p-2 border rounded-md ${
               isDarkMode ? 'border-slate-600' : 'border-gray-300'
             }`}

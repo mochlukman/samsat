@@ -29,6 +29,7 @@ export const useThemeMode = () => {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme)
+      document.documentElement.classList.toggle('dark', theme === 'dark')
     }
   }, [theme])
 

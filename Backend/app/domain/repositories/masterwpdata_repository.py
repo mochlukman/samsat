@@ -23,5 +23,9 @@ class MasterWpDataRepository(ABC):
         pass
 
     @abstractmethod
+    def get_first_by_idwp(self, idwp: int) -> Optional[MasterWpData]:
+        pass
+
+    @abstractmethod
     def delete(self, idwpdata: int) -> bool:
         pass

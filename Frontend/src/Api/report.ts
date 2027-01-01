@@ -41,6 +41,14 @@ export type BukuWpReportParams = {
   p_idbuat?: string | number | null
 }
 
+export type RealisasiPendapatanParams = {
+  p_idtahu: string
+  p_bln1: number
+  p_bln2: number
+  p_thn: number
+  p_alamat: string
+}
+
 const buildQueryString = (params?: ReportParams) => {
   if (!params) return ''
   const query = new URLSearchParams()
@@ -104,6 +112,12 @@ export const reportApi = {
   dataBlokir: async <T = unknown>(auth: AppAuth, params?: ReportParams, options?: { signal?: AbortSignal }): Promise<T> =>
     await reportGet<T>(auth, 'report/datablokir/', params, options),
 
+  indukTeguran: async <T = unknown>(auth: AppAuth, params?: ReportParams, options?: { signal?: AbortSignal }): Promise<T> =>
+    await reportGet<T>(auth, 'report/indukteguran/', params, options),
+
+  indukSemuaTunggakan: async <T = unknown>(auth: AppAuth, params?: ReportParams, options?: { signal?: AbortSignal }): Promise<T> =>
+    await reportGet<T>(auth, 'report/induksemuatunggakan/', params, options),
+
   setoranBpp: async <T = unknown>(auth: AppAuth, params?: ReportParams, options?: { signal?: AbortSignal }): Promise<T> =>
     await reportGet<T>(auth, 'report/setoranbpp/', params, options),
 
@@ -137,6 +151,12 @@ export const reportApi = {
     options?: { signal?: AbortSignal },
   ): Promise<T> => await reportGet<T>(auth, 'report/rekappenerimaan/reg', params as ReportParams | undefined, options),
 
+  rekapPenerimaanBaru: async <T = unknown>(
+    auth: AppAuth,
+    params?: RekapPenerimaanParams,
+    options?: { signal?: AbortSignal },
+  ): Promise<T> => await reportGet<T>(auth, 'report/rekappenerimaan/baru', params as ReportParams | undefined, options),
+
   rekapPenerimaanSkpd: async <T = unknown>(
     auth: AppAuth,
     params?: RekapPenerimaanParams,
@@ -154,6 +174,18 @@ export const reportApi = {
     params: BukuWpReportParams,
     options?: { signal?: AbortSignal },
   ): Promise<T> => await reportGet<T>(auth, 'report/rekappenerimaan/wjb-pajak', params as ReportParams, options),
+
+  realisasiPendapatan: async <T = unknown>(
+    auth: AppAuth,
+    params: RealisasiPendapatanParams,
+    options?: { signal?: AbortSignal },
+  ): Promise<T> => await reportGet<T>(auth, 'report/realisasipendapatan/', params as ReportParams, options),
+
+  realisasiPendapatanWilayah: async <T = unknown>(
+    auth: AppAuth,
+    params: RealisasiPendapatanParams,
+    options?: { signal?: AbortSignal },
+  ): Promise<T> => await reportGet<T>(auth, 'report/realisasipendapatanwilayah/', params as ReportParams, options),
 }
 
 export const getReportUrl = (path: string, params?: ReportParams) => reportUrl(path, params)

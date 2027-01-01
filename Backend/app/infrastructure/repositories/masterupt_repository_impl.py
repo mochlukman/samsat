@@ -1,6 +1,7 @@
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.infrastructure.repositories.master_checks import check_parent, merged
 from app.domain.entities.masterupt import MasterUpt
 from app.domain.repositories.masterupt_repository import MasterUptRepository
 from app.infrastructure.orm.models import MasterUpt as MasterUptModel
@@ -39,6 +40,8 @@ class MasterUptRepositoryImpl(MasterUptRepository):
         )
 
     def create(self, master_upt: MasterUpt):
+        check_parent(self.db, MasterUptModel, master_upt.idparent)
+
         db_master_upt = MasterUptModel(**master_upt.__dict__)
         self.db.add(db_master_upt)
         self.db.commit()
@@ -49,6 +52,8 @@ class MasterUptRepositoryImpl(MasterUptRepository):
         db_master_upt = self.get_by_id(idupt)
         if not db_master_upt:
             return None
+
+        check_parent(self.db, MasterUptModel, merged(db_master_upt, master_upt).idparent)
 
         for key, value in master_upt.__dict__.items():
             if key == "idupt":

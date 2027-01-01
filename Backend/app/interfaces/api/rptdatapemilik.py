@@ -1,8 +1,10 @@
+from app.interfaces.api.periode_induk import periode_induk
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import text
-from typing import Optional
 from app.core.database import SessionLocal
+from app.interfaces.api.appuser import get_current_appuser
+from app.interfaces.api.regional_access import report_area
 
 router = APIRouter(
     prefix="/api/v1/report/datapemilik",
@@ -26,76 +28,38 @@ def get_datapemilik_report(
     roda: int | None = Query(None, description="Filter jumlah roda (Roda 2 atau Roda 4)"),
     idkabkota: int | None = Query(None, description="Filter wilayah"),
     limit: int | None = Query(None, description="Filter Data yang ditampilkan"),
+    user=Depends(get_current_appuser),
+    rentang: tuple = Depends(periode_induk),
+    idkecamatan: int | None = Query(None, ge=1),
+    idkelurahan: int | None = Query(None, ge=1),
     db: Session = Depends(get_db)
 ):
+    idkabkota = report_area(user, idkabkota, induk=True)
     try:
-        query = """
-        SELECT  
-            d.roda,
-            a.objekbadanno AS nopolisi, 
-            a.namabadan AS namapemilik,  
-            a.alamat, 
-            a.tahunbuat, 
-            (
-                SELECT m1.nilaitarif 
-                FROM mastertarif m1 
-                WHERE m1.idmerk=a.idmerk 
-                  AND m1.tipe=a.tipe 
-                  AND m1.thnbuat=a.tahunbuat 
-                LIMIT 1
-            ) AS nilaipajak,
-            (
-                SELECT m2.nilaijual 
-                FROM mastertarif m2 
-                WHERE m2.idmerk=a.idmerk 
-                  AND m2.tipe=a.tipe 
-                  AND m2.thnbuat=a.tahunbuat 
-                LIMIT 1
-            ) AS nilaijual,
-            c.jnskend AS jenis, 
-            a.merk, 
-            a.tipe,  
-            a.cylinder,
-            b.namabbm AS bbm
-        FROM masterwp a
-        LEFT JOIN masterbbm b 
-            ON a.kodebbm=b.kodebbm
-        LEFT JOIN jnskendaraan c 
-            ON a.jnskendid=c.jnskendid
-        LEFT JOIN jnsjr d 
-            ON c.jnsjrid=d.jnsjrid
-        WHERE 1=1
-        """
-
-        params = {}
-
-        # Filter dinamis
-        if tahunbuat is not None:
-            query += " AND a.tahunbuat = :tahunbuat"
-            params["tahunbuat"] = tahunbuat
-
-        if jnskendid is not None:
-            query += " AND a.jnskendid = :jnskendid"
-            params["jnskendid"] = jnskendid
-            
-        if roda is not None:
-            query += " AND d.roda = :roda"
-            params["roda"] = roda
-
-        if idkabkota:
-            query += " AND a.idkabkokta = :idkabkota"
-            params["idkabkota"] = idkabkota
-
-        query += " ORDER BY a.tahunbuat DESC LIMIT :limit"
-        params["limit"] = limit
-
-        result = db.execute(text(query), params)
-
-        return {
-            "status": "success",
-            "count": result.rowcount if result.rowcount != -1 else len(result.fetchall()),
-            "data": [dict(row._mapping) for row in result]
-        }
+        result = db.execute(
+            text("""
+                SELECT * FROM public.sp_datapemilik_periode(
+                    CAST(:tahunbuat AS integer),
+                    CAST(:jnskendid AS text),
+                    CAST(:roda AS integer),
+                    CAST(:idkabkota AS bigint),
+                    CAST(:limit AS integer),
+                    CAST(:mulai AS date), CAST(:sampai AS date),
+                    CAST(:idkecamatan AS bigint), CAST(:idkelurahan AS bigint)
+                )
+            """),
+            {
+                "mulai": rentang[0], "sampai": rentang[1],
+                "idkecamatan": idkecamatan, "idkelurahan": idkelurahan,
+                "tahunbuat": tahunbuat,
+                "jnskendid": jnskendid,
+                "roda": roda,
+                "idkabkota": idkabkota,
+                "limit": limit,
+            },
+        )
+        rows = [dict(row) for row in result.mappings().all()]
+        return {"status": "success", "count": len(rows), "data": rows}
 
     except Exception as e:
         raise HTTPException(

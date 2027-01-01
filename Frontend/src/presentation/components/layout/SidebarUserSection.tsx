@@ -72,21 +72,26 @@ export const SidebarUserSection = ({
   const displayUser = useDummy ? currentUser : apiUserId ?? currentUser
 
   return (
-    <div className="p-4 border-t border-slate-800 bg-slate-900 shrink-0">
+    <div className="sidebar-divider shrink-0 border-t p-4 transition-colors duration-200">
       <div className={`flex items-center gap-3 ${!isOpen ? 'justify-center' : ''}`}>
         <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-xs">
           {displayUser?.substring(0, 2).toUpperCase() || 'AP'}
         </div>
         {isOpen ? (
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold truncate">
+            <p className="sidebar-heading truncate text-xs font-bold transition-colors duration-200">
               {displayUser || 'Admin'}
             </p>
-            <p className="text-[10px] text-slate-400">Online</p>
+            <p className="text-[10px]">Online</p>
           </div>
         ) : null}
         {isOpen ? (
-          <button onClick={handleLogout} className="text-slate-400 hover:text-red-400">
+          <button
+            type="button"
+            aria-label="Keluar"
+            onClick={handleLogout}
+            className="sidebar-logout transition-colors duration-200"
+          >
             <LogOut size={16} />
           </button>
         ) : null}

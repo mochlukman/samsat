@@ -109,9 +109,23 @@ export type ProcessPenetapanResponseData = {
   nokohir: string
 }
 
+export type DeletePendataanRequest = {
+  nopol: string
+  idpendataan: number
+}
+
+export type PendataanSptDTO = {
+  spt: string
+  obyekbadanid: number
+  idpendataan: number
+  masaawal: string | null
+  masaakhir: string | null
+}
+
 export type PenetapanPendingListResponse = ApiEnvelope<PenetapanPaginated<PenetapanPendingDTO>>
 export type PenetapanDetailResponse = ApiEnvelope<PenetapanDetailDTO>
 export type ProcessPenetapanResponse = ApiEnvelope<ProcessPenetapanResponseData>
+export type DeletePendataanResponse = ApiEnvelope<PendataanSptDTO[]>
 
 export type PenetapanPendingListParams = {
   nopol?: string | null
@@ -139,6 +153,7 @@ const buildQueryString = (params?: Record<string, unknown>) => {
 
 const COLLECTION_URL = PENETAPAN_API_BASE_URL
 const PROCESS_URL = joinUrl(PENETAPAN_API_BASE_URL, 'process')
+const PENDATAAN_URL = joinUrl(PENETAPAN_API_BASE_URL, 'pendataan')
 
 export const penetapanApi = {
   pendingList: async (
@@ -169,6 +184,17 @@ export const penetapanApi = {
   ): Promise<ProcessPenetapanResponse> =>
     await apiFetchJson<ProcessPenetapanResponse>(PROCESS_URL, {
       method: 'POST',
+      headers: withAuthHeaders(options?.auth),
+      body: JSON.stringify(payload),
+      signal: options?.signal,
+    }),
+
+  deletePendataan: async (
+    payload: DeletePendataanRequest,
+    options?: { auth?: PenetapanAuth; signal?: AbortSignal },
+  ): Promise<DeletePendataanResponse> =>
+    await apiFetchJson<DeletePendataanResponse>(PENDATAAN_URL, {
+      method: 'DELETE',
       headers: withAuthHeaders(options?.auth),
       body: JSON.stringify(payload),
       signal: options?.signal,

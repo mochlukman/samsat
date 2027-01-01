@@ -71,3 +71,6 @@ class MasterMerkRepositoryImpl(MasterMerkRepository):
         self.db.delete(db_record)
         self.db.commit()
         return True
+
+    def get_by_nmmerk(self, nmmerk: str):
+        return self.db.query(MasterMerkModel).filter(MasterMerkModel.nmmerk == nmmerk).first()

@@ -16,6 +16,7 @@ class MasterHistoryRepository(ABC):
         *,
         page: int = 1,
         limit: int = 20,
+        latest_per_nopol: bool = False,
     ) -> tuple[int, List[MasterHistory]]:
         pass
 

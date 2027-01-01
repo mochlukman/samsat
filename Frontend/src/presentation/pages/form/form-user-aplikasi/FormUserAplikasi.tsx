@@ -155,7 +155,10 @@ export const FormUserAplikasi = () => {
     if (!formState.userid.trim()) next.userid = "User ID wajib diisi.";
     if (!formState.kdgroup.trim()) next.kdgroup = "Group User wajib dipilih.";
     if (!formState.nama.trim()) next.nama = "Nama User Aplikasi wajib diisi.";
-    if (formState.pwd.trim() !== formState.pwdConfirm.trim()) {
+    const password = formState.pwd.trim()
+    if (Array.from(password).length < 12) {
+      next.pwdConfirm = 'Gunakan minimal 12 karakter untuk password.'
+    } else if (formState.pwd.trim() !== formState.pwdConfirm.trim()) {
       next.pwdConfirm = "Password dan Konfirmasi Password tidak sama.";
     }
 
@@ -258,8 +261,9 @@ export const FormUserAplikasi = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className={headerClass}>User ID / Username</label>
+            <label htmlFor="account-userid" className={headerClass}>User ID / Username</label>
             <input
+              id="account-userid"
               value={formState.userid}
               onChange={(e) => {
                 const value = e.target.value;
@@ -280,8 +284,9 @@ export const FormUserAplikasi = () => {
           </div>
 
           <div>
-            <label className={headerClass}>Group User</label>
+            <label htmlFor="account-kdgroup" className={headerClass}>Group User</label>
             <select
+              id="account-kdgroup"
               value={formState.kdgroup}
               onChange={(e) => {
                 const value = e.target.value;
@@ -306,8 +311,9 @@ export const FormUserAplikasi = () => {
           </div>
 
           <div className="md:col-span-2">
-            <label className={headerClass}>Nama User Aplikasi</label>
+            <label htmlFor="account-nama" className={headerClass}>Nama User Aplikasi</label>
             <input
+              id="account-nama"
               value={formState.nama}
               onChange={(e) => {
                 const value = e.target.value;
@@ -349,9 +355,10 @@ export const FormUserAplikasi = () => {
           </div>
 
           <div>
-            <label className={headerClass}>Berlaku s.d tanggal</label>
+            <label htmlFor="account-masaaktif" className={headerClass}>Berlaku s.d tanggal</label>
             <input
               type="date"
+              id="account-masaaktif"
               value={formState.masaaktif}
               onChange={(e) =>
                 setFormState((p) => ({ ...p, masaaktif: e.target.value }))
@@ -396,10 +403,12 @@ export const FormUserAplikasi = () => {
           </div>
 
           <div>
-            <label className={headerClass}>Password</label>
+            <label htmlFor="account-pwd" className={headerClass}>Password (minimal 12 karakter)</label>
             <div className="relative">
               <input
                 type={showPwd ? "text" : "password"}
+                minLength={12}
+                maxLength={256}
                 value={formState.pwd}
                 onChange={(e) => {
                   const value = e.target.value;
@@ -428,10 +437,12 @@ export const FormUserAplikasi = () => {
           </div>
 
           <div>
-            <label className={headerClass}>Konfirmasi Password</label>
+            <label htmlFor="account-pwdConfirm" className={headerClass}>Konfirmasi Password</label>
             <div className="relative">
               <input
                 type={showPwdConfirm ? "text" : "password"}
+                minLength={12}
+                maxLength={256}
                 value={formState.pwdConfirm}
                 onChange={(e) => {
                   const value = e.target.value;

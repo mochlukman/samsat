@@ -1,115 +1,64 @@
-import { Search, Truck, X } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useInfoPemdaValue } from '../../../shared/hooks/useInfoPemdaValue'
+import { REGION_NAME } from '../../../shared/config/env'
 
 type LandingHeroProps = {
-  isDarkMode: boolean
-  showSearch: boolean
   nopol: string
   searchError: string
   isSearching: boolean
-  onShowSearch: () => void
-  onHideSearch: () => void
   onSearch: () => void
   onNopolChange: (value: string) => void
 }
 
 export const LandingHero = ({
-  isDarkMode,
-  showSearch,
-  nopol,
-  searchError,
-  isSearching,
-  onShowSearch,
-  onHideSearch,
-  onSearch,
-  onNopolChange,
+  nopol, searchError, isSearching, onSearch, onNopolChange,
 }: LandingHeroProps) => {
-  const pemdaName = useInfoPemdaValue('nama_pemda', 'Provinsi Maluku Utara')
+  const pemdaName = useInfoPemdaValue('nama_pemda', `Provinsi ${REGION_NAME}`)
 
   return (
-    <header
-      id="hero"
-      className={`pt-40 pb-28 px-6 text-center ${
-        isDarkMode ? 'bg-slate-900' : 'bg-white'
-      } transition-colors duration-300`}
-    >
-      <div className="max-w-4xl mx-auto relative z-10">
-        <span className="inline-block py-1.5 px-4 rounded-full bg-blue-50 text-blue-700 text-[10px] font-black uppercase tracking-widest mb-8 border border-blue-100">
-          SISTEM ADMINISTRASI MANUNGGAL SATU ATAP
-        </span>
-        <h1 className={`text-4xl md:text-6xl font-extrabold mb-8 leading-tight text-slate-800 tracking-tight ${isDarkMode ? 'text-white' : ''}`}>
-          Digitalisasi Layanan Pajak <br />
-          <span className="text-blue-600">{pemdaName}</span>
-        </h1>
-        <p
-          className={`text-lg mb-12 max-w-2xl mx-auto leading-relaxed ${
-            isDarkMode ? 'text-slate-300' : 'text-gray-500'
-          }`}
-        >
-          Portal terintegrasi pengelolaan data kendaraan bermotor, penetapan
-          pajak, dan pelaporan realisasi pendapatan daerah secara real-time.
-        </p>
-
-        <div className="flex justify-center min-h-[64px]">
-          {!showSearch ? (
-            <button
-              onClick={onShowSearch}
-              className="group px-12 py-5 bg-blue-600 text-white rounded-2xl font-black text-lg shadow-2xl shadow-blue-600/30 hover:bg-blue-700 hover:-translate-y-1 transition-all duration-300 active:scale-95 flex items-center gap-4 mx-auto"
-            >
-              <Search size={24} className="group-hover:scale-110 transition-transform" />
-              Cek Pajak Kendaraan
-            </button>
-          ) : (
-            <div className="relative flex flex-col sm:flex-row items-center gap-2 animate-in fade-in zoom-in duration-300">
-              <div className="relative group">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <Truck className="text-gray-400" size={18} />
-                </div>
-                <input
-                  type="text"
-                  value={nopol}
-                  onChange={(event) => onNopolChange(event.target.value)}
-                  placeholder="NOMOR POLISI (Ex: L 1234 AB)"
-                  className={`pl-11 pr-4 py-3 w-64 sm:w-80 rounded-xl border-2 outline-none font-bold uppercase tracking-wider transition-all text-sm ${
-                    isDarkMode
-                      ? 'bg-slate-900 border-slate-700 text-white focus:border-blue-500'
-                      : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-500'
-                  }`}
-                  autoFocus
-                />
-              </div>
-              <button
-                onClick={onSearch}
-                className={`px-6 py-3 rounded-xl font-bold text-sm transition-colors shadow-md w-full sm:w-auto ${
-                  isSearching
-                    ? 'bg-blue-400 text-white cursor-not-allowed'
-                    : 'bg-blue-600 text-white hover:bg-blue-700'
-                }`}
-                disabled={isSearching}
-              >
-                {isSearching ? 'Mencari...' : 'Cari'}
-              </button>
-              <button
-                onClick={onHideSearch}
-                className={`p-3 rounded-xl hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 transition-colors border ${
-                  isDarkMode ? 'border-slate-700' : 'border-gray-200'
-                }`}
-              >
-                <X size={18} />
-              </button>
-              {searchError ? (
-                <div className="text-xs font-semibold text-red-500 sm:absolute sm:translate-y-10">
-                  {searchError}
-                </div>
-              ) : null}
-            </div>
-          )}
+    <header id="hero" className="brand-band">
+      <div className="mx-auto grid max-w-7xl items-center gap-7 px-5 py-10 sm:px-6 sm:py-14 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:py-20">
+        <div>
+          <p className="text-sm font-semibold text-blue-100 sm:text-base">{pemdaName}</p>
+          <h1 className="mt-3 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl sm:leading-tight">
+            Cek pajak kendaraan
+          </h1>
+          <p className="mt-4 max-w-lg leading-relaxed text-blue-50">
+            Lihat rincian tagihan, tanggal jatuh tempo pajak, dan masa berlaku STNK kendaraan Anda.
+          </p>
         </div>
-      </div>
-
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] bg-blue-500/5 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-[-10%] left-[-10%] w-[600px] h-[600px] bg-indigo-500/5 rounded-full blur-3xl"></div>
+        <form
+          className="rounded-2xl bg-white p-5 text-slate-900 sm:p-7 dark:bg-slate-900 dark:text-white"
+          onSubmit={event => {
+            event.preventDefault()
+            if (!isSearching) onSearch()
+          }}
+        >
+          <label htmlFor="plate" className="block text-base font-bold">Nomor polisi</label>
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+            <input
+              id="plate" type="text" value={nopol} placeholder="DG 1234 AB" autoComplete="off"
+              autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+              aria-invalid={Boolean(searchError)} aria-describedby={searchError ? 'plate-error' : undefined}
+              onChange={event => {
+                const value = event.currentTarget.value
+                const { inputType } = event.nativeEvent as InputEvent
+                // Some mobile keyboards replace the composing prefix with the first digit.
+                const replacedPrefix =
+                  (inputType === 'insertCompositionText' || inputType === 'insertReplacementText') &&
+                  /^[a-z]{1,2} *$/i.test(nopol) && /^\d+$/.test(value)
+                onNopolChange(replacedPrefix ? nopol + value : value)
+              }}
+              className="min-w-0 flex-1 rounded-xl border border-slate-400 bg-slate-50 px-4 py-3 font-bold uppercase tracking-wider placeholder:text-slate-500 dark:bg-slate-800 dark:placeholder:text-slate-300"
+            />
+            <button type="submit" disabled={isSearching}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-6 py-3 font-bold text-white hover:bg-blue-800">
+              <Search size={19} aria-hidden="true" />
+              {isSearching ? 'Mencari...' : 'Cari'}
+            </button>
+          </div>
+          {searchError && <p role="alert" id="plate-error" className="mt-3 text-sm text-red-700 dark:text-red-300">{searchError}</p>}
+        </form>
       </div>
     </header>
   )

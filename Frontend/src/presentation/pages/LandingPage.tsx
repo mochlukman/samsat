@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { masterWpApi, type MasterWp } from '../../Api/masterwp'
+import { ServiceDialog } from '../../shared/ui/ServiceDialog'
+import { masterWpApi, type PublicVehicle } from '../../Api/masterwp'
 import { useThemeMode } from '../../shared/hooks/useThemeMode'
 import {
   LandingDataSection,
@@ -18,24 +19,26 @@ type InfoItem = {
   valueClass?: string
 }
 
-const maskNIK = (nik: string | null | undefined, visibleDigits = 4): string => {
-  if (!nik || typeof nik !== 'string') return '-'
-  if (nik.length <= visibleDigits) return nik
-  const masked = '*'.repeat(nik.length - visibleDigits) + nik.slice(-visibleDigits)
-  return masked
-}
+const currency = new Intl.NumberFormat('id-ID', {
+  style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 2,
+})
+const rupiah = (value?: number | null) => value == null ? '–' : currency.format(value)
+const dateLabel = (value?: string | null) => value
+  ? new Date(value.slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', {
+      day: 'numeric', month: 'long', year: 'numeric',
+    })
+  : '–'
 
 export const LandingPage = () => {
   const navigate = useNavigate()
   const { isDarkMode, toggleTheme } = useThemeMode()
-  const [showSearch, setShowSearch] = useState(false)
   const [nopol, setNopol] = useState('')
   const [isSearching, setIsSearching] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
   const [showNotFound, setShowNotFound] = useState(false)
   const [searchError, setSearchError] = useState('')
   const [infoTimestamp, setInfoTimestamp] = useState<Date | null>(null)
-  const [vehicleData, setVehicleData] = useState<MasterWp | null>(null)
+  const [vehicleData, setVehicleData] = useState<PublicVehicle | null>(null)
 
   const handleSearch = async () => {
     const trimmed = nopol.trim()
@@ -44,6 +47,10 @@ export const LandingPage = () => {
       return
     }
 
+    if (!/^[a-z]{1,2}[0-9]{1,4}[a-z]{0,3}$/i.test(trimmed.replace(/ /g, '')) || trimmed.length > 16) {
+      setSearchError('Masukkan nomor polisi lengkap, misalnya DG 1234 AB.')
+      return
+    }
     setSearchError('')
     setShowInfo(false)
     setShowNotFound(false)
@@ -51,7 +58,7 @@ export const LandingPage = () => {
 
     try {
       const queryNopol = trimmed.toUpperCase()
-      const fetched = await masterWpApi.getByObjekbadannoPublic(queryNopol, { is_match: true })
+      const fetched = await masterWpApi.getByObjekbadannoPublic(queryNopol)
       if (!fetched) {
         setVehicleData(null)
         setShowNotFound(true)
@@ -73,6 +80,7 @@ export const LandingPage = () => {
   const handleCloseInfo = () => setShowInfo(false)
   const handleCloseNotFound = () => setShowNotFound(false)
 
+  const bill = vehicleData?.tagihan
   const infoLeft: InfoItem[] = useMemo(() => {
     const toText = (value: string | number | null | undefined, fallback = '-') => {
       if (typeof value === 'number' && Number.isFinite(value)) return String(value)
@@ -80,9 +88,6 @@ export const LandingPage = () => {
       return fallback
     }
 
-    const noRangkaMesin = [vehicleData?.norangka, vehicleData?.nomesin]
-      .filter((value) => typeof value === 'string' && value.trim())
-      .join(' / ')
     const merekTipe = [vehicleData?.merk, vehicleData?.tipe]
       .filter((value) => typeof value === 'string' && value.trim())
       .join(' / ')
@@ -95,24 +100,21 @@ export const LandingPage = () => {
 
     return [
       { label: 'Nopol', value: toText(vehicleData?.objekbadanno) },
-      { label: 'Nama', value: toText(vehicleData?.namabadan) },
-      { label: 'Alamat', value: toText(vehicleData?.alamat) },
-      { label: 'No. Rangka / Mesin', value: noRangkaMesin || '-' },
       { label: 'Merek / Type', value: merekTipe || '-' },
       { label: 'Warna Kendaraan', value: toText(vehicleData?.warna) },
       { label: 'Bhn Bakar / Cylinder', value: bbmCylinder || '-' },
-      { label: 'Nilai Jual', value: '-' },
-      { label: 'PKB Pokok(*)', value: '-' },
-      { label: 'PKB Denda*)', value: '-', valueClass: 'text-red-500' },
-      { label: 'PNBP Cetak STNK', value: '-' },
-      { label: 'PNBP NRKB pilihan', value: '-' },
-      {
-        label: 'STATUS',
-        value: toText(vehicleData?.status),
-        valueClass: 'text-red-500 font-bold',
-      },
+      { label: 'Nilai jual', value: rupiah(bill?.nilai_jual) },
+      { label: 'Pokok PKB', value: rupiah(bill?.pokok_pkb) },
+      { label: 'Denda PKB', value: rupiah(bill?.denda_pkb) },
+      ...(bill && (bill.pokok_bbnkb || bill.denda_bbnkb) ? [
+        { label: 'Pokok BBNKB', value: rupiah(bill.pokok_bbnkb) },
+        { label: 'Denda BBNKB', value: rupiah(bill.denda_bbnkb) },
+      ] : []),
+      { label: 'PNBP cetak STNK', value: rupiah(bill?.pnbp_stnk) },
+      { label: 'PNBP plat (TNKB)', value: rupiah(bill?.pnbp_tnkb) },
+      ...(bill?.pnbp_lain ? [{ label: 'PNBP lainnya', value: rupiah(bill.pnbp_lain) }] : []),
     ]
-  }, [nopol, vehicleData])
+  }, [bill, vehicleData])
 
   const infoRight: InfoItem[] = useMemo(() => {
     const toText = (value: string | number | null | undefined, fallback = '-') => {
@@ -129,23 +131,29 @@ export const LandingPage = () => {
       .join(' ')
 
     return [
-      { label: 'Kendaraan ke', value: toText(vehicleData?.kendke) },
-      { label: 'NIK', value: maskNIK(vehicleData?.nik) },
-      { label: 'No BPKB', value: toText(vehicleData?.nobpkb) },
       { label: 'Model / Pembuatan', value: modelPembuatan || '-' },
       { label: 'Warna TNKB', value: toText(vehicleData?.kdplat) },
-      { label: 'Masa Berlaku STNK', value: toText(vehicleData?.sdstnk || vehicleData?.tglstnk) },
+      { label: 'Masa berlaku STNK', value: dateLabel(vehicleData?.sdstnk) },
+      { label: 'Jatuh tempo pajak', value: dateLabel(bill?.jatuh_tempo) },
+      { label: 'SWDKLLJ', value: rupiah(bill?.pokok_swdkllj) },
+      { label: 'Denda SWDKLLJ', value: rupiah(bill?.denda_swdkllj) },
+      ...(bill?.lainnya ? [{ label: 'Komponen lain', value: rupiah(bill.lainnya) }] : []),
       {
-        label: 'Jatuh Tempo Pajak',
-        value: toText(vehicleData?.tglsah),
-        valueClass: 'text-red-500',
+        label: 'Status pembayaran',
+        value: bill?.status ?? 'Belum ada data tagihan',
+        valueClass: bill?.status === 'Lunas' ? 'font-bold !text-emerald-600' : 'font-bold',
       },
-      { label: 'SWDKLLJ*)', value: '-' },
-      { label: 'SWDKLLJ Denda*)', value: '-' },
-      { label: 'PNBP Plat(TNKB)', value: '-' },
-      { label: 'TOTAL', value: '-', valueClass: 'font-bold' },
+      {
+        label: bill?.status === 'Lunas' ? 'Total penetapan terakhir' : 'Total tagihan',
+        value: rupiah(bill?.total),
+      },
+      {
+        label: 'Sisa yang harus dibayar',
+        value: rupiah(bill?.sisa_tagihan),
+        valueClass: 'font-bold',
+      },
     ]
-  }, [vehicleData])
+  }, [bill, vehicleData])
 
   return (
     <div
@@ -158,20 +166,18 @@ export const LandingPage = () => {
         onToggleTheme={toggleTheme}
         onLogin={() => navigate('/login')}
       />
+      <main>
       <LandingHero
-        isDarkMode={isDarkMode}
-        showSearch={showSearch}
         nopol={nopol}
         searchError={searchError}
         isSearching={isSearching}
-        onShowSearch={() => setShowSearch(true)}
-        onHideSearch={() => setShowSearch(false)}
         onSearch={handleSearch}
-        onNopolChange={(value) => setNopol(value.toUpperCase())}
+        onNopolChange={setNopol}
       />
       <LandingFeatureSection isDarkMode={isDarkMode} />
       <LandingDataSection isDarkMode={isDarkMode} />
       <LandingPanduan isDarkMode={isDarkMode} />
+      </main>
       <LandingFooter isDarkMode={isDarkMode} />
 
       {showInfo ? (
@@ -185,7 +191,7 @@ export const LandingPage = () => {
       ) : null}
 
       {showNotFound ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-10 bg-black/40 backdrop-blur-sm">
+        <ServiceDialog title="Data kendaraan tidak ditemukan" onClose={handleCloseNotFound}>
           <div
             className={`relative w-full max-w-md rounded-2xl border shadow-2xl p-6 ${
               isDarkMode ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'
@@ -202,7 +208,7 @@ export const LandingPage = () => {
             >
               ✕
             </button>
-            <div className="text-center">
+            <div className="pt-12 text-center">
               <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
                 Data Kendaraan Tidak Ditemukan
               </h2>
@@ -217,7 +223,7 @@ export const LandingPage = () => {
               </button>
             </div>
           </div>
-        </div>
+        </ServiceDialog>
       ) : null}
     </div>
   )

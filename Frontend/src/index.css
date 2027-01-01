@@ -1,5 +1,5 @@
 :root {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   line-height: 1.5;
   font-weight: 400;
   color: #0f172a;
@@ -9,6 +9,11 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
+
+  /* ── Dynamic brand color injected from VITE_PRIMARY_COLOR env variable ──
+     Default value here is a safe fallback; the real value is set at
+     runtime in src/app/main.tsx via document.documentElement.style.setProperty */
+  --color-primary: #0066cc;
 }
 
 * {
@@ -28,7 +33,7 @@ a {
 
 a.active {
   font-weight: 600;
-  color: #1d4ed8;
+  color: var(--color-primary);
 }
 
 .sr-only {
@@ -161,7 +166,7 @@ a.active {
 }
 
 .site-logo__dot {
-  color: #1d4ed8;
+  color: var(--color-primary);
 }
 
 .site-nav {
@@ -184,13 +189,13 @@ a.active {
   bottom: -0.2rem;
   width: 0;
   height: 2px;
-  background: #1d4ed8;
+  background: var(--color-primary);
   transition: width 0.2s ease;
 }
 
 .site-nav__link:hover,
 .site-nav__link:focus {
-  color: #1d4ed8;
+  color: var(--color-primary);
 }
 
 .site-nav__link:hover::after,
@@ -218,7 +223,7 @@ a.active {
 }
 
 .button--primary {
-  background: #1d4ed8;
+  background: var(--color-primary);
   color: #f8fafc;
   box-shadow: 0 16px 30px rgba(29, 78, 216, 0.3);
 }
@@ -231,8 +236,8 @@ a.active {
 
 .button--outline {
   background: #ffffff;
-  border: 1px solid #1d4ed8;
-  color: #1d4ed8;
+  border: 1px solid var(--color-primary);
+  color: var(--color-primary);
 }
 
 .button--accent {
@@ -272,7 +277,7 @@ a.active {
 .hero__badge {
   display: inline-flex;
   background: #dbeafe;
-  color: #1d4ed8;
+  color: var(--color-primary);
   padding: 0.5rem 1.2rem;
   border-radius: 999px;
   font-size: 0.95rem;
@@ -302,7 +307,7 @@ a.active {
 .hero__headline-primary {
   display: inline-block;
   font-size: clamp(2.6rem, 4.5vw, 3.9rem);
-  color: #1d4ed8;
+  color: var(--color-primary);
 }
 
 .hero__description {
@@ -366,7 +371,7 @@ a.active {
 
 .hero__search-control input:focus {
   outline: 2px solid rgba(29, 78, 216, 0.35);
-  border-color: #1d4ed8;
+  border-color: var(--color-primary);
 }
 
 .hero__hint {
@@ -401,7 +406,7 @@ a.active {
   text-transform: uppercase;
   letter-spacing: 0.18em;
   font-size: 0.7rem;
-  color: #1d4ed8;
+  color: var(--color-primary);
   margin: 0;
 }
 
@@ -466,7 +471,7 @@ a.active {
   background: none;
   border: none;
   padding: 0;
-  color: #1d4ed8;
+  color: var(--color-primary);
   cursor: pointer;
   font-weight: 600;
 }
@@ -483,7 +488,7 @@ a.active {
 }
 
 .login-card__footer a {
-  color: #1d4ed8;
+  color: var(--color-primary);
   font-weight: 600;
 }
 
@@ -504,7 +509,7 @@ a.active {
   text-transform: uppercase;
   letter-spacing: 0.18em;
   font-size: 0.7rem;
-  color: #1d4ed8;
+  color: var(--color-primary);
   margin: 0 0 0.5rem;
 }
 
@@ -537,7 +542,7 @@ a.active {
 
 .hero__search-control input:focus {
   outline: 2px solid rgba(29, 78, 216, 0.35);
-  border-color: #1d4ed8;
+  border-color: var(--color-primary);
 }
 
 .hero__hint {
@@ -572,7 +577,7 @@ a.active {
   text-transform: uppercase;
   letter-spacing: 0.18em;
   font-size: 0.7rem;
-  color: #1d4ed8;
+  color: var(--color-primary);
   margin: 0;
 }
 
@@ -654,7 +659,7 @@ a.active {
 
 .hero__vehicle-search-control input:focus {
   outline: 2px solid rgba(29, 78, 216, 0.35);
-  border-color: #1d4ed8;
+  border-color: var(--color-primary);
 }
 
 
@@ -668,7 +673,7 @@ a.active {
   background: none;
   border: none;
   padding: 0;
-  color: #1d4ed8;
+  color: var(--color-primary);
   cursor: pointer;
   font-weight: 600;
 }
@@ -685,7 +690,7 @@ a.active {
 }
 
 .login-card__footer a {
-  color: #1d4ed8;
+  color: var(--color-primary);
   font-weight: 600;
 }
 
@@ -706,7 +711,7 @@ a.active {
   text-transform: uppercase;
   letter-spacing: 0.18em;
   font-size: 0.7rem;
-  color: #1d4ed8;
+  color: var(--color-primary);
   margin: 0 0 0.5rem;
 }
 
@@ -759,7 +764,7 @@ a.active {
 }
 
 .hero-card--secondary .hero-card__eyebrow {
-  color: #1d4ed8;
+  color: var(--color-primary);
 }
 
 .hero-card__meta {
@@ -783,7 +788,7 @@ a.active {
   text-transform: uppercase;
   letter-spacing: 0.18em;
   font-size: 0.7rem;
-  color: #1d4ed8;
+  color: var(--color-primary);
   margin: 0 0 0.5rem;
 }
 
@@ -1032,7 +1037,7 @@ a.active {
   top: 0;
   bottom: 0;
   width: var(--value);
-  background: linear-gradient(90deg, #1d4ed8, #3b82f6);
+  background: linear-gradient(90deg, var(--color-primary), #3b82f6);
   border-radius: 999px;
   transition: width 0.4s ease;
 }
@@ -1077,7 +1082,7 @@ a.active {
   top: 0;
   bottom: 0;
   width: var(--value);
-  background: linear-gradient(90deg, #1d4ed8, #3b82f6);
+  background: linear-gradient(90deg, var(--color-primary), #3b82f6);
   border-radius: 999px;
   transition: width 0.4s ease;
 }
@@ -1152,7 +1157,7 @@ a.active {
   justify-content: center;
   padding: 0.6rem 1rem;
   border-radius: 999px;
-  background: #1d4ed8;
+  background: var(--color-primary);
   color: #ffffff;
   font-weight: 600;
   font-size: 0.9rem;

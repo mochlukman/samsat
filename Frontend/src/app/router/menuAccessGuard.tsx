@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { matchPath, useLocation, useNavigate } from 'react-router-dom'
-import { getStoredAccess, normalizeGroupCode, normalizeMenuPath } from '../../shared/auth/access'
+import { getStoredAccess, isAppUserSuperadmin, isPoliceRole, normalizeGroupCode, normalizeMenuPath } from '../../shared/auth/access'
 
 export const RequireMenuAccess = ({
   children,
@@ -12,17 +12,29 @@ export const RequireMenuAccess = ({
 
   const access = getStoredAccess()
   const groupCode = normalizeGroupCode(access?.kdgroup)
-  const currentPath = normalizeMenuPath(location.pathname)
+  const requested = normalizeMenuPath(location.pathname)
+  const currentPath = isPoliceRole(groupCode)
+    ? requested.replace('/kendaraan/kendaraan-mutasi-keluar-kepolisian/', '/kendaraan/kendaraan-mutasi-keluar/')
+    : requested
 
   const decision = (() => {
     if (currentPath.startsWith('/menu/placeholder/')) return { allowed: true, reason: '' }
-    if (access?.isAdmin) return { allowed: true, reason: '' }
-
-    if (
-      currentPath.startsWith('/kendaraan/kendaraan-mutasi-keluar-kepolisian') &&
-      (groupCode.includes('POLISI') || groupCode === 'POLISI')
-    ) {
-      return { allowed: true, reason: '' }
+    if (groupCode === 'DEALER' && currentPath.startsWith('/transaksi/transaksi-hitung/')) {
+      return { allowed: false, reason: 'Dealer hanya dapat mencari kendaraan.' }
+    }
+    const usersPath = '/manajemen-user/daftar-user'
+    const userPage = currentPath === usersPath || currentPath.startsWith(usersPath + '/')
+    if (userPage && !isAppUserSuperadmin(groupCode)) {
+      if (currentPath !== usersPath) {
+        return { allowed: false, reason: 'Akun hanya dapat dilihat.' }
+      }
+    }
+    if (/^\/setoran\/setoran-pajak\/(tambah|form-setoran-pajak-(edit|tambah-detail))(\/|$)/.test(currentPath)
+      && !['ADMINUPT', 'PENERIMAAN', 'BAPENDA', 'ADMINISTRATOR'].includes(groupCode)) {
+      return { allowed: false, reason: 'Anda tidak dapat mengubah setoran pajak.' }
+    }
+    if (currentPath.startsWith('/transaksi/transaksi-pendataan/proses/') && groupCode === 'PENETAPAN') {
+      return { allowed: false, reason: 'Pendataan hanya dapat dilihat.' }
     }
 
     const allowedPathsRaw = access?.allowedPaths
@@ -34,7 +46,7 @@ export const RequireMenuAccess = ({
 
     const allowedPaths = allowedPathsRaw.map(normalizeMenuPath).filter(Boolean)
 
-    if (currentPath.startsWith('/manajemen-user') && !access?.isAdmin) {
+    if (currentPath.startsWith('/manajemen-user') && !userPage && !isAppUserSuperadmin(groupCode)) {
       return { allowed: false, reason: 'Halaman ini hanya untuk Administrator.' }
     }
 

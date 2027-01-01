@@ -2,15 +2,22 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     Column,
+    CheckConstraint,
     Date,
     DateTime,
+    LargeBinary,
+    ForeignKey,
     Identity,
+    Index,
     Integer,
     Numeric,
+    PrimaryKeyConstraint,
     String,
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.postgresql import TIMESTAMP
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.core.database import Base
 
@@ -42,6 +49,105 @@ class DynamicRecord(Base):
         onupdate=func.now(),
         nullable=False,
     )
+
+
+class MasterProgresif(Base):
+    __tablename__ = "masterprogresif"
+    __table_args__ = (
+        CheckConstraint(
+            "type_progresif IN ('R2', 'R4')",
+            name="ck_masterprogresif_type",
+        ),
+        CheckConstraint("kendke > 0", name="ck_masterprogresif_kendke_positive"),
+        CheckConstraint("tarif >= 0", name="ck_masterprogresif_tarif_nonnegative"),
+    )
+
+    type_progresif = Column(String(2), primary_key=True)
+    kendke = Column(Integer, primary_key=True)
+    tarif = Column(Numeric(7, 6), nullable=False)
+
+
+class TaxReliefProgram(Base):
+    __tablename__ = "promo_pajak"
+    __table_args__ = (
+        UniqueConstraint("code", name="uq_promo_pajak_code"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    code = Column(String(50), nullable=False)
+    name = Column(String(150), nullable=False)
+    description = Column(Text)
+    start_date = Column(Date, nullable=False)
+    end_date = Column(Date, nullable=False)
+    active = Column(Boolean, nullable=False, default=True, server_default="true")
+    priority = Column(Integer, nullable=False, default=100, server_default="100")
+    allow_stacking = Column(Boolean, nullable=False, default=False, server_default="false")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by = Column(String(50))
+    updated_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+    updated_by = Column(String(50))
+    rules = relationship(
+        "TaxReliefRule",
+        back_populates="program",
+        order_by="(TaxReliefRule.priority, TaxReliefRule.id)",
+    )
+
+
+class TaxReliefRule(Base):
+    __tablename__ = "promo_pajak_rule"
+    __table_args__ = (
+        CheckConstraint(
+            "component_code IN ('PKB', 'BBNKB', 'SWDKLLJ', 'STNK', 'TNKB')",
+            name="ck_promo_pajak_rule_component",
+        ),
+        CheckConstraint(
+            "charge_type IN ('PRINCIPAL', 'PENALTY')",
+            name="ck_promo_pajak_rule_charge_type",
+        ),
+        CheckConstraint(
+            "relief_type IN ('DISCOUNT_PERCENT', 'DISCOUNT_AMOUNT', 'WAIVE')",
+            name="ck_promo_pajak_rule_relief_type",
+        ),
+        CheckConstraint("relief_value >= 0", name="ck_promo_pajak_rule_value_nonnegative"),
+        CheckConstraint(
+            "relief_type != 'DISCOUNT_PERCENT' OR relief_value <= 100",
+            name="ck_promo_pajak_rule_percent_max",
+        ),
+        Index("ix_promo_pajak_rule_program_active", "program_id", "active"),
+        Index("ix_promo_pajak_rule_component_charge", "component_code", "charge_type"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    program_id = Column(
+        Integer,
+        ForeignKey(
+            "promo_pajak.id",
+            ondelete="RESTRICT",
+            name="fk_promo_pajak_rule_program",
+        ),
+        nullable=False,
+    )
+    component_code = Column(String(20), nullable=False)
+    charge_type = Column(String(20), nullable=False)
+    relief_type = Column(String(32), nullable=False)
+    relief_value = Column(Numeric(18, 2), nullable=False)
+    priority = Column(Integer, nullable=False, default=100, server_default="100")
+    active = Column(Boolean, nullable=False, default=True, server_default="true")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by = Column(String(50))
+    updated_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+    updated_by = Column(String(50))
+    program = relationship("TaxReliefProgram", back_populates="rules")
 
 
 class AppGroupUser(Base):
@@ -370,6 +476,8 @@ class MasterHistory(Base):
     status = Column(String(1))
     statint = Column(String(1))
     kdhist = Column(String(3), nullable=False)
+    userupdhist = Column(String(50))
+    dateupdhist = Column(DateTime())
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     created_by = Column(String(50))
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -468,6 +576,19 @@ class JnsHist(Base):
     nmhist = Column(String(50), nullable=False)
     kdflow = Column(String(2))
     status = Column(String(1))
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by = Column(String(50))
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_by = Column(String(50))
+
+
+class JnsStatPenagihan(Base):
+    __tablename__ = "jnsstatpenagihan"
+
+    kdststagih = Column(String(2), primary_key=True)
+    statustagih = Column(String(30))
+    uraian = Column(String(30))
+    reward = Column(Integer, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     created_by = Column(String(50))
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -717,6 +838,7 @@ class MasterJnsPendapatan(Base):
     updated_by = Column(String(50))
     rekeningdenda = Column(String(10))
     stjnsd = Column(String(1))
+    stberharga = Column(String(1))
 
 
 class TargetPendapatan(Base):
@@ -951,6 +1073,23 @@ class MasterRekd(Base):
     updated_by = Column(String(50))
 
 
+class MappingRekd(Base):
+    __tablename__ = "mappingrekd"
+    __table_args__ = (PrimaryKeyConstraint(name="pk_mappingrekd"), {"schema": "public"})
+
+    idmap = Column(Integer, primary_key=True, autoincrement=False)
+    rekid = Column(Integer, nullable=False)
+    pkb1 = Column(Integer)
+    pkb2 = Column(Integer)
+    mincc = Column(Integer)
+    maxcc = Column(Integer)
+    kendpkb = Column(String(5))
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by = Column(String(50))
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_by = Column(String(50))
+
+
 class MasterRekNrc(Base):
     __tablename__ = "masterreknrc"
 
@@ -1103,6 +1242,7 @@ class MasterWp(Base):
     idlokasi = Column(String(2))
     alamat = Column(String(255))
     idkabkokta = Column(BigInteger)
+    idkabkotaall = Column(BigInteger, ForeignKey("masterkabkotaall.idkabkotaall"))
     idkecamatan = Column(BigInteger)
     idkelurahan = Column(BigInteger)
     idrw = Column(Integer)
@@ -1179,10 +1319,23 @@ class MasterWp(Base):
     updated_by = Column(String(50))
 
 
+class TransPengajuan(Base):
+    __tablename__ = "transpengajuan"
+
+    idpengajuan = Column(BigInteger, Identity(), primary_key=True)
+    idwp = Column(BigInteger, ForeignKey("masterwp.idwp"), nullable=False, index=True)
+    idkabkota = Column(BigInteger, ForeignKey("masterkabkota.idkabkota"))
+    notelp = Column(String(30))
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by = Column(String(50))
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+    updated_by = Column(String(50))
+
+
 class MasterWpData(Base):
     __tablename__ = "masterwpdata"
 
-    idwpdata = Column(BigInteger, primary_key=True)
+    idwpdata = Column(BigInteger, Identity(), primary_key=True)
     idjnsd = Column(Integer, nullable=False)
     tglpendataan = Column(Date)
     idwp = Column(BigInteger, nullable=False)
@@ -1236,6 +1389,8 @@ class TransHistPendataan(Base):
     kdflow = Column(String(10))
     histid = Column(String(3), nullable=False)
     status = Column(String(1), nullable=False)
+    archived_at = Column(DateTime(timezone=True))
+    archived_by = Column(String(50))
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     created_by = Column(String(50))
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -1247,8 +1402,9 @@ class TransHistPendataanDet(Base):
 
     idhistpendataandet = Column(BigInteger, primary_key=True)
     idhistpendataan = Column(BigInteger, nullable=False)
-    idpenetapan = Column(BigInteger, nullable=False)
+    idpenetapan = Column(BigInteger)
     nourut = Column(Integer, nullable=False)
+    nokohir = Column(String(30))
     lokasi = Column(String(255))
     transid = Column(String(2), nullable=False)
     ket1 = Column(String(50), nullable=False)
@@ -1256,6 +1412,8 @@ class TransHistPendataanDet(Base):
     tarifpajak = Column(Numeric(18, 2), nullable=False)
     histid = Column(String(3), nullable=False)
     status = Column(String(1), nullable=False)
+    archived_at = Column(DateTime(timezone=True))
+    archived_by = Column(String(50))
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     created_by = Column(String(50))
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -1298,6 +1456,19 @@ class TransHistPenetapan(Base):
     updated_by = Column(String(50))
 
 
+class TransactionControl(Base):
+    __tablename__ = "transactioncontrol"
+    __table_args__ = {"schema": "public"}
+
+    jenispendapatanid = Column(Text, primary_key=True)
+    namatransaksi = Column(Text, nullable=False)
+    yeartransaksi = Column(String(2), nullable=False)
+    monthtransaksi = Column(String(2), nullable=False)
+    lastnum = Column(Integer, nullable=False)
+    lastdate = Column(TIMESTAMP(precision=3), nullable=False)
+    resettype = Column(String(1), nullable=False)
+
+
 class TransPendataan(Base):
     __tablename__ = "transpendataan"
 
@@ -1324,8 +1495,9 @@ class TransPendataanDet(Base):
 
     idpendataandet = Column(BigInteger, primary_key=True)
     idpendataan = Column(BigInteger, nullable=False)
-    idpenetapan = Column(BigInteger, nullable=False)
+    idpenetapan = Column(BigInteger)
     nourut = Column(Integer, nullable=False)
+    nokohir = Column(String(30))
     lokasi = Column(String(255))
     transid = Column(String(2), nullable=False)
     ket1 = Column(String(50), nullable=False)
@@ -1410,8 +1582,8 @@ class TransStsHistory(Base):
     __tablename__ = "transstshistory"
 
     nokohir = Column(String(30), primary_key=True)
-    nourut = Column(Integer, nullable=False)
-    idkohir = Column(BigInteger, nullable=False)
+    nourut = Column(Integer, primary_key=True)
+    idkohir = Column(BigInteger, primary_key=True)
     tglbayar = Column(Date)
     jmlbayar = Column(Numeric(18, 2))
     jmlbayardenda = Column(Numeric(18, 2))
@@ -1493,6 +1665,64 @@ class TransPembayaran(Base):
     stsdenda = Column(String(10))
     keterangan = Column(String(256), nullable=False)
     idbend = Column(BigInteger, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by = Column(String(50))
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_by = Column(String(50))
+
+class TransPenagihan(Base):
+    __tablename__ = "transpenagihan"
+
+    __table_args__ = (
+        Index("uq_transpenagihan_periode", "idwp", "masaawal", "masaakhir", unique=True),
+        Index("idx_transpenagihan_tglteguran_idwp", "tglteguran", "idwp"),
+    )
+
+    idpenagihan = Column(Integer, primary_key=True, autoincrement=True)
+    idhistory = Column(
+        Integer,
+        ForeignKey("masterhistory.idhistory", name="transpenagihan_idhistory_fkey"),
+        nullable=False,
+    )
+    idwp = Column(
+        Integer,
+        ForeignKey("masterwp.idwp", name="transpenagihan_idwp_fkey"),
+        nullable=False,
+    )
+    nourut = Column(Integer, nullable=False)
+    masaawal = Column(DateTime(), nullable=False)
+    masaakhir = Column(DateTime(), nullable=False)
+    tglteguran = Column(DateTime(), nullable=False)
+    pokokpkb = Column(Numeric(18, 2))
+    pokokbbn = Column(Numeric(18, 2))
+    pokokswd = Column(Numeric(18, 2))
+    dendapkb = Column(Numeric(18, 2))
+    dendabbn = Column(Numeric(18, 2))
+    dendaswd = Column(Numeric(18, 2))
+    penandatangan = Column(String(20))
+    petugas = Column(String(20))
+    userupd = Column(String(50))
+    dateupd = Column(DateTime(), nullable=False)
+    status = Column(
+        String(2),
+        ForeignKey("jnsstatpenagihan.kdststagih", name="transpenagihan_status_fkey"),
+    )
+    dateupdsurat = Column(DateTime())
+    tglreward = Column(DateTime())
+    dokumen = Column(LargeBinary)
+    ekstensi = Column(String(10))
+    tglstatus = Column(DateTime())
+    tglpaid = Column(DateTime())
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by = Column(String(50))
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_by = Column(String(50))
+
+class MasterReward(Base):
+    __tablename__ = "masterreward"
+
+    idreward = Column(Integer, primary_key=True)
+    reward = Column(Numeric(18, 2), nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     created_by = Column(String(50))
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

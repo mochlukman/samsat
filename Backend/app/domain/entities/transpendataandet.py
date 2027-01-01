@@ -8,7 +8,7 @@ from typing import Optional
 class TransPendataanDet:
     idpendataandet: Optional[int]
     idpendataan: int
-    idpenetapan: int
+    idpenetapan: Optional[int]
     nourut: int
     transid: str
     ket1: str

@@ -1,7 +1,16 @@
 import { ChevronDown, ChevronRight, Edit, Filter, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { apiFetchJson, joinUrl } from '../../../Api/http'
+import { apiFetchJson } from '../../../Api/http'
+import { apiV1Url } from '../../../Api/api'
+import { masterBankApi, type MasterBank } from '../../../Api/masterbank'
+import { masterKauptApi, type MasterKaupt } from '../../../Api/masterkaupt'
+import { masterBendaharaApi, type MasterBendaharaRead } from '../../../Api/masterbendahara'
+import { masterKabKotaApi, type MasterKabKota } from '../../../Api/masterkabkota'
+import { masterPegawaiApi } from '../../../Api/masterpegawai'
+import { getStoredAuth } from '../../../Api/auth'
+import { masterUptApi } from '../../../Api/masterupt'
+import type { MasterUptRead, MasterUptCreate } from '../../../Api/masterupt'
 import { SectionCard, SortableHeader } from '../../../shared/ui'
 import type { SortConfig } from '../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
@@ -18,95 +27,39 @@ type ModuleConfig = {
   data: Array<Record<string, string | number>>
 }
 
-type SkpdApiItem = {
-  idupt?: number
-  idparent?: number | null
-  kdupt?: string
-  nmupt?: string
-  kdlevel?: string
-  upt_type?: string
-  akroupt?: string
-  alamat?: string | null
-  telepon?: string | null
-  idbank?: number | null
-  idkabkota?: number | null
-  kepala?: string | null
-  koordinator?: string | null
-  bendahara?: string | null
-  norekb?: string | null
-  status?: string | number | null
-  created_at?: string
-  updated_at?: string
-  created_by?: string | null
-  updated_by?: string | null
-}
+type SkpdApiItem = MasterUptRead
 
-type BankApiItem = {
-  idbank?: number
-  kodebank?: string
-  namabank?: string
-  akronimbank?: string
-  cabangbank?: string
-}
+type BankApiItem = MasterBank
 
-type KauptApiItem = {
-  idkaupt?: number
-  idpegawai?: number
-  idpeg?: number
-  pegawai_id?: number
-  id_pegawai?: number
-  nip?: string
-  nama?: string
-  jabatan?: string
-}
+type KauptApiItem = MasterKaupt
 
 type PegawaiApiItem = {
-  idpegawai?: number
+  idpegawai?: number | null
   idpeg?: number
   pegawai_id?: number
   id_pegawai?: number
-  nip?: string
-  nama?: string
-  jabatan?: string
+  nip?: string | null
+  nama?: string | null
+  jabatan?: string | null
 }
 
 type StruRekApiItem = {
   mtglevel?: string
 }
 
-type BendaharaApiItem = {
-  idbend?: number
-  idpegawai?: number
-  idpeg?: number
-  pegawai_id?: number
-  id_pegawai?: number
-  nip?: string
-  nama?: string
-  jabatan?: string
-}
+type BendaharaApiItem = MasterBendaharaRead
 
 type InfoPemdaItem = {
   propid?: number | string
+  paramvalue?: string | null
+  paramnumvalue?: number | string | null
 }
 
-type KabKotaApiItem = {
-  idkabkota?: number
-  kdkabkota?: string
-  nmkabkota?: string
-  propid?: number | string | null
-}
+type KabKotaApiItem = MasterKabKota
 
 const title = 'Data SKPD UPT'
-const apiBaseUrl = 'http://127.0.0.1:8000/api/v1/masterupt/'
-const bankApiUrl = 'http://127.0.0.1:8000/api/v1/masterbank/'
-const kepalaApiUrl = 'http://127.0.0.1:8000/api/v1/masterkaupt/'
-const pegawaiApiUrl = 'http://127.0.0.1:8000/api/v1/masterpegawai/'
-const parentUptApiUrl = 'http://127.0.0.1:8000/api/v1/masterupt/?upt_type=H'
-const coordinatorUptApiUrl = 'http://127.0.0.1:8000/api/v1/masterupt/?upt_type=D'
-const levelApiUrl = 'http://127.0.0.1:8000/api/v1/jnsstrurek/'
-const bendaharaApiUrl = 'http://127.0.0.1:8000/api/v1/masterbendahara/'
-const infoPemdaApiUrl = 'http://127.0.0.1:8000/api/v1/infopemda/propid'
-const kabKotaApiUrl = 'http://127.0.0.1:8000/api/v1/masterkabkota/'
+const levelApiUrl = `${apiV1Url('jnsstrurek')}/`
+const infoPemdaApiUrl = apiV1Url('infopemda/propid')
 
 type FormState = {
   idupt: string
@@ -206,48 +159,55 @@ const buildFormState = (item?: SkpdApiItem | null): FormState => ({
   idbank: item?.idbank !== undefined && item?.idbank !== null ? String(item.idbank) : '',
   idkabkota:
     item?.idkabkota !== undefined && item?.idkabkota !== null ? String(item.idkabkota) : '',
-  kepala: item?.kepala ?? '',
-  koordinator: item?.koordinator ?? '',
-  bendahara: item?.bendahara ?? '',
+  kepala: item?.kepala != null ? String(item.kepala) : '',
+  koordinator: item?.koordinator != null ? String(item.koordinator) : '',
+  bendahara: item?.bendahara != null ? String(item.bendahara) : '',
   norekb: item?.norekb ?? '',
   status:
     item?.status !== undefined && item?.status !== null ? String(item.status) : '1',
 })
 
-const buildPayload = (state: FormState, includeId: boolean) => {
-  const payload: Record<string, string> = {
-    kdupt: state.kdupt.trim(),
-    nmupt: state.nmupt.trim(),
-    kdlevel: state.kdlevel.trim(),
-    upt_type: state.upt_type.trim(),
-    akroupt: state.akroupt.trim(),
-    alamat: state.alamat.trim(),
-    telepon: state.telepon.trim(),
-    kepala: String(state.kepala ?? '').trim(),
-    koordinator: String(state.koordinator ?? '').trim(),
-    bendahara: String(state.bendahara ?? '').trim(),
-    norekb: state.norekb.trim(),
-    status: state.status,
-  }
+const requireAuth = () => {
+  const auth = getStoredAuth()
+  if (!auth) throw new Error('Sesi login tidak tersedia. Silakan masuk kembali.')
+  return auth
+}
 
-  if (state.idparent.trim()) {
-    payload.idparent = state.idparent.trim()
+const loadAllUpts = async (): Promise<MasterUptRead[]> => {
+  const auth = requireAuth()
+  const items: MasterUptRead[] = []
+  for (let page = 1; ; page += 1) {
+    const batch = await masterUptApi.list(auth, { page, limit: 200 })
+    items.push(...batch)
+    if (batch.length < 200) return items
   }
-  if (state.idbank.trim()) {
-    payload.idbank = state.idbank.trim()
-  }
-  if (state.idkabkota.trim()) {
-    payload.idkabkota = state.idkabkota.trim()
-  }
-  if (includeId && state.idupt.trim()) {
-    payload.idupt = state.idupt.trim()
-  }
+}
 
-  return payload
+const loadAllBendahara = async (): Promise<MasterBendaharaRead[]> => {
+  const auth = requireAuth()
+  const items: MasterBendaharaRead[] = []
+  for (let page = 1; ; page += 1) {
+    const batch = await masterBendaharaApi.list(auth, { page, limit: 200 })
+    items.push(...batch)
+    if (batch.length < 200) return items
+  }
+}
+
+const buildPayload = (state: FormState): MasterUptCreate => {
+  const optionalId = (value: string) => value.trim() ? Number(value) : null
+  return {
+    kdupt: state.kdupt.trim(), nmupt: state.nmupt.trim(),
+    upt_type: state.upt_type.trim(), kdlevel: state.kdlevel.trim(),
+    akroupt: state.akroupt.trim(), alamat: state.alamat.trim(),
+    telepon: state.telepon.trim(), norekb: state.norekb.trim(), status: state.status,
+    idparent: optionalId(state.idparent), idbank: optionalId(state.idbank),
+    idkabkota: optionalId(state.idkabkota), kepala: optionalId(state.kepala),
+    koordinator: optionalId(state.koordinator), bendahara: optionalId(state.bendahara),
+  }
 }
 
 const resolvePegawaiId = (item: {
-  idpegawai?: number
+  idpegawai?: number | null
   idpeg?: number
   pegawai_id?: number
   id_pegawai?: number
@@ -256,9 +216,9 @@ const resolvePegawaiId = (item: {
 }
 
 const buildPegawaiLabel = (item: {
-  nip?: string
-  nama?: string
-  jabatan?: string
+  nip?: string | null
+  nama?: string | null
+  jabatan?: string | null
 }) => {
   const parts = [item.nip, item.nama, item.jabatan].filter(Boolean)
   return parts.length > 0 ? parts.join(' - ') : ''
@@ -410,8 +370,8 @@ export const SetupSkpdPage = () => {
   const [moduleConfig, setModuleConfig] = useState<ModuleConfig | null>(null)
   const [apiItems, setApiItems] = useState<SkpdApiItem[]>([])
   const [bankList, setBankList] = useState<BankApiItem[]>([])
-  const [parentList, setParentList] = useState<SkpdApiItem[]>([])
-  const [coordinatorList, setCoordinatorList] = useState<SkpdApiItem[]>([])
+  const parentList = useMemo(() => apiItems.filter(item => item.upt_type?.trim() === 'H').sort((a, b) => (a.kdupt ?? '').localeCompare(b.kdupt ?? '')), [apiItems])
+  const coordinatorList = useMemo(() => apiItems.filter(item => item.upt_type?.trim() === 'D'), [apiItems])
   const [kauptList, setKauptList] = useState<KauptApiItem[]>([])
   const [pegawaiList, setPegawaiList] = useState<PegawaiApiItem[]>([])
   const [, setLevelList] = useState<StruRekApiItem[]>([])
@@ -437,15 +397,16 @@ export const SetupSkpdPage = () => {
 
     const load = async () => {
       try {
-        const data = await apiFetchJson<SkpdApiItem[]>(apiBaseUrl)
+        const data = await loadAllUpts()
         if (!isMounted) return
         const normalized = normalizeApiConfig(data)
         setModuleConfig(
           normalized ?? (isModuleConfig(data) ? data : fallbackConfig),
         )
         setApiItems(Array.isArray(data) ? data : [])
-      } catch {
+      } catch (error) {
         if (!isMounted) return
+        setSubmitError(error instanceof Error ? error.message : 'Gagal memuat data SKPD.')
         setModuleConfig(fallbackConfig)
         setApiItems([])
       }
@@ -458,43 +419,19 @@ export const SetupSkpdPage = () => {
     }
   }, [])
 
-  useEffect(() => {
-    let isMounted = true
 
-    const loadCoordinators = async () => {
-      try {
-        const data = await apiFetchJson<SkpdApiItem[]>(coordinatorUptApiUrl)
-        if (!isMounted) return
-        setCoordinatorList(Array.isArray(data) ? data : [])
-      } catch {
-        if (!isMounted) return
-        setCoordinatorList([])
-      }
-    }
-
-    void loadCoordinators()
-
-    return () => {
-      isMounted = false
-    }
-  }, [])
 
   useEffect(() => {
     let isMounted = true
 
     const loadBendaharaOptions = async () => {
       try {
-        const [bendaharaData, pegawaiData] = await Promise.all([
-          apiFetchJson<BendaharaApiItem[]>(bendaharaApiUrl),
-          apiFetchJson<PegawaiApiItem[]>(pegawaiApiUrl),
-        ])
+        const bendaharaData = await loadAllBendahara()
         if (!isMounted) return
         setBendaharaList(Array.isArray(bendaharaData) ? bendaharaData : [])
-        setPegawaiList(Array.isArray(pegawaiData) ? pegawaiData : [])
       } catch {
         if (!isMounted) return
         setBendaharaList([])
-        setPegawaiList([])
       }
     }
 
@@ -503,6 +440,28 @@ export const SetupSkpdPage = () => {
     return () => {
       isMounted = false
     }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    const controller = new AbortController()
+    const load = async () => {
+      try {
+        const auth = requireAuth()
+        const items: PegawaiApiItem[] = []
+        for (let page = 1; ; page += 1) {
+          const batch = await masterPegawaiApi.dropdown(auth, { page, limit: 200 }, { signal: controller.signal })
+          if (!active) return
+          items.push(...batch)
+          if (batch.length < 200) break
+        }
+        setPegawaiList(items)
+      } catch (error) {
+        if (active) setSubmitError(error instanceof Error ? error.message : 'Gagal memuat pegawai.')
+      }
+    }
+    void load()
+    return () => { active = false; controller.abort() }
   }, [])
 
   const bendaharaOptions = useMemo(() => {
@@ -519,10 +478,10 @@ export const SetupSkpdPage = () => {
         const pegawaiId = resolvePegawaiId(bendahara)
         const label =
           buildPegawaiLabel({
-            nip: pegawaiMap.get(String(pegawaiId ?? ''))?.nip ?? bendahara.nip,
-            nama: pegawaiMap.get(String(pegawaiId ?? ''))?.nama ?? bendahara.nama,
+            nip: pegawaiMap.get(String(pegawaiId ?? ''))?.nip,
+            nama: pegawaiMap.get(String(pegawaiId ?? ''))?.nama,
             jabatan: pegawaiMap.get(String(pegawaiId ?? ''))?.jabatan ?? bendahara.jabatan,
-          }) || String(bendahara.idbend ?? '')
+          }) || `Bendahara #${bendahara.idbend}`
         if (!bendahara.idbend) {
           return null
         }
@@ -554,45 +513,19 @@ export const SetupSkpdPage = () => {
     }
   }, [])
 
-  useEffect(() => {
-    let isMounted = true
 
-    const loadParents = async () => {
-      try {
-        const data = await apiFetchJson<SkpdApiItem[]>(parentUptApiUrl)
-        if (!isMounted) return
-        const list = Array.isArray(data) ? data : []
-        list.sort((a, b) => (a.kdupt ?? '').localeCompare(b.kdupt ?? ''))
-        setParentList(list)
-      } catch {
-        if (!isMounted) return
-        setParentList([])
-      }
-    }
-
-    void loadParents()
-
-    return () => {
-      isMounted = false
-    }
-  }, [])
 
   useEffect(() => {
     let isMounted = true
 
     const loadKepalaOptions = async () => {
       try {
-        const [kauptData, pegawaiData] = await Promise.all([
-          apiFetchJson<KauptApiItem[]>(kepalaApiUrl),
-          apiFetchJson<PegawaiApiItem[]>(pegawaiApiUrl),
-        ])
+        const kauptData = await masterKauptApi.list()
         if (!isMounted) return
         setKauptList(Array.isArray(kauptData) ? kauptData : [])
-        setPegawaiList(Array.isArray(pegawaiData) ? pegawaiData : [])
       } catch {
         if (!isMounted) return
         setKauptList([])
-        setPegawaiList([])
       }
     }
 
@@ -622,9 +555,9 @@ export const SetupSkpdPage = () => {
         const pegawai = pegawaiId !== null ? pegawaiMap.get(String(pegawaiId)) : undefined
         const label =
           buildPegawaiLabel({
-            nip: pegawai?.nip ?? kaupt.nip,
-            nama: pegawai?.nama ?? kaupt.nama,
-            jabatan: pegawai?.jabatan ?? kaupt.jabatan,
+            nip: pegawai?.nip,
+            nama: pegawai?.nama,
+            jabatan: pegawai?.jabatan,
           }) || String(kaupt.idkaupt ?? '')
         return { id: String(kaupt.idkaupt), label }
       })
@@ -635,7 +568,7 @@ export const SetupSkpdPage = () => {
 
     const loadBanks = async () => {
       try {
-        const data = await apiFetchJson<BankApiItem[]>(bankApiUrl)
+        const data = await masterBankApi.list()
         if (!isMounted) return
         setBankList(Array.isArray(data) ? data : [])
       } catch {
@@ -656,21 +589,24 @@ export const SetupSkpdPage = () => {
 
     const loadKabKota = async () => {
       try {
-        const [pemdaData, kabData] = await Promise.all([
+        const [pemdaData, kabData, provinsiData] = await Promise.all([
           apiFetchJson<InfoPemdaItem | InfoPemdaItem[]>(infoPemdaApiUrl),
-          apiFetchJson<KabKotaApiItem[]>(kabKotaApiUrl),
+          masterKabKotaApi.list(),
+          apiFetchJson<Array<{ idprovinsi: number; kdprovinsi: string }>>(`${apiV1Url('masterprovinsi')}/`),
         ])
         if (!isMounted) return
 
         const propidValue = Array.isArray(pemdaData)
-          ? pemdaData[0]?.propid
-          : pemdaData?.propid
+          ? (pemdaData[0]?.propid ?? pemdaData[0]?.paramvalue ?? pemdaData[0]?.paramnumvalue)
+          : (pemdaData?.propid ?? pemdaData?.paramvalue ?? pemdaData?.paramnumvalue)
         const propid = propidValue !== undefined && propidValue !== null ? String(propidValue) : ''
+        const province = provinsiData.find(item => item.kdprovinsi.trim() === propid.trim())
+        const provinceId = province ? String(province.idprovinsi) : propid
         const list = Array.isArray(kabData) ? kabData : []
-        const filtered = propid
+        const filtered = provinceId
           ? list.filter((item) =>
-              item.propid !== undefined && item.propid !== null
-                ? String(item.propid) === propid
+              item.idprovinsi !== undefined && item.idprovinsi !== null
+                ? String(item.idprovinsi) === provinceId
                 : true,
             )
           : list
@@ -699,21 +635,7 @@ export const SetupSkpdPage = () => {
     setSortConfig({ key, direction })
   }
 
-  const sourceItems = useMemo(() => {
-    if (apiItems.length > 0) {
-      return apiItems
-    }
-
-    return fallbackConfig.data.map((row) => ({
-      idupt: typeof row.id === 'number' ? row.id : Number(row.id ?? 0),
-      kdupt: String(row.kode ?? ''),
-      nmupt: String(row.nama ?? ''),
-      kdlevel: String(row.level ?? ''),
-      upt_type: String(row.tipe ?? ''),
-      akroupt: String(row.akronim ?? ''),
-      status: row.status ?? '',
-    }))
-  }, [apiItems])
+  const sourceItems = apiItems
 
   const treeNodes = useMemo(() => buildTree(sourceItems), [sourceItems])
   const sortedTree = useMemo(
@@ -863,19 +785,20 @@ export const SetupSkpdPage = () => {
 
   const treeRows = renderTreeRows(filteredTree, 0, { value: 0 })
 
-  const subtitleContent = `Manajemen data ${title} aktif`
+  const subtitleContent = `Kelola ${title} dan statusnya`
   const isEditing = editingId !== null
 
   const loadData = async () => {
     setModuleConfig(null)
     try {
-      const data = await apiFetchJson<SkpdApiItem[]>(apiBaseUrl)
+      const data = await loadAllUpts()
       const normalized = normalizeApiConfig(data)
       setModuleConfig(
         normalized ?? (isModuleConfig(data) ? data : fallbackConfig),
       )
       setApiItems(Array.isArray(data) ? data : [])
-    } catch {
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Gagal memuat data SKPD.')
       setModuleConfig(fallbackConfig)
       setApiItems([])
     }
@@ -960,7 +883,7 @@ export const SetupSkpdPage = () => {
     setIsSubmitting(true)
     setSubmitError(null)
     try {
-      await apiFetchJson<void>(joinUrl(apiBaseUrl, `${targetId}/`), { method: 'DELETE' })
+      await masterUptApi.remove(requireAuth(), targetId)
       await loadData()
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Gagal menghapus data.')
@@ -974,18 +897,14 @@ export const SetupSkpdPage = () => {
     setIsSubmitting(true)
     setSubmitError(null)
     try {
+      const parent = apiItems.find((item) => String(item.idupt) === formState.idparent)
+      if (String(parent?.status) === '0') throw new Error('Induk UPT tidak aktif.')
       if (isEditing && editingId) {
-        const payload = buildPayload(formState, false)
-        await apiFetchJson<void>(joinUrl(apiBaseUrl, `${editingId}/`), {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        })
+        const payload = buildPayload(formState)
+        await masterUptApi.update(requireAuth(), editingId, payload)
       } else {
-        const payload = buildPayload(formState, true)
-        await apiFetchJson<void>(apiBaseUrl, {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        })
+        const payload = buildPayload(formState)
+        await masterUptApi.create(requireAuth(), payload)
       }
 
       await loadData()
@@ -1001,7 +920,7 @@ export const SetupSkpdPage = () => {
     return (
       <div className="space-y-6">
         <SectionCard
-          title={`Input Data ${title}`}
+          title={`${isEditing ? 'Edit' : 'Tambah'} ${title}`}
           subtitle={isEditing ? 'Perbarui data yang dipilih' : 'Formulir entri data baru'}
           isDarkMode={isDarkMode}
         >
@@ -1039,6 +958,7 @@ export const SetupSkpdPage = () => {
                 </label>
                 <input
                   type="text"
+                  required maxLength={15}
                   value={formState.kdupt}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, kdupt: event.target.value }))
@@ -1057,6 +977,7 @@ export const SetupSkpdPage = () => {
                 </label>
                 <input
                   type="text"
+                  required maxLength={200}
                   value={formState.nmupt}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, nmupt: event.target.value }))
@@ -1075,6 +996,7 @@ export const SetupSkpdPage = () => {
                 </label>
                 <input
                   type="text"
+                  required maxLength={50}
                   value={formState.akroupt}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, akroupt: event.target.value }))
@@ -1093,6 +1015,7 @@ export const SetupSkpdPage = () => {
                 </label>
                 <input
                   type="text"
+                  maxLength={50}
                   value={formState.telepon}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, telepon: event.target.value }))
@@ -1111,6 +1034,7 @@ export const SetupSkpdPage = () => {
                 </label>
                 <input
                   type="text"
+                  maxLength={100}
                   value={formState.alamat}
                   onChange={(event) =>
                     setFormState((prev) => ({ ...prev, alamat: event.target.value }))
@@ -1190,7 +1114,7 @@ export const SetupSkpdPage = () => {
                       : 'bg-white border-gray-300'
                   }`}
                 >
-                  <option value="">Pilih kepala</option>
+                  <option value="">{kauptList.length ? 'Pilih kepala' : 'Data Kepala UPT belum tersedia'}</option>
                   {kepalaOptions.map((option) => (
                     <option key={option.id} value={option.id}>
                       {option.label}
@@ -1316,6 +1240,7 @@ export const SetupSkpdPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => setSearchField(event.target.value)}
             className={`search-param-select px-3 py-2 w-full sm:w-48 border rounded-md text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -1337,7 +1262,8 @@ export const SetupSkpdPage = () => {
             />
             <input
               type="text"
-              placeholder={`Cari data ${title}...`}
+              aria-label={`Cari ${title}`}
+              placeholder={`Cari ${title}...`}
               value={searchQuery}
               onChange={(event) => {
                 setSearchQuery(event.target.value)
@@ -1350,6 +1276,7 @@ export const SetupSkpdPage = () => {
             />
           </div>
           <button
+            aria-label="Filter"
             className={`p-2 border rounded-md ${
               isDarkMode ? 'border-slate-600' : 'border-gray-300'
             }`}
@@ -1367,7 +1294,7 @@ export const SetupSkpdPage = () => {
               onChange={(event) => setMatchExact(event.target.checked)}
               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
             />
-            Sama persis
+            Match
           </label>
         </div>
         <button
@@ -1378,6 +1305,7 @@ export const SetupSkpdPage = () => {
         </button>
       </div>
 
+      {submitError ? <div role="alert" className="text-sm text-red-500">{submitError}</div> : null}
       <SectionCard
         title={`Daftar ${title}`}
         subtitle={subtitleContent}

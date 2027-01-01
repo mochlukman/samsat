@@ -1,18 +1,22 @@
 from abc import ABC, abstractmethod
-from typing import Optional
+from typing import Literal, Optional
 
 from app.infrastructure.orm.models import MasterTarif, MasterWp
 from app.schemas.penetapan_schema import (
     PaginatedResponse,
     PenetapanPendingDTO,
     PenetapanDetailDTO,
+    PendataanSptDTO,
     ProcessPenetapanRequest
 )
 
 class PenetapanRepository(ABC):
 
     @abstractmethod
-    def get_pending_penetapan(self, nopol: Optional[str] = None, is_match: bool = False, page: int = 1, limit: int = 10) -> PaginatedResponse[PenetapanPendingDTO]:
+    def get_pending_penetapan(
+        self, nopol: Optional[str] = None, is_match: bool = False, page: int = 1,
+        limit: int = 10, *, idupt: int,
+    ) -> PaginatedResponse[PenetapanPendingDTO]:
         pass
 
     @abstractmethod
@@ -24,12 +28,17 @@ class PenetapanRepository(ABC):
         self,
         request: ProcessPenetapanRequest,
         current_user: str,
-        skp: str
     ) -> tuple[int, int, str]:
         pass
 
     @abstractmethod
-    def get_latest_skp_for_year(self, year_prefix: str) -> Optional[str]:
+    def get_pending_spt_by_nopol(self, nopol: str, *, idupt: int) -> list[PendataanSptDTO]:
+        pass
+
+    @abstractmethod
+    def delete_pendataan_by_nopol(
+        self, nopol: str, *, idpendataan: int, idupt: int, current_user: str,
+    ) -> list[PendataanSptDTO] | Literal["not_found", "conflict"]:
         pass
 
     @abstractmethod

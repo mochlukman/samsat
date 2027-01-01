@@ -1,7 +1,7 @@
-import { Save, ChevronDown, Search } from "lucide-react";
+import { Save, ChevronDown, ChevronLeft, Search } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { getStoredAuth } from "../../../../Api/appuser";
+import { appUserMe, getStoredAuth } from "../../../../Api/appuser";
 import { masterUptApi, type MasterUptRead } from "../../../../Api/masterupt";
 import {
   createSetoranPajak,
@@ -10,7 +10,7 @@ import {
   type CreateSetoranPayload,
 } from "../../../../Api/setoranpajak";
 import { getErrorMessage } from "../../../../shared/helpers";
-import { AppDialog, SavingOverlay } from "../../../../shared/ui";
+import { AppDialog, SavingOverlay, SectionCard } from "../../../../shared/ui";
 import type { MainLayoutOutletContext } from "../../../layouts/MainLayout";
 
 type DialogState = {
@@ -38,36 +38,51 @@ export const FormSetoranPajakTambah = () => {
   const [uptList, setUptList] = useState<MasterUptRead[]>([]);
   const [bendaharaList, setBendaharaList] = useState<Bendahara[]>([]);
   const [formState, setFormState] = useState<FormState>({
-    tglsts: new Date().toISOString().split("T")[0],
+    tglsts: new Date().toLocaleDateString("sv-SE"),
     keterangan: "",
     idupt: "",
     idbend: "",
   });
 
   // State untuk Custom Dropdown
-  const [uptSearch, setUptSearch] = useState("");
   const [bendSearch, setBendSearch] = useState("");
-  const [showUptDropdown, setShowUptDropdown] = useState(false);
   const [showBendDropdown, setShowBendDropdown] = useState(false);
 
   // Ref untuk mendeteksi klik di luar dropdown
-  const uptRef = useRef<HTMLDivElement>(null);
   const bendRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const auth = getStoredAuth();
     if (!auth) return;
 
+    let active = true;
+
     const loadData = async () => {
+      const profileRequest = appUserMe(auth).catch(() => null);
       try {
         const [uptData, bendData] = await Promise.all([
           masterUptApi.list(auth),
-          getBendaharaList({} as Bendahara),
+          getBendaharaList(),
         ]);
+        if (!active) return;
         setUptList(uptData);
         setBendaharaList(Array.isArray(bendData) ? bendData : []);
+
+        const profile = await profileRequest;
+        if (!active || profile?.idupt == null) return;
+
+        const idupt = String(profile.idupt);
+        if (!uptData.some((upt) => String(upt.idupt) === idupt)) {
+          const defaultUpt = await masterUptApi.getById(auth, idupt).catch(() => null);
+          if (!active || !defaultUpt) return;
+          setUptList([...uptData, defaultUpt]);
+        }
+
+        setFormState((previous) =>
+          previous.idupt ? previous : { ...previous, idupt },
+        );
       } catch {
-        setError("Gagal memuat data dropdown");
+        if (active) setError("Gagal memuat data dropdown");
       }
     };
 
@@ -75,13 +90,14 @@ export const FormSetoranPajakTambah = () => {
 
     // Close dropdown when clicking outside
     const handleClickOutside = (event: MouseEvent) => {
-      if (uptRef.current && !uptRef.current.contains(event.target as Node))
-        setShowUptDropdown(false);
       if (bendRef.current && !bendRef.current.contains(event.target as Node))
         setShowBendDropdown(false);
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    return () => {
+      active = false;
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
   }, []);
 
   const doSubmit = async () => {
@@ -90,7 +106,7 @@ export const FormSetoranPajakTambah = () => {
     !formState.tglsts ||
     !formState.idupt ||
     !formState.idbend ||
-    !formState.keterangan
+    !formState.keterangan.trim()
   ) {
     setDialog({
       title: "Validasi Gagal",
@@ -133,21 +149,19 @@ export const FormSetoranPajakTambah = () => {
 };
 
   // Filter Logic
-  const filteredUpt = uptList.filter((u) =>
-    u.nmupt?.toLowerCase().includes(uptSearch.toLowerCase()),
-  );
-  const filteredBend = bendaharaList.filter((b) =>
+  const filteredBend = bendaharaList.filter((b) => b.idupt === Number(formState.idupt) &&
     b.nama?.toLowerCase().includes(bendSearch.toLowerCase()),
   );
 
-  const gridRowClass = `grid grid-cols-[180px_1fr] text-xs border-t ${isDarkMode ? "border-slate-600" : "border-gray-300"}`;
-  const labelCellClass = `px-3 py-2 border-r font-semibold ${isDarkMode ? "border-slate-600 bg-slate-700 text-slate-100" : "border-gray-300 bg-gray-100 text-gray-700"}`;
+  const gridRowClass = `grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] gap-1 sm:gap-4 p-3 sm:px-5 text-sm border-b ${isDarkMode ? "border-slate-700" : "border-slate-200"}`;
+  const labelCellClass = "px-2 sm:py-4 font-semibold";
   const inputSurfaceClass = isDarkMode
-    ? "bg-slate-900 border-slate-500 text-slate-100"
-    : "bg-gray-100 border-gray-300 text-gray-700";
+    ? "bg-slate-900 border-slate-700 text-white"
+    : "bg-white border-gray-300 text-black";
+  const fieldClass = `w-full p-2 rounded border focus:ring-2 focus:ring-blue-500 outline-none ${inputSurfaceClass}`;
 
   return (
-    <div className="w-full overflow-x-auto pb-20">
+    <div className={`-mb-6 -mt-3 flex min-h-0 flex-col gap-3 text-sm ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
       {" "}
       {/* pb-20 agar dropdown bawah tidak terpotong */}
       <AppDialog
@@ -171,107 +185,60 @@ export const FormSetoranPajakTambah = () => {
         isDarkMode={isDarkMode}
         label="Menyimpan data..."
       />
-      <div
-        className={`min-w-[860px] border rounded-md ${isDarkMode ? "border-slate-600 bg-slate-800" : "border-gray-300 bg-white"}`}
-      >
-        <div
-          className={`px-3 py-1 text-center text-[13px] font-bold rounded-t-md ${isDarkMode ? "bg-slate-700 text-slate-100" : "bg-[#9dbbe8] text-[#12213d]"}`}
-        >
-          Form Tambah Setoran Pajak (STS)
-        </div>
+      <SectionCard title="Tambah Setoran Pajak" subtitle="Informasi setoran pajak (STS)" isDarkMode={isDarkMode} noPadding>
+        <div className="overflow-visible">
 
         {/* Tanggal STS */}
         <div className={gridRowClass}>
-          <div className={labelCellClass}>Tanggal STS</div>
+          <label htmlFor="sts-date" className={labelCellClass}>Tanggal STS</label>
           <div className="px-2 py-1.5 flex items-center">
             <input
+              id="sts-date"
               type="date"
+              max={new Date().toLocaleDateString("sv-SE")}
               value={formState.tglsts}
               onChange={(e) =>
                 setFormState((p) => ({ ...p, tglsts: e.target.value }))
               }
-              className={`h-6 px-2 border rounded-sm text-xs focus:ring-1 focus:ring-blue-500 outline-none ${inputSurfaceClass} ${isDarkMode ? "[color-scheme:dark]" : "[color-scheme:light]"}`}
+              className={`${fieldClass} w-36 text-sm ${isDarkMode ? "[color-scheme:dark]" : "[color-scheme:light]"}`}
             />
           </div>
         </div>
 
         {/* UPT Penyetor (Custom Searchable Dropdown) */}
         <div className={gridRowClass}>
-          <div className={labelCellClass}>UPT Penyetor</div>
-          <div className="px-2 py-1.5" ref={uptRef}>
-            <div className="relative w-[400px]">
-              <div
-                onClick={() => setShowUptDropdown(!showUptDropdown)}
-                className={`h-6 px-2 border rounded-sm text-xs flex items-center justify-between cursor-pointer ${inputSurfaceClass}`}
-              >
-                <span className="truncate">
-                  {uptList.find((u) => String(u.idupt) === formState.idupt)
-                    ?.nmupt || "Pilih UPT..."}
-                </span>
-                <ChevronDown
-                  size={14}
-                  className={
-                    showUptDropdown
-                      ? "rotate-180 transition-transform"
-                      : "transition-transform"
-                  }
-                />
-              </div>
-
-              {showUptDropdown && (
-                <div
-                  className={`absolute z-50 w-full mt-1 border rounded-sm shadow-xl ${isDarkMode ? "bg-slate-800 border-slate-600 text-slate-100" : "bg-white border-gray-300 text-gray-700"}`}
-                >
-                  <div className="p-1 border-b dark:border-slate-600 flex items-center px-2 bg-opacity-50 bg-gray-50 dark:bg-slate-900">
-                    <Search size={12} className="text-gray-400 mr-2" />
-                    <input
-                      autoFocus
-                      placeholder="Cari UPT..."
-                      value={uptSearch}
-                      onChange={(e) => setUptSearch(e.target.value)}
-                      className="w-full h-7 bg-transparent outline-none text-[11px]"
-                    />
-                  </div>
-                  <div className="max-h-[200px] overflow-y-auto scrollbar-thin">
-                    {filteredUpt.length > 0 ? (
-                      filteredUpt.map((upt) => (
-                        <div
-                          key={upt.idupt}
-                          onClick={() => {
-                            setFormState((p) => ({
-                              ...p,
-                              idupt: String(upt.idupt),
-                            }));
-                            setShowUptDropdown(false);
-                            setUptSearch("");
-                          }}
-                          className={`px-3 py-1.5 hover:bg-blue-600 hover:text-white cursor-pointer text-[11px] border-b border-gray-50 dark:border-slate-700 last:border-0 ${formState.idupt === String(upt.idupt) ? "bg-blue-500 text-white" : ""}`}
-                        >
-                          {upt.nmupt}
-                        </div>
-                      ))
-                    ) : (
-                      <div className="p-2 text-center text-gray-500 italic text-[11px]">
-                        Data tidak ditemukan
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+          <div id="sts-Upt" className={labelCellClass}>UPT Penyetor</div>
+          <div className="px-2 py-1.5">
+            <select aria-labelledby="sts-Upt" className={fieldClass} value={formState.idupt}
+              onChange={event => {
+                const idupt = event.target.value;
+                setFormState(previous => ({ ...previous, idupt, idbend: "" }));
+                setBendSearch("");
+              }}>
+              <option value="">Pilih UPT Penyetor</option>
+              {uptList.filter(unit => String(unit.idupt) === formState.idupt ||
+                bendaharaList.some(b => b.idupt === unit.idupt)).map(unit => (
+                <option key={unit.idupt} value={unit.idupt}>{unit.nmupt}</option>
+              ))}
+            </select>
           </div>
         </div>
 
         {/* Bendahara (Custom Searchable Dropdown) */}
         <div className={gridRowClass}>
-          <div className={labelCellClass}>Bendahara</div>
+          <div id="sts-Bend" className={labelCellClass}>Bendahara</div>
           <div className="px-2 py-1.5" ref={bendRef}>
-            <div className="relative w-[400px]">
-              <div
+            <div className="relative w-full max-w-lg" onKeyDown={event => {
+              if (event.key === "Escape") {
+                setShowBendDropdown(false);
+                event.currentTarget.querySelector("button")?.focus();
+              }
+            }}>
+              <button type="button" aria-labelledby="sts-Bend sts-Bend-value" aria-expanded={showBendDropdown}
                 onClick={() => setShowBendDropdown(!showBendDropdown)}
-                className={`h-6 px-2 border rounded-sm text-xs flex items-center justify-between cursor-pointer ${inputSurfaceClass}`}
+                className={`${fieldClass} flex items-center justify-between gap-2 text-left text-sm font-normal cursor-pointer`}
               >
-                <span className="truncate">
+                <span id="sts-Bend-value" className="truncate">
                   {bendaharaList.find(
                     (b) => String(b.idbend) === formState.idbend,
                   )?.nama || "Pilih Bendahara..."}
@@ -284,17 +251,18 @@ export const FormSetoranPajakTambah = () => {
                       : "transition-transform"
                   }
                 />
-              </div>
+              </button>
 
               {showBendDropdown && (
                 <div
-                  className={`absolute z-50 w-full mt-1 border rounded-sm shadow-xl ${isDarkMode ? "bg-slate-800 border-slate-600 text-slate-100" : "bg-white border-gray-300 text-gray-700"}`}
+                  className={`absolute z-[100] w-full mt-1 border rounded-md shadow-xl ${isDarkMode ? "bg-slate-800 border-slate-600 text-slate-100" : "bg-white border-gray-300 text-gray-700"}`}
                 >
                   <div className="p-1 border-b dark:border-slate-600 flex items-center px-2 bg-opacity-50 bg-gray-50 dark:bg-slate-900">
                     <Search size={12} className="text-gray-400 mr-2" />
                     <input
                       autoFocus
                       placeholder="Cari Bendahara..."
+                      aria-label="Cari bendahara"
                       value={bendSearch}
                       onChange={(e) => setBendSearch(e.target.value)}
                       className="w-full h-7 bg-transparent outline-none text-[11px]"
@@ -303,7 +271,7 @@ export const FormSetoranPajakTambah = () => {
                   <div className="max-h-[200px] overflow-y-auto scrollbar-thin">
                     {filteredBend.length > 0 ? (
                       filteredBend.map((bend) => (
-                        <div
+                        <button type="button" style={{width: "100%", textAlign: "left"}}
                           key={bend.idbend}
                           onClick={() => {
                             setFormState((p) => ({
@@ -321,7 +289,7 @@ export const FormSetoranPajakTambah = () => {
                               NIP: {bend.nipbend}
                             </div>
                           )}
-                        </div>
+                        </button>
                       ))
                     ) : (
                       <div className="p-2 text-center text-gray-500 italic text-[11px]">
@@ -337,14 +305,16 @@ export const FormSetoranPajakTambah = () => {
 
         {/* Keterangan */}
         <div className={gridRowClass}>
-          <div className={labelCellClass}>Keterangan</div>
+          <label htmlFor="sts-note" className={labelCellClass}>Keterangan</label>
           <div className="px-2 py-1.5">
             <textarea
+              id="sts-note"
+              maxLength={100}
               value={formState.keterangan}
               onChange={(e) =>
                 setFormState((p) => ({ ...p, keterangan: e.target.value }))
               }
-              className={`w-full min-h-[60px] p-2 border rounded-sm text-xs outline-none focus:ring-1 focus:ring-blue-500 ${inputSurfaceClass}`}
+              className={`${fieldClass} min-h-[60px] text-sm`}
               placeholder="Masukkan keterangan..."
             />
           </div>
@@ -352,19 +322,19 @@ export const FormSetoranPajakTambah = () => {
 
         {/* Action Buttons */}
         <div
-          className={`flex justify-end items-center gap-2 px-2 py-2 border-t ${isDarkMode ? "border-slate-600" : "border-gray-300"}`}
+          className="flex flex-wrap justify-end items-center gap-3 px-4 py-3"
         >
           {error && (
-            <span className="text-[10px] text-rose-500 mr-auto ml-2 font-bold uppercase">
+            <span role="alert" className="text-sm text-rose-700 dark:text-rose-300 mr-auto">
               {error}
             </span>
           )}
           <button
             type="button"
             onClick={() => navigate("/setoran/setoran-pajak")}
-            className={`h-7 px-4 rounded-full border text-[11px] font-bold ${isDarkMode ? "bg-slate-700 border-slate-500 text-slate-100 hover:bg-slate-600" : "bg-gray-100 border-gray-300 text-gray-700 hover:bg-gray-200"}`}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-bold transition-colors ${isDarkMode ? "text-slate-400 hover:text-white hover:bg-slate-800" : "text-gray-600 hover:text-blue-600 hover:bg-gray-100"}`}
           >
-            BATAL
+            <ChevronLeft size={18} /> Kembali
           </button>
           <button
             type="button"
@@ -378,12 +348,13 @@ export const FormSetoranPajakTambah = () => {
               })
             }
             disabled={loading}
-            className={`h-7 px-4 rounded-full border text-[11px] font-bold flex items-center gap-2 ${isDarkMode ? "bg-blue-700 border-blue-500 text-white" : "bg-gradient-to-b from-blue-500 to-blue-600 border-blue-700 text-white"}`}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-bold text-white bg-blue-700 hover:bg-blue-800"
           >
-            <Save size={14} /> SIMPAN DATA
+            <Save size={16} /> Simpan data
           </button>
         </div>
-      </div>
+        </div>
+      </SectionCard>
     </div>
   );
 };

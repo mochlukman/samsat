@@ -106,7 +106,7 @@ export const PegawaiSelect = ({ value, onSelect, disabled = false, isDarkMode, i
     setError(null)
     try {
       const limit = 20
-      const list = await masterPegawaiApi.list(
+      const list = await masterPegawaiApi.dropdown(
         auth,
         { page: nextPage, limit, search: searchValue.trim() || null },
         { signal: controller.signal },

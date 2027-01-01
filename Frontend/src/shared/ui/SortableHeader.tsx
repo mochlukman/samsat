@@ -20,12 +20,12 @@ type SortIconProps = {
 
 const SortIcon = ({ direction }: SortIconProps) => {
   if (direction === 'asc') {
-    return <ArrowUp size={12} className="text-blue-600" />
+    return <ArrowUp size={15} strokeWidth={2.5} />
   }
   if (direction === 'desc') {
-    return <ArrowDown size={12} className="text-blue-600" />
+    return <ArrowDown size={15} strokeWidth={2.5} />
   }
-  return <ArrowUpDown size={12} className="text-slate-300" />
+  return <ArrowUpDown size={15} className="opacity-80" />
 }
 
 export const SortableHeader = ({
@@ -36,20 +36,22 @@ export const SortableHeader = ({
   className = '',
 }: SortableHeaderProps) => (
   <th
-    className={`px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors ${className}`}
-    onClick={() => onSort(sortKey)}
+    className={`text-left text-xs font-bold ${className}`}
+    aria-sort={currentSort.key === sortKey ? (currentSort.direction === 'asc' ? 'ascending' : 'descending') : undefined}
   >
-    <div
-      className={`flex items-center gap-1 ${
+    <button
+      type="button"
+      onClick={() => onSort(sortKey)}
+      className={`flex w-full items-center gap-1 px-6 text-left ${
         className.includes('text-center') ? 'justify-center' : ''
       }`}
     >
       {label}
-      <span className="ml-1">
+      <span aria-hidden="true" className="ml-1">
         <SortIcon
           direction={currentSort.key === sortKey ? currentSort.direction : null}
         />
       </span>
-    </div>
+    </button>
   </th>
 )

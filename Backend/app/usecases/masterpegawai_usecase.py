@@ -17,6 +17,23 @@ class MasterPegawaiUseCase:
     ) -> List[MasterPegawai]:
         return self.repository.get_all(page=page, limit=limit, search=search)
 
+    def get_paginated(
+        self,
+        *,
+        page: int = 1,
+        limit: int = 20,
+        search: str | None = None,
+        idupt: int | None = None,
+        status: str | None = None,
+    ):
+        return self.repository.get_paginated(
+            page=page,
+            limit=limit,
+            search=search,
+            idupt=idupt,
+            status=status,
+        )
+
     def get_by_id(self, idpegawai: int) -> MasterPegawai | None:
         return self.repository.get_by_id(idpegawai)
 

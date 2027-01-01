@@ -54,6 +54,7 @@ export type MasterBendaharaRead = {
 }
 
 export type MasterBendaharaListParams = {
+  own_only?: boolean
   page?: number
   limit?: number
   search?: string | null
@@ -101,7 +102,22 @@ export type MasterBendaharaUpdateRequest = Partial<Omit<MasterBendaharaCreateReq
   updated_by?: string | null
 }
 
+export type BendaharaEmployee = {
+  idpegawai: number
+  idupt: number
+  nama: string
+  nip: string
+  status: string
+}
+
 export const masterBendaharaApi = {
+  employeeLookup: (auth: AppAuth, signal?: AbortSignal) =>
+    apiFetchJson<{ can_edit: boolean; employees: BendaharaEmployee[] }>(
+      joinUrl(MASTERBENDAHARA_COLLECTION_URL, 'employee-lookup'),
+      { headers: withAuthHeaders(auth), signal },
+    ),
+
+
   list: async (
     auth: AppAuth,
     params?: MasterBendaharaListParams,

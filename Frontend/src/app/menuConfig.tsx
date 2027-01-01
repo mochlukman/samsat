@@ -70,6 +70,7 @@ const MENU_STRUCTURE: MenuGroup[] = [
       { id: 'setup-target-apbd', label: 'Target APBD' },
       { id: 'setup-jenis-tarif', label: 'Jenis Tarif' },
       { id: 'setup-daftar-tarif', label: 'Daftar Tarif' },
+      { id: 'setup-promo-pajak', label: 'Promo Pajak', route: '/setup/promo-pajak' },
     ],
   },
   {
@@ -81,6 +82,12 @@ const MENU_STRUCTURE: MenuGroup[] = [
         id: 'kendaraan-master-tambah',
         label: 'Form Master Kendaraan',
         route: '/kendaraan/kendaraan-master/tambah',
+        hidden: true,
+      },
+      {
+        id: 'kendaraan-master-detail',
+        label: 'Detail Master Kendaraan',
+        route: '/kendaraan/kendaraan-master/detail/:idwp',
         hidden: true,
       },
       {
@@ -113,6 +120,7 @@ const MENU_STRUCTURE: MenuGroup[] = [
       },
       { id: 'kendaraan-mutasi-masuk', label: 'Mutasi Masuk' },
       { id: 'kendaraan-mutasi-keluar', label: 'Mutasi Keluar' },
+      { id: 'kendaraan-stnk', label: 'Cetak STNK' },
       { id: 'kendaraan-pengesahan', label: 'Pengesahan STNK' },
       { id: 'kendaraan-migrasi', label: 'Migrasi Data' },
     ],
@@ -156,9 +164,11 @@ const MENU_STRUCTURE: MenuGroup[] = [
     items: [
       { id: 'laporan-induk', label: 'Daftar Induk' },
       { id: 'laporan-buku-wp', label: 'Buku WP' },
+      { id: 'jasa-raharja', label: 'Jasa Raharja' },
       { id: 'laporan-skp', label: 'Daftar SKP' },
       { id: 'laporan-rekapitulasi', label: 'Rekapitulasi' },
       { id: 'laporan-tunggakan', label: 'Tunggakan' },
+      { id: 'laporan-data-piutang', label: 'Data Piutang' },
       {
         id: 'laporan-data-kepemilikan',
         label: 'Data Kepemilikan',
@@ -182,6 +192,17 @@ const MENU_STRUCTURE: MenuGroup[] = [
         label: 'Data Tunggakan',
         route: '/laporan/laporan-induk/data-tunggakan',
         hidden: true,
+      },
+      {
+        id: 'laporan-data-surat-teguran',
+        label: 'Data Surat Teguran',
+        route: '/laporan/laporan-induk/surat-teguran',
+        hidden: true,
+      },
+      {
+        id: 'laporan-semua-tunggakan',
+        label: 'Semua Tunggakan',
+        route: '/laporan/laporan-induk/semua-tunggakan',
       },
       { id: 'sample-laporan', label: 'Sample Laporan' },
     ],

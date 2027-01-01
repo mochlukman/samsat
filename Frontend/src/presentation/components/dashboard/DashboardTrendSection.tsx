@@ -23,7 +23,7 @@ export const DashboardTrendSection = ({
           isDarkMode ? 'border-slate-700 bg-slate-900' : 'border-gray-200 bg-gray-50'
         }`}
       >
-        <div className="text-center opacity-40">
+        <div className="text-center text-gray-500">
           <div className="mx-auto mb-2 flex justify-center">{icon}</div>
           <p className="text-xs font-bold uppercase">{placeholderLabel}</p>
         </div>

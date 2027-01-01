@@ -1,7 +1,10 @@
 import { Edit, Filter, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { apiFetchJson, joinUrl } from '../../../Api/http'
+import { apiV1Url } from '../../../Api/api'
+import { masterKabKotaApi, type MasterKabKota } from '../../../Api/masterkabkota'
+import { apiFetchJson } from '../../../Api/http'
+import { masterLiburApi, type MasterLibur, type MasterLiburCreateRequest } from '../../../Api/masterlibur'
 import { SectionCard, SortableHeader } from '../../../shared/ui'
 import type { SortConfig } from '../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
@@ -18,35 +21,18 @@ type ModuleConfig = {
   data: Array<Record<string, string | number>>
 }
 
-type MasterLiburApiItem = {
-  idlibur?: number
-  idkabkota?: number
-  level?: string
-  tanggal?: string
-  namalibur?: string
-  keterangan?: string
-  created_at?: string
-  created_by?: string | null
-  updated_at?: string
-  updated_by?: string | null
-}
+type MasterLiburApiItem = MasterLibur
 
 type InfoPemdaItem = {
   propid?: number | string | null
+  paramvalue?: string | null
+  paramnumvalue?: number | string | null
 }
 
-type KabKotaApiItem = {
-  idkabkota?: number | string
-  nmkabkota?: string
-  kdkabkota?: string | null
-  akronim?: string | null
-  propid?: number | string | null
-}
+type KabKotaApiItem = MasterKabKota
 
 const title = 'Data Hari Libur'
-const apiBaseUrl = 'http://127.0.0.1:8000/api/v1/masterlibur/'
-const infoPemdaApiUrl = 'http://127.0.0.1:8000/api/v1/infopemda/propid'
-const kabKotaApiUrl = 'http://127.0.0.1:8000/api/v1/masterkabkota/'
+const infoPemdaApiUrl = apiV1Url('infopemda/propid')
 
 const fallbackConfig: ModuleConfig = {
   columns: [
@@ -148,9 +134,10 @@ export const SetupHariLiburPage = () => {
   const loadData = async () => {
     setModuleConfig(fallbackConfig)
     try {
-      const data = await apiFetchJson<MasterLiburApiItem[]>(apiBaseUrl)
+      const data = await masterLiburApi.list()
       setApiItems(Array.isArray(data) ? data : [])
-    } catch {
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Gagal memuat hari libur.')
       setModuleConfig(fallbackConfig)
       setApiItems([])
     }
@@ -162,28 +149,26 @@ export const SetupHariLiburPage = () => {
 
   useEffect(() => {
     let isMounted = true
+    const controller = new AbortController()
 
     const loadKabKota = async () => {
       try {
-        const [pemdaData, kabData] = await Promise.all([
-          apiFetchJson<InfoPemdaItem | InfoPemdaItem[]>(infoPemdaApiUrl),
-          apiFetchJson<KabKotaApiItem[]>(kabKotaApiUrl),
+        const [pemdaData, kabData, provinces] = await Promise.all([
+          apiFetchJson<InfoPemdaItem | InfoPemdaItem[]>(infoPemdaApiUrl, { signal: controller.signal }),
+          masterKabKotaApi.list({ signal: controller.signal }),
+          apiFetchJson<Array<{ idprovinsi: number; kdprovinsi: string }>>(`${apiV1Url('masterprovinsi')}/`, { signal: controller.signal }),
         ])
         if (!isMounted) return
 
-        const propidValue = Array.isArray(pemdaData)
-          ? pemdaData[0]?.propid
-          : pemdaData?.propid
+        const pemda = Array.isArray(pemdaData) ? pemdaData[0] : pemdaData
+        const propidValue = pemda?.propid ?? pemda?.paramvalue ?? pemda?.paramnumvalue
         const propid =
           propidValue !== undefined && propidValue !== null ? String(propidValue) : ''
-        const list = Array.isArray(kabData) ? kabData : []
-        const filtered = propid
-          ? list.filter((item) =>
-              item.propid !== undefined && item.propid !== null
-                ? String(item.propid) === propid
-                : true,
-            )
-          : list
+        const province = provinces.find(item => item.kdprovinsi.trim() === propid.trim())
+        const provinceId = province ? String(province.idprovinsi) : propid
+        const filtered = provinceId
+          ? kabData.filter(item => String(item.idprovinsi) === provinceId)
+          : kabData
 
         setKabKotaList(filtered)
       } catch {
@@ -196,6 +181,7 @@ export const SetupHariLiburPage = () => {
 
     return () => {
       isMounted = false
+      controller.abort()
     }
   }, [])
 
@@ -320,9 +306,7 @@ export const SetupHariLiburPage = () => {
     setIsSubmitting(true)
     setSubmitError(null)
     try {
-      await apiFetchJson<void>(joinUrl(apiBaseUrl, String(numericId)), {
-        method: 'DELETE',
-      })
+      await masterLiburApi.remove(numericId)
       await loadData()
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Gagal menghapus data.')
@@ -336,24 +320,25 @@ export const SetupHariLiburPage = () => {
     setIsSubmitting(true)
     setSubmitError(null)
     try {
-      const payload: Record<string, unknown> = {
-        idkabkota: formState.idkabkota.trim(),
+      if (formState.tanggal && [0, 6].includes(new Date(formState.tanggal).getUTCDay())) {
+        throw new Error('Sabtu dan Minggu sudah merupakan hari libur.')
+      }
+      if (!formState.idkabkota.trim() || !Number.isInteger(Number(formState.idkabkota))) {
+        throw new Error('Pilih kabupaten/kota terlebih dahulu.')
+      }
+      if (!formState.level.trim()) throw new Error('Pilih level terlebih dahulu.')
+      const payload: MasterLiburCreateRequest = {
+        idkabkota: Number(formState.idkabkota),
         level: formState.level.trim(),
-        tanggal: formState.tanggal,
+        tanggal: formState.tanggal || null,
         namalibur: formState.namalibur.trim(),
         keterangan: formState.keterangan.trim(),
       }
 
       if (isEditing && editingId !== null) {
-        await apiFetchJson<void>(joinUrl(apiBaseUrl, String(editingId)), {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        })
+        await masterLiburApi.update(editingId, payload)
       } else {
-        await apiFetchJson<void>(apiBaseUrl, {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        })
+        await masterLiburApi.create(payload)
       }
 
       await loadData()
@@ -461,6 +446,7 @@ export const SetupHariLiburPage = () => {
                 </label>
                 <input
                   type="text"
+                  maxLength={50}
                   value={formState.namalibur}
                   onChange={(event) =>
                     setFormState((prev) => ({
@@ -532,6 +518,7 @@ export const SetupHariLiburPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => setSearchField(event.target.value)}
             className={`search-param-select px-3 py-2 w-full sm:w-48 border rounded-md text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -554,6 +541,7 @@ export const SetupHariLiburPage = () => {
             <input
               type="text"
               placeholder={`Cari ${title}...`}
+            aria-label="Cari hari libur"
               value={searchQuery}
               onChange={(event) => {
                 setSearchQuery(event.target.value)
@@ -567,6 +555,7 @@ export const SetupHariLiburPage = () => {
             />
           </div>
           <button
+            aria-label="Filter"
             className={`p-2 border rounded-md ${
               isDarkMode ? 'border-slate-600' : 'border-gray-300'
             }`}
@@ -584,7 +573,7 @@ export const SetupHariLiburPage = () => {
               onChange={(event) => setMatchExact(event.target.checked)}
               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
             />
-            Sama persis
+            Match
           </label>
         </div>
         <button
@@ -715,6 +704,7 @@ export const SetupHariLiburPage = () => {
           </div>
           <div className="flex items-center gap-2">
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value))
@@ -738,7 +728,7 @@ export const SetupHariLiburPage = () => {
                 disabled={currentPage === 1}
                 className="px-3 py-1.5 rounded-md border text-xs font-bold disabled:opacity-50"
               >
-                Prev
+              Sebelumnya
               </button>
               {visiblePages.map((page) => (
                 <button
@@ -762,7 +752,7 @@ export const SetupHariLiburPage = () => {
                 disabled={currentPage === totalPages || totalPages === 0}
                 className="px-3 py-1.5 rounded-md border text-xs font-bold disabled:opacity-50"
               >
-                Next
+              Berikutnya
               </button>
             </div>
           </div>

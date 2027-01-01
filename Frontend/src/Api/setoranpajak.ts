@@ -55,7 +55,7 @@ export interface ListSetoranParams {
 // Di dalam setoranpajak.ts
 
 export interface SetoranPajakItem {
-  id: number
+  idsts: number
   nosts: string
   penyetor: string
   tglsts: string
@@ -63,7 +63,9 @@ export interface SetoranPajakItem {
   nmupt: string
   uptd_penyetor: string // Tambahkan ini agar match dengan config UI
   jumlah: number
-  [key: string]: string | number
+  can_edit: boolean
+  can_delete: boolean
+  [key: string]: string | number | boolean
 }
 
 // Update fungsi listSetoranPajak agar mengembalikan data yang lebih bersih 
@@ -110,6 +112,8 @@ export const listSetoranPajak = async (params: ListSetoranParams = {}) => {
     status: response?.status || 'success',
     data: {
       items: mappedItems,
+      can_create: response?.data?.can_create === true,
+      allowed_units: response?.data?.allowed_units as number | number[] | null,
       total,
       page,
       limit,
@@ -133,6 +137,7 @@ export interface SetoranPajakPaginatedResponse {
 // 3.1 Get Bendahara list for dropdown
 // ---------------------------------------------------------------------------
 export interface Bendahara {
+  idupt: number | null;
   idbend: number;
   nama: string;
   jabatan: string;
@@ -191,6 +196,9 @@ export interface RekapItem {
 }
 
 export interface SetoranPajakDetail {
+  can_edit: boolean
+  can_add_detail: boolean
+  idupt: number
   idsts: number
   nosts: string
   tglsts: string
@@ -262,8 +270,8 @@ export const getAvailablePayments = async (
 // ---------------------------------------------------------------------------
 export interface BulkDetailItem {
   idjnsd: number
-  nilaists: number
-  idbayar: number
+  nilaists: number | string
+  idbayar: number | null
   nokohir: string
   tipe: string
 }
@@ -312,9 +320,15 @@ export const deleteDetailLine = async (idsts: number, idstsdet: number) => {
 // ---------------------------------------------------------------------------
 // 8️⃣ Pegawai list for signature selection (print)
 // ---------------------------------------------------------------------------
-export const getPegawaiList = async () => {
-  const url = apiV1Url('/setoran-pajak/pegawai')
-  return apiFetchJson<any>(url)
+export type SetoranPajakPegawai = {
+  idpegawai: number
+  nama?: string | null
+  nip?: string | null
+}
+
+export const getPegawaiList = async (options?: { signal?: AbortSignal; idupt?: number }) => {
+  const url = apiV1Url('/setoran-pajak/pegawai' + buildQuery({ idupt: options?.idupt }))
+  return apiFetchJson<{ status: string; data: SetoranPajakPegawai[] }>(url, options)
 }
 
 // ---------------------------------------------------------------------------
@@ -322,8 +336,6 @@ export const getPegawaiList = async () => {
 // ---------------------------------------------------------------------------
 export interface CetakParams {
   format?: string // sts | rekap | rinci
-  user_signature_name: string
-  user_signature_nip: string
   is_add_an?: boolean
   user_signature_id?: number
 }

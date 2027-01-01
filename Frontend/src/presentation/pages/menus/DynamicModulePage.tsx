@@ -41,7 +41,7 @@ const getFallbackConfig = (moduleId: string): ModuleConfig => {
             nip: "19810101 200501 2 001",
             nama: "Siti Rahma",
             jabatan: "Bendahara Penerimaan",
-            unit: "UPT Surabaya Selatan",
+            unit: "UPT -",
             status: "Aktif",
           },
           {
@@ -179,7 +179,7 @@ export const DynamicModulePage = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [searchField, setSearchField] = useState("all");
   const [matchExact, setMatchExact] = useState(false);
-  const [kendaraanLokalOnly, setKendaraanLokalOnly] = useState(false);
+  const [kendaraanLokalOnly, setKendaraanLokalOnly] = useState(true);
   const [moduleConfig, setModuleConfig] = useState<ModuleConfig | null>(null);
   const searchFieldOptions = useMemo(
     () => [
@@ -695,7 +695,7 @@ export const DynamicModulePage = ({
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -723,7 +723,7 @@ export const DynamicModulePage = ({
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

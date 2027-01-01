@@ -1,0 +1,94 @@
+name: Deploy React Frontend Via Runner (Maluku)
+
+on:
+  push:
+    branches:
+      - main # EDITABLE: branch trigger deploy
+  workflow_dispatch: # EDITABLE: allow manual run from GitHub Actions UI
+
+env:
+  # ===== Build settings (EDITABLE) =====
+  NODE_VERSION: '20' # EDITABLE: React/Node version
+  BUILD_OUTPUT_DIR: dist # EDITABLE: React build output directory
+
+  # ===== Deploy target settings (EDITABLE) =====
+  TARGET_DIR: 'E:\apprun\new_samsat_maluku\frontend' # Target directory on Windows Server
+  DEPLOY_URL: ${{ vars.FRONTEND_URL_MALUKU || vars.FRONTEND_URL || 'http://esamsatdemo.usadi.co.id/' }}
+  API_OVERRIDE: ${{ vars.API_BASE_URL_MALUKU || vars.API_BASE_URL }}
+
+jobs:
+  deploy:
+    name: Build and Deploy (Self-Hosted Runner)
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Copy Server .env File
+        shell: powershell
+        run: |
+          $TargetDir = "${{ env.TARGET_DIR }}"
+          $EnvFilePath = Join-Path $TargetDir ".env"
+          
+          if (Test-Path $EnvFilePath) {
+              Copy-Item -Path $EnvFilePath -Destination ".env" -Force
+              Write-Host "Successfully copied .env from server target directory."
+          } else {
+              Write-Warning "Could not find .env at $EnvFilePath. Build will proceed without server .env file."
+          }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build React app
+        shell: powershell
+        run: |
+          if ($env:API_OVERRIDE) {
+              $env:VITE_API_BASE_URL = $env:API_OVERRIDE
+          } elseif (([Uri]$env:DEPLOY_URL).Host -eq 'esamsatdemo.usadi.co.id') {
+              $env:VITE_API_BASE_URL = ([Uri]$env:DEPLOY_URL).Scheme + '://esamsatdemo-api.usadi.co.id'
+          }
+          npm run build
+
+      - name: Create version marker
+        shell: powershell
+        run: |
+          if (!(Test-Path "${{ env.BUILD_OUTPUT_DIR }}")) {
+              New-Item -ItemType Directory -Path "${{ env.BUILD_OUTPUT_DIR }}" -Force
+          }
+          "Version: 1.0.${{ github.run_number }}" | Out-File -FilePath "${{ env.BUILD_OUTPUT_DIR }}\version.txt" -Encoding utf8
+
+      - name: Deploy to Target Directory
+        shell: powershell
+        run: |
+          $TargetDir = "${{ env.TARGET_DIR }}"
+          $SourceDir = "${{ env.BUILD_OUTPUT_DIR }}"
+
+          # 1. Ensure target directory exists
+          if (!(Test-Path $TargetDir)) {
+              New-Item -ItemType Directory -Path $TargetDir -Force
+          }
+
+          # 2. Mirror build files, but EXCLUDE server-side untracked files
+          Robocopy.exe $SourceDir $TargetDir /MIR /XF .env web.config .ftp-deploy-sync-state.json /NP /NJH /NJS
+
+          # 3. Handle Robocopy exit code
+          # Exit codes 0-7 indicate success (0 = no changes, 1-3 = files copied, 4-7 = mismatch/extra files ignored)
+          # Exit codes 8+ indicate actual errors
+          if ($LASTEXITCODE -ge 8) {
+              throw "Robocopy failed with exit code $LASTEXITCODE"
+          } else {
+              Write-Host "Robocopy completed successfully with exit code $LASTEXITCODE"
+              $global:LASTEXITCODE = 0  # Reset exit code so PowerShell/GitHub step succeeds
+          }
+
+      - name: Validate deployment URL
+        shell: powershell
+        run: .\.github\scripts\Test-Deployment.ps1

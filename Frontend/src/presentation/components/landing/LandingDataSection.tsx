@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { masterKabKotaApi, type TransparansiDataPublikItem } from '../../../Api/masterkabkota'
 import { masterWpApi } from '../../../Api/masterwp'
+import { REGION_NAME } from '../../../shared/config/env'
 
 type LandingDataSectionProps = {
   isDarkMode: boolean
@@ -38,25 +39,16 @@ export const LandingDataSection = ({ isDarkMode }: LandingDataSectionProps) => {
   const percentFormatter = useMemo(() => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }), [])
 
   const coverageStats = useMemo(() => {
-    const placeholders: TransparansiDataPublikItem[] = Array.from({ length: 4 }, (_, index) => ({
-      idkabkota: -(index + 1),
-      nmkabkota: '—',
-      objek_pajak: 0,
-      persen: 0,
-    }))
-
-    const items = kabkotaItems.length ? kabkotaItems : placeholders
-
-    return items.map((item) => ({
+    return kabkotaItems.map((item) => ({
       label: item.nmkabkota,
       persen: item.persen,
     }))
   }, [kabkotaItems])
 
   return (
-    <section id="data" className="py-16 max-w-7xl mx-auto px-6">
+    <section id="data" className="py-8 max-w-7xl mx-auto px-4 sm:px-6">
       <div
-        className={`rounded-2xl p-8 md:p-12 border transition-colors ${
+        className={`rounded-2xl p-5 md:p-9 border transition-colors ${
           isDarkMode
             ? 'bg-slate-800 border-slate-700'
             : 'bg-white border-gray-200'
@@ -65,7 +57,7 @@ export const LandingDataSection = ({ isDarkMode }: LandingDataSectionProps) => {
         <div className="grid md:grid-cols-2 gap-12 items-center">
           <div>
             <h2
-              className={`text-3xl font-bold mb-4 ${
+              className={`text-2xl font-bold mb-4 ${
                 isDarkMode ? 'text-white' : 'text-slate-900'
               }`}
             >
@@ -76,11 +68,9 @@ export const LandingDataSection = ({ isDarkMode }: LandingDataSectionProps) => {
                 isDarkMode ? 'text-slate-300' : 'text-gray-500'
               }`}
             >
-              Kami berkomitmen menyajikan data aktual penerimaan Pajak
-              Kendaraan Bermotor (PKB) sebagai wujud akuntabilitas kepada
-              masyarakat Maluku Utara.
+              Jumlah objek Pajak Kendaraan Bermotor (PKB) dan sebarannya di {REGION_NAME}.
             </p>
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 tabular-nums break-words">
               <div>
                 <div className="text-3xl font-black text-blue-600 mb-1">
                   {typeof totalKabKota === 'number' ? numberFormatter.format(totalKabKota) : '-'}
@@ -109,6 +99,7 @@ export const LandingDataSection = ({ isDarkMode }: LandingDataSectionProps) => {
           </div>
           <div>
             <div className="space-y-4">
+              {!coverageStats.length && <p className="text-sm text-gray-500">Data per wilayah belum tersedia.</p>}
               {coverageStats.map((item, index) => (
                 <div key={`${item.label}-${index}`}>
                   <div

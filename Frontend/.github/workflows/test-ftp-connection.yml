@@ -1,0 +1,114 @@
+name: TEMP - Test FTP Connectivity
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-ftp:
+    name: Test GitHub Runner -> FTP Server
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install network tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y netcat-openbsd dnsutils
+
+      - name: Show runner information
+        run: |
+          echo "========================================"
+          echo "RUNNER INFORMATION"
+          echo "========================================"
+
+          echo "OS:"
+          uname -a
+
+          echo
+          echo "Runner:"
+          echo "${{ runner.name }}"
+
+          echo
+          echo "Runner public IP:"
+          curl -4 --max-time 10 https://api.ipify.org
+          echo
+
+      - name: Test DNS
+        run: |
+          echo "========================================"
+          echo "DNS TEST"
+          echo "========================================"
+
+          nslookup esamsatdemo.usadi.co.id
+
+          echo
+          echo "DNS lookup using dig:"
+          dig +short esamsatdemo.usadi.co.id
+
+      - name: Test TCP ports
+        run: |
+          echo "========================================"
+          echo "TCP PORT TEST"
+          echo "========================================"
+
+          SERVER="45.112.125.53"
+
+          echo
+          echo "Testing FTP port 21..."
+          if nc -vzw10 "$SERVER" 21; then
+            echo "RESULT: FTP 21 = OPEN"
+          else
+            echo "RESULT: FTP 21 = FAILED"
+          fi
+
+          echo
+          echo "Testing HTTP port 80..."
+          if nc -vzw10 "$SERVER" 80; then
+            echo "RESULT: HTTP 80 = OPEN"
+          else
+            echo "RESULT: HTTP 80 = FAILED"
+          fi
+
+          echo
+          echo "Testing HTTPS port 443..."
+          if nc -vzw10 "$SERVER" 443; then
+            echo "RESULT: HTTPS 443 = OPEN"
+          else
+            echo "RESULT: HTTPS 443 = FAILED"
+          fi
+
+      - name: Test FTP banner
+        run: |
+          echo "========================================"
+          echo "FTP BANNER TEST"
+          echo "========================================"
+
+          SERVER="45.112.125.53"
+
+          echo "Connecting to FTP server..."
+          echo
+
+          timeout 10 bash -c \
+            'exec 3<>/dev/tcp/45.112.125.53/21; cat <&3 & sleep 3; kill $! 2>/dev/null || true'
+
+      - name: Test FTP banner with curl
+        run: |
+          echo "========================================"
+          echo "FTP CURL TEST"
+          echo "========================================"
+
+          curl -v \
+            --connect-timeout 10 \
+            --max-time 15 \
+            ftp://45.112.125.53/ \
+            || true
+
+      - name: Final summary
+        run: |
+          echo
+          echo "========================================"
+          echo "TEST COMPLETE"
+          echo "========================================"
+          echo
+          echo "IMPORTANT:"
+          echo "This workflow does NOT deploy anything."
+          echo "It only tests connectivity from the GitHub runner."

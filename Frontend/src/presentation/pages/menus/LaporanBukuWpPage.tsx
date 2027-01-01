@@ -6,11 +6,13 @@ import * as XLSX from 'xlsx'
 import { appUserMe, getStoredAuth } from '../../../Api/appuser'
 import { masterPegawaiApi } from '../../../Api/masterpegawai'
 import { reportApi } from '../../../Api/report'
+import { AppDialog, SavingOverlay, SectionCard } from '../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
 
 type PenandatanganOption = {
   value: string
   label: string
+  jabatan?: string
   nip?: string
   pangkat?: string
   golongan?: string
@@ -156,15 +158,16 @@ export const LaporanBukuWpPage = () => {
   ])
   const [reportFormat, setReportFormat] = useState('pdf')
   const [reportLoading, setReportLoading] = useState(false)
+  const [reportError, setReportError] = useState('')
 
-  const inputSurfaceClass = isDarkMode
-    ? 'bg-slate-900 border-slate-500 text-slate-100'
-    : 'bg-white border-gray-300 text-gray-800'
-  const sideLabelClass = isDarkMode
-    ? 'border-slate-600 bg-slate-700 text-slate-100'
-    : 'border-gray-300 bg-gray-100 text-gray-800'
-  const panelClass = isDarkMode ? 'border-slate-600 bg-slate-800' : 'border-gray-300 bg-white'
-  const titleClass = isDarkMode ? 'bg-slate-700 text-slate-100' : 'bg-[#9dbbe8] text-black'
+  const borderClass = isDarkMode ? 'border-slate-700' : 'border-gray-200'
+  const cellClass = 'px-3 py-2.5 text-left align-middle sm:px-4'
+  const labelClass = `${cellClass} w-32 text-xs font-semibold sm:w-[15%] ${
+    isDarkMode ? 'bg-slate-900/30 text-gray-400' : 'bg-gray-50 text-gray-500'
+  }`
+  const fieldClass = `min-w-0 rounded border outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+    isDarkMode ? 'border-slate-700 bg-slate-900 text-white' : 'border-gray-300 bg-white text-black'
+  }`
 
   useEffect(() => {
     const controller = new AbortController()
@@ -210,7 +213,7 @@ export const LaporanBukuWpPage = () => {
           return
         }
 
-        const response = await masterPegawaiApi.list(auth, { idupt: loginUptId }, { signal: controller.signal })
+        const response = await masterPegawaiApi.dropdown(auth, { idupt: loginUptId }, { signal: controller.signal })
         const rows = rowsFromResponse(response)
         const mapped = rows
           .map((row): PenandatanganOption | null => {
@@ -220,6 +223,7 @@ export const LaporanBukuWpPage = () => {
             return {
               value,
               label,
+              jabatan: getFirstValue(row, ['jabatan', 'pegawai_jabatan', 'jabatan_pegawai', 'nama_jabatan']),
               nip: getFirstValue(row, ['pegawai_nip', 'nip', 'uid', 'uidpegawai']),
               pangkat: getFirstValue(row, ['pangkat']),
               golongan: getFirstValue(row, ['golongan']),
@@ -240,7 +244,7 @@ export const LaporanBukuWpPage = () => {
   const handleCetakData = async () => {
     const nopol = nomorPolisi.trim()
     if (!nopol) {
-      window.alert('Nomor Polisi wajib diisi.')
+      setReportError('Nomor Polisi wajib diisi.')
       return
     }
 
@@ -248,7 +252,7 @@ export const LaporanBukuWpPage = () => {
     try {
       const auth = getStoredAuth()
       if (!auth) {
-        window.alert('Belum login (token tidak ditemukan).')
+        setReportError('Belum login (token tidak ditemukan).')
         return
       }
 
@@ -268,6 +272,10 @@ export const LaporanBukuWpPage = () => {
 
       const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
       const pageWidth = doc.internal.pageSize.getWidth()
+      const tableMarginX = 32
+      const amountColumnWidth = 76
+      const tableUsableWidth = pageWidth - tableMarginX * 2
+      const jenisColumnWidth = tableUsableWidth - 52 - 52 - amountColumnWidth * 5
       const firstRow = rows[0] ?? {}
       const reportNopol = getRowNomorPolisi(firstRow) || nopol.toUpperCase()
       const namaWp = getRowNamaWp(firstRow)
@@ -357,87 +365,134 @@ export const LaporanBukuWpPage = () => {
         columnStyles: {
           0: { halign: 'center', cellWidth: 52 },
           1: { halign: 'center', cellWidth: 52 },
-          2: { cellWidth: pageWidth - 474 },
-          3: { halign: 'right', cellWidth: 82 },
-          4: { halign: 'right', cellWidth: 82 },
-          5: { halign: 'right', cellWidth: 82 },
-          6: { halign: 'right', cellWidth: 82 },
-          7: { halign: 'right', cellWidth: 82 },
+          2: { cellWidth: jenisColumnWidth },
+          3: { halign: 'right', cellWidth: amountColumnWidth },
+          4: { halign: 'right', cellWidth: amountColumnWidth },
+          5: { halign: 'right', cellWidth: amountColumnWidth },
+          6: { halign: 'right', cellWidth: amountColumnWidth },
+          7: { halign: 'right', cellWidth: amountColumnWidth },
         },
-        margin: { left: 32, right: 32, bottom: 28, top: 28 },
+        margin: { left: tableMarginX, right: tableMarginX, bottom: 28, top: 28 },
       })
+
+      const tableState = doc as jsPDF & { lastAutoTable?: { finalY?: number } }
+      let signaturePage = doc.getNumberOfPages()
+      doc.setPage(signaturePage)
+
+      const pageHeight = doc.internal.pageSize.getHeight()
+      const signatureHeight = 92
+      const signatureStartY = (tableState.lastAutoTable?.finalY ?? 108) + 24
+      if (signatureStartY + signatureHeight > pageHeight - 24) {
+        doc.addPage()
+        signaturePage = doc.getNumberOfPages()
+        doc.setPage(signaturePage)
+      }
+
+      const signatureY =
+        signaturePage === doc.getNumberOfPages() && signatureStartY + signatureHeight <= pageHeight - 24
+          ? signatureStartY
+          : 70
+      const signatureBlockWidth = 140
+      const signatureBlockCenter = pageWidth - 32 - signatureBlockWidth / 2
+      const selectedSigner = penandatanganOptions.find((item) => item.value === penandatangan)
+
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8.5)
+      doc.text(selectedSigner?.jabatan || '-', signatureBlockCenter, signatureY, { align: 'center' })
+      doc.setFont('helvetica', 'bold')
+      doc.text(selectedSigner?.label || '-', signatureBlockCenter, signatureY + 36, { align: 'center' })
+      const signerNameWidth = doc.getTextWidth(selectedSigner?.label || '-')
+      doc.setLineWidth(0.6)
+      doc.line(signatureBlockCenter - signerNameWidth / 2, signatureY + 38, signatureBlockCenter + signerNameWidth / 2, signatureY + 38)
+      doc.setFont('helvetica', 'normal')
+      doc.text(selectedSigner?.nip ? `NIP. ${selectedSigner.nip}` : '', signatureBlockCenter, signatureY + 50, { align: 'center' })
 
       window.open(doc.output('bloburl'), '_blank')
     } catch (error) {
       console.error('Gagal membuat laporan Buku WP', error)
-      window.alert('Gagal membuat laporan Buku WP.')
+      setReportError('Gagal membuat laporan Buku WP.')
     } finally {
       setReportLoading(false)
     }
   }
 
+  const closeReportError = () => setReportError('')
+
   return (
-    <div className="w-full overflow-x-auto">
-      <div className={`min-w-[980px] border rounded-md ${panelClass}`}>
-        <div className={`px-3 py-1 text-center text-[13px] font-bold rounded-t-md ${titleClass}`}>
-          Buku Wajib Pajak
-        </div>
+    <div className={`-mb-6 -mt-3 flex min-h-0 flex-col gap-3 text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+      <SavingOverlay open={reportLoading} isDarkMode={isDarkMode} label="Memproses cetak..." />
 
-        <div className={`grid grid-cols-[200px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${sideLabelClass}`}>Nomor Polisi</div>
-          <div className="px-2 py-1.5">
-            <input
-              type="text"
-              value={nomorPolisi}
-              onChange={(event) => setNomorPolisi(event.target.value.toUpperCase())}
-              className={`h-6 w-[134px] px-2 border rounded-sm text-xs ${inputSurfaceClass}`}
-            />
-          </div>
-        </div>
+      <section aria-label="Buku Wajib Pajak" className="[&>div]:mb-0">
+        <SectionCard title="Buku Wajib Pajak" subtitle="Filter laporan dan pilihan format cetak" isDarkMode={isDarkMode} noPadding>
+          <table className="w-full table-fixed border-collapse">
+            <tbody>
+              <tr className={`border-b ${borderClass}`}>
+                <th scope="row" className={labelClass}>
+                  <label htmlFor="buku-wp-nomor-polisi">Nomor Polisi</label>
+                </th>
+                <td className={cellClass}>
+                  <input
+                    id="buku-wp-nomor-polisi"
+                    type="text"
+                    value={nomorPolisi}
+                    onChange={(event) => setNomorPolisi(event.target.value.toUpperCase())}
+                    className={`${fieldClass} w-full max-w-[10rem] p-2`}
+                  />
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" className={labelClass}>
+                  <label htmlFor="buku-wp-penandatangan">Penandatangan</label>
+                </th>
+                <td className={cellClass}>
+                  <select
+                    id="buku-wp-penandatangan"
+                    value={penandatangan}
+                    onChange={(event) => setPenandatangan(event.target.value)}
+                    className={`${fieldClass} w-full max-w-[18rem] p-2`}
+                  >
+                    {penandatanganOptions.map((item) => (
+                      <option key={item.value || 'empty'} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            </tbody>
+          </table>
 
-        <div className={`grid grid-cols-[200px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${sideLabelClass}`}>Penandatangan</div>
-          <div className="px-2 py-1.5">
+          <div className={`flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3 ${borderClass}`}>
             <select
-              value={penandatangan}
-              onChange={(event) => setPenandatangan(event.target.value)}
-              className={`h-6 min-w-[288px] px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
+              aria-label="Format cetak"
+              value={reportFormat}
+              onChange={(event) => setReportFormat(event.target.value)}
+              className={`${fieldClass} w-28 px-2 py-1 text-xs`}
             >
-              {penandatanganOptions.map((item) => (
-                <option key={item.value || 'empty'} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
+              <option value="pdf">PDF</option>
+              <option value="xlsx">Excel (.xlsx)</option>
             </select>
+            <button
+              type="button"
+              onClick={() => void handleCetakData()}
+              disabled={reportLoading}
+              className="rounded-md bg-green-600 px-10 py-2 text-xs font-bold tracking-widest text-white shadow-lg transition hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 disabled:cursor-wait disabled:opacity-60"
+            >
+              CETAK DATA
+            </button>
           </div>
-        </div>
+        </SectionCard>
+      </section>
 
-        <div className="flex justify-end items-center gap-2 px-2 py-2">
-          <select
-            value={reportFormat}
-            onChange={(event) => setReportFormat(event.target.value)}
-            className={`h-6 w-[56px] px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
-          >
-            <option value="pdf">pdf</option>
-            <option value="xlsx">xlsx</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => void handleCetakData()}
-            disabled={reportLoading}
-            className={`inline-flex h-6 min-w-[116px] items-center justify-center gap-2 px-3 rounded-md border text-[11px] font-bold tracking-[0.16em] ${
-              isDarkMode
-                ? 'bg-slate-700 border-slate-500 text-slate-100'
-                : 'bg-gradient-to-b from-white to-gray-200 border-gray-400 text-gray-700'
-            } ${reportLoading ? 'cursor-wait opacity-75' : ''}`}
-          >
-            {reportLoading && (
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-            )}
-            <span>{reportLoading ? 'MEMPROSES...' : 'CETAK DATA'}</span>
-          </button>
-        </div>
-      </div>
+      <AppDialog
+        open={Boolean(reportError)}
+        isDarkMode={isDarkMode}
+        title="Gagal"
+        message={reportError}
+        variant="error"
+        onConfirm={closeReportError}
+        onClose={closeReportError}
+      />
     </div>
   )
 }

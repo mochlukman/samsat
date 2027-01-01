@@ -204,13 +204,13 @@ export const SetupManajemenUser = () => {
           </span>
           <div className="flex gap-1">
             <button className={`px-3 py-1 text-xs font-bold rounded border ${isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'}`}>
-              Prev
+              Sebelumnya
             </button>
             <button className="px-3 py-1 text-xs font-bold rounded border bg-blue-600 text-white border-blue-600">
               1
             </button>
             <button className={`px-3 py-1 text-xs font-bold rounded border ${isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'}`}>
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

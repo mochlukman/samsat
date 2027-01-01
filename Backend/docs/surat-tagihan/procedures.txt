@@ -1,0 +1,189 @@
+CREATE PROCEDURE [dbo].[SP_STPD]
+(@tglaw datetime,@tglak datetime,@cet char(20),@wil char(4),@ttd varchar(5)) AS
+begin tran DECLARE @jb varchar(50),@nm varchar(50),@np varchar(50),@upt varchar(90)
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#up') DROP TABLE #up
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#p0') DROP TABLE #p0
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#p1') DROP TABLE #p1
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#p2') DROP TABLE #p2
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#p21')DROP TABLE #p21
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#p3') DROP TABLE #p3
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#dp') DROP TABLE #dp
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d0') DROP TABLE #d0
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d1') DROP TABLE #d1
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d2') DROP TABLE #d2
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d3') DROP TABLE #d3
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d4') DROP TABLE #d4
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d5') DROP TABLE #d5
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d6') DROP TABLE #d6
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d7') DROP TABLE #d7
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d8') DROP TABLE #d8
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#da') DROP TABLE #da
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#db') DROP TABLE #db
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#dc') DROP TABLE #dc
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#dd') DROP TABLE #dd
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#r2') DROP TABLE #r2
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#r4') DROP TABLE #r4
+SELECT @jb = isnull(Jabatan,''),@nm = isnull(Nama,''),@np = isnull(NIP,'') FROM
+	MsPegawai WHERE PegawaiID = @ttd SELECT SS1 INTO #up FROM MsUPT WHERE SS1 is
+	not null AND left(KodeUPT,11) IN (select kode_badan from vw_header)
+if @wil = '' begin SELECT @upt = badan_singkat +' '+ jenis_pemda +' '+ namaprop
+	FROM vw_header end else begin SET @upt = isnull((SELECT UPT FROM MsUPT WHERE
+	SS1 = @wil AND left(KodeUPT,11) IN (select kode_badan from vw_header)),'')
+	DELETE FROM #up WHERE SS1 <> @wil end
+SELECT ObyekBadanNo AS hOBN,h.WPID AS hWP,Nama,t.* INTO #p0 FROM ((Penagihan t
+	LEFT JOIN MsHistory h ON t.HistoryID = h.HistoryID) LEFT JOIN MsPegawai p
+	ON t.Petugas = p.PegawaiID) WHERE (TglTeguran between @tglaw and @tglak)
+	AND left(KecamatanBadan,2) IN (select right(SS1,2) from #up)
+SELECT (case when ObyekBadanNo <> convert(varchar,WPID) then '' else char(13) +
+'nopol lama' end) AS NP,* INTO #p1 FROM MsWPData b WHERE WPID IN (select hWP from #p0)
+SELECT * INTO #p2 FROM NomorKohir WHERE WPID IN (select hWP from #p0)
+SELECT WPID,NopolEks INTO #p3 FROM MsWPData WHERE NopolEks IN (select hOBN from #p0)
+SELECT KohirID,n.MasaAwal,n.MasaAkhir,TglPenetapan,Penagih,hWP,TglKurangBayar,KohirKet,
+	[Owner],SKRUPT,ValidJR,ValidPol,n.UserUpd,n.DateUpd,NTPD,TglNTPD,KodeBank,NopolEks
+	INTO #p21 FROM ((NomorKohir n LEFT JOIN MsWPData m ON n.WPID = m.WPID)
+	LEFT JOIN #p0 p ON m.NopolEks = p.hOBN) WHERE hOBN = NopolEks
+SELECT PenagihanID AS NoSTP,TglTeguran AS TglSTP,Nama AS Petugas,datediff(year,MasaAwal,
+	MasaAkhir) AS ThSTP,PokokPKB+PokokBBN+DendaPKB+DendaBBN AS JTagih,dbo.VNP(hOBN) +
+	(select top 1 NP from #p1 b where hWP = b.WPID) AS Nopol,t.WPID,MasaAwal,
+	isnull((select top 1 NTPD from #p2 n where NTPD is not null and MasaAkhir >
+	getdate() and MasaAkhir in (select max(MasaAkhir) from #p2 a where a.WPID =
+		n.WPID) and WPID = t.WPID),
+	isnull((select top 1 NTPD from #p2 n where NTPD is not null and MasaAkhir >
+	getdate() and MasaAkhir in (select max(MasaAkhir) from #p2 a where a.WPID =
+		n.WPID) and WPID in (select WPID from #p3 where NopolEks in (select hOBN
+		from #p0 where hWP = t.WPID))),
+	isnull((select top 1 NTPD from #p21 n where NTPD is not null and MasaAkhir >
+	getdate() and MasaAkhir in (select max(MasaAkhir) from #p21 a where a.hWP =
+	n.hWP) and hOBN = NopolEks and WPID = t.WPID),''))) AS NT INTO #dp FROM #p0 t
+SELECT DISTINCT NoSTP,TglSTP,Petugas,ThSTP,JTagih,Nopol,d.WPID,d.MasaAwal,NTPD
+	INTO #d8 FROM #dp d LEFT JOIN NomorKohir n ON d.WPID = n.WPID AND n.MasaAwal
+	>= d.MasaAwal WHERE KohirID is not null AND NT <> NTPD
+SELECT * INTO #d0 FROM #dp union SELECT * FROM #d8
+DELETE FROM #d0 WHERE NT IN (select NT from ((#d0 d left join NomorKohir n on NT = NTPD)
+left join MsWPData m on n.WPID = m.WPID) where Nopol like '%lama' and d.WPID <> n.WPID
+	and NopolEks = replace((replace(Nopol,char(13) + 'nopol lama','')),' ','') and Nopol
+	in (select Nopol from #d0 d left join NomorKohir n on NT = NTPD where Nopol like
+	'%lama' and d.WPID = n.WPID))
+SELECT count(KohirID) AS TS,sum(JBayar) AS JB,WPID INTO #d5 FROM vw_penetapanomzet WHERE
+	left(KodeRekening,3)='4.1' AND KohirID IN (select KohirID from NomorKohir where NTPD
+	in (select NTPD from #d0 d left join NomorKohir n on d.WPID = n.WPID where NT <> ''
+	and right(Nopol,4)='lama' and NTPD is not null and MasaAkhir > getdate() and MasaAkhir
+	in (select max(MasaAkhir) from NomorKohir a where a.WPID = n.WPID))) GROUP BY WPID
+SELECT NoSTP,TglSTP,Petugas,Nopol,ThSTP,JTagih,d.WPID,NT,count(KohirID) AS TS,
+(case when NT='' then 0 else isnull((select sum(JBayar) from vw_penetapanomzet where
+	left(KodeRekening,3)='4.1' and KohirID in (select KohirID from NomorKohir k where
+	k.NTPD = d.NT)),0) end) AS JB,convert(datetime,convert(date,TglNTPD)) AS TglNTPD
+	INTO #d6 FROM #d0 d LEFT JOIN NomorKohir n ON d.NT = n.NTPD GROUP BY NoSTP,TglSTP,
+	Petugas,Nopol,ThSTP,JTagih,NT,TglNTPD,d.WPID
+SELECT TS + isnull((select TS from #d5 a where a.WPID = d.WPID),0) AS T,
+	JB + isnull((select JB from #d5 a where a.WPID = d.WPID),0) AS J,NT,
+	TglNTPD,NoSTP,TglSTP,Petugas,Nopol,ThSTP,JTagih INTO #d7 FROM #d6 d
+SELECT NoSTP,TglSTP,d.Petugas + (CASE WHEN TglPaid is not null THEN ' (' +
+	replace(dbo.TGL(TglPaid,'0'),'/','-')+')' ELSE (case when sum(J) > 0
+	then isnull((select ' ('+ StatSingkat + (case when TglReward is not
+	null then '/Valid' else '' end) + ')' from MsStatPenagihan s where
+	s.StatPenagihanID = p.[Status]),' (Dibuat)')
+	else isnull((select ' ('+ StatSingkat + (case when TglReward is not
+	null then '/Valid' else '' end) + ')' from MsStatPenagihan s where
+	s.StatPenagihanID = p.[Status]),'') end) END) AS Petugas,Nopol,ThSTP,
+	JTagih,'' AS NT,sum(T) AS ThSKP,sum(J) AS JBayar,TglNTPD,@upt AS UPT,
+	isnull(@jb,'') AS JBT,isnull(@nm,'') AS NMT,isnull(@np,'') AS NIP INTO #da
+	FROM #d7 d LEFT JOIN Penagihan p ON d.NoSTP = p.PenagihanID GROUP BY NoSTP,
+	TglSTP,d.Petugas,Nopol,ThSTP,JTagih,TglNTPD,TglPaid,TglReward,[Status]
+IF left(@cet,5) = 'RINCI' BEGIN
+	if @cet = 'RINCI' begin SELECT * FROM #da ORDER BY Petugas,NoSTP end
+	else begin SELECT * FROM #da WHERE TglNTPD is not null ORDER BY Petugas,
+		NoSTP end END ELSE BEGIN declare @R2 dec(18,2),@R4 dec(18,2)
+	SELECT @R2 = Reward FROM MsReward WHERE RewardID = 2
+	SELECT @R4 = Reward FROM MsReward WHERE RewardID = 4
+	SELECT p.Petugas AS PT,NT AS Stat,d.Petugas AS Nama,NoSTP AS PID,d.WPID,TglPaid
+		AS TP,TglReward AS TRW,isnull((select GetReward from MsStatPenagihan where
+		[Status] = StatPenagihanID),0) AS GR INTO #d1 FROM #d0 d LEFT JOIN Penagihan
+		p ON NoSTP = PenagihanID
+	SELECT DISTINCT RodaKend AS RK,Nama,PID,d.WPID,PT,TRW,TP,(case when len(Stat)=9
+		then '' else Stat end) AS NT,GR INTO #d2 FROM #d1 d LEFT JOIN vw_obyekbadan
+		o ON d.WPID = o.WPID WHERE left(KodeRekening,3)='4.1'
+	CREATE TABLE #r2 (KID varchar(8),RK tinyint,Nama varchar(50),PID int,
+		WPID int,PT varchar(3),TRW datetime,TP datetime,NT varchar(50),GR int)
+	CREATE TABLE #r4 (KID varchar(8),RK tinyint,Nama varchar(50),PID int,
+		WPID int,PT varchar(3),TRW datetime,TP datetime,NT varchar(50),GR int)
+	IF left(@cet,5) = 'REKAP' BEGIN
+		INSERT INTO #r2 SELECT isnull(KohirID,''),d.* FROM #d2 d LEFT JOIN NomorKohir n
+		ON NT = NTPD WHERE RK=2 AND (KohirID is not null OR (KohirID is null and GR=1))
+		INSERT INTO #r4 SELECT isnull(KohirID,''),d.* FROM #d2 d LEFT JOIN NomorKohir n
+		ON NT = NTPD WHERE RK=4 AND (KohirID is not null OR (KohirID is null and GR=1))
+	END ELSE BEGIN
+		if @cet = 'REWARD' begin
+		INSERT INTO #r2 SELECT isnull(KohirID,''),d.* FROM #d2 d LEFT JOIN NomorKohir n
+		ON NT = NTPD WHERE RK=2 AND (KohirID is not null OR (KohirID is null and GR=1))
+			AND TP is null AND TRW is not null
+		INSERT INTO #r4 SELECT isnull(KohirID,''),d.* FROM #d2 d LEFT JOIN NomorKohir n
+		ON NT = NTPD WHERE RK=4 AND (KohirID is not null OR (KohirID is null and GR=1))
+			AND TP is null AND TRW is not null end else begin
+		INSERT INTO #r2 SELECT isnull(KohirID,''),d.* FROM #d2 d LEFT JOIN NomorKohir n
+		ON NT = NTPD WHERE RK=2 AND (KohirID is not null OR (KohirID is null and GR=1))
+			AND TP is not null AND TRW is not null
+		INSERT INTO #r4 SELECT isnull(KohirID,''),d.* FROM #d2 d LEFT JOIN NomorKohir n
+		ON NT = NTPD WHERE RK=4 AND (KohirID is not null OR (KohirID is null and GR=1))
+			AND TP is not null AND TRW is not null end END
+	SELECT DISTINCT PT,
+		isnull((select count(KID) from #r2 r where r.PT = d.PT and KID <> ''),0) AS SK2,
+		isnull((select count(KID) from #r4 r where r.PT = d.PT and KID <> ''),0) AS SK4
+		INTO #d3 FROM #d2 d WHERE NT <> ''
+	SELECT DISTINCT PT,
+	isnull((select count(PID)from #r2 r where r.PT=d.PT and TRW is not null and GR=1),0) AS H2,
+	isnull((select count(PID)from #r4 r where r.PT=d.PT and TRW is not null and GR=1),0) AS H4,
+	isnull((select count(KID)from #r2 r where r.PT=d.PT and TRW is not null and GR=2),0) AS F2,
+	isnull((select count(KID)from #r4 r where r.PT=d.PT and TRW is not null and GR=2),0) AS F4
+		INTO #d4 FROM #d2 d WHERE NT <> ''
+	SELECT DISTINCT Nama,PT,
+		isnull((select count(PID) from #d2 j where RK=2 and j.PT = d.PT and NT<>''),0) AS BY2,
+		isnull((select count(PID) from #d2 j where RK=4 and j.PT = d.PT and NT<>''),0) AS BY4,
+		isnull((select (sum(H2) + sum(F2)) * @R2 from #d4 s where s.PT = d.PT),0) AS RW2,
+		isnull((select (sum(H4) + sum(F4)) * @R4 from #d4 s where s.PT = d.PT),0) AS RW4,
+		isnull((select count(PID) from #d2 j where RK=2 and j.PT = d.PT),0) AS ST2,
+		isnull((select count(PID) from #d2 j where RK=4 and j.PT = d.PT),0) AS ST4,
+		isnull((select sum(SK2) from #d3 s where s.PT = d.PT),0) AS SK2,
+		isnull((select sum(SK4) from #d3 s where s.PT = d.PT),0) AS SK4
+		INTO #db FROM #d2 d
+	SELECT replace((replace((replace((replace((replace(Nama,' ','')),
+		'.','')),',','')),'-','')),'/','') AS NS,* INTO #dc FROM #db
+	SELECT DISTINCT (select top 1 Nama from #dc a where a.NS = b.NS) AS Nama,
+		(select top 1 PT from #dc a where a.NS = b.NS) AS PT,@upt AS UPT,
+		isnull(@jb,'') AS JBT,isnull(@nm,'') AS NMT,isnull(@np,'') AS NIP,
+		(select sum(ST2) from #dc a where a.NS = b.NS) AS ST2,
+		(select sum(ST4) from #dc a where a.NS = b.NS) AS ST4,
+		(select sum(SK2) from #dc a where a.NS = b.NS) AS SK2,
+		(select sum(SK4) from #dc a where a.NS = b.NS) AS SK4,
+		(select sum(RW2) from #dc a where a.NS = b.NS) AS RW2,
+		(select sum(RW4) from #dc a where a.NS = b.NS) AS RW4,
+		(select sum(BY2) from #dc a where a.NS = b.NS) AS BY2,
+		(select sum(BY4) from #dc a where a.NS = b.NS) AS BY4
+		INTO #dd FROM #dc b
+	IF left(@cet,5) = 'REKAP' BEGIN
+		if @cet = 'REKAP' begin SELECT * FROM #dd ORDER BY Nama end
+		else begin SELECT * FROM #dd WHERE BY2 + BY4 > 0 ORDER BY Nama end
+	END ELSE BEGIN SELECT * FROM #dd WHERE BY2 + BY4 > 0 ORDER BY Nama END END
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#up') DROP TABLE #up
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#p0') DROP TABLE #p0
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#p1') DROP TABLE #p1
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#p2') DROP TABLE #p2
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#p21')DROP TABLE #p21
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#p3') DROP TABLE #p3
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#dp') DROP TABLE #dp
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d0') DROP TABLE #d0
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d1') DROP TABLE #d1
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d2') DROP TABLE #d2
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d3') DROP TABLE #d3
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d4') DROP TABLE #d4
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d5') DROP TABLE #d5
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d6') DROP TABLE #d6
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d7') DROP TABLE #d7
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#d8') DROP TABLE #d8
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#da') DROP TABLE #da
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#db') DROP TABLE #db
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#dc') DROP TABLE #dc
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#dd') DROP TABLE #dd
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#r2') DROP TABLE #r2
+IF EXISTS (SELECT name FROM tempdb..sysobjects WHERE name='#r4') DROP TABLE #r4
+commit tran;

@@ -1,6 +1,7 @@
 import { Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { UserAccessMatrix } from './UserAccessMatrix'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import type { AppGroupUserRead } from '../../../Api/appgroupuser'
 import { appGroupUserApi } from '../../../Api/appgroupuser'
 import type { AppOtorRead } from '../../../Api/appotor'
@@ -39,6 +40,11 @@ const toRoleId = (item: AppRoleRead) => toString(item.roleid)
 const toRoleName = (item: AppRoleRead) => toString(item.role)
 
 export const UserHakAkses = () => {
+  const [params] = useSearchParams()
+  return params.get('view') === 'matrix' ? <UserAccessMatrix /> : <AccessEditor />
+}
+
+const AccessEditor = () => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>()
   const GROUPS_PER_PAGE = 10
 
@@ -390,6 +396,9 @@ export const UserHakAkses = () => {
         subtitle="Mapping antara Group User dengan Daftar Menu"
         isDarkMode={isDarkMode}
       >
+        <Link to="?view=matrix" className="mb-4 inline-block rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+          Lihat matriks akses
+        </Link>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div>
             <div className="flex items-center justify-between gap-3 mb-3">
@@ -397,6 +406,7 @@ export const UserHakAkses = () => {
               <div className="relative w-64 max-w-full">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
                 <input
+            aria-label="Cari grup"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari group..."
@@ -482,7 +492,7 @@ export const UserHakAkses = () => {
                       : 'border-gray-300 text-gray-700 hover:bg-gray-50'
                   }`}
                 >
-                  Previous
+                  Sebelumnya
                 </button>
                 <div className={`text-xs ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                   Hal {currentGroupPage} / {totalGroupPages}
@@ -497,7 +507,7 @@ export const UserHakAkses = () => {
                       : 'border-gray-300 text-gray-700 hover:bg-gray-50'
                   }`}
                 >
-                  Next
+                  Berikutnya
                 </button>
               </div>
             </div>

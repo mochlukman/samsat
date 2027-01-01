@@ -39,7 +39,10 @@ import {
   type MasterWpDraft,
 } from "../../../../Api/masterwpDummy";
 import { simeriPendaftaranApi } from "../../../../Api/simeriPendaftaran";
-import { jnsPajakApi, type JnsPajak } from "../../../../Api/jnspajak";
+import {
+  masterJnsPendapatanApi,
+  type MasterJnsPendapatan,
+} from "../../../../Api/masterjnspendapatan";
 import { AppDialog, SavingOverlay } from "../../../../shared/ui";
 
 const useDummy = false;
@@ -47,7 +50,7 @@ const getAuditUserid = () =>
   useDummy ? "dummy" : (getStoredUserId() ?? "dummy");
 const getSavedNopolsStorageKey = () => {
   if (typeof window === "undefined") return null;
-  const userid = window.localStorage.getItem(USER_STORAGE_KEY);
+  const userid = window.sessionStorage.getItem(USER_STORAGE_KEY);
   if (!userid || !userid.trim()) return null;
   return `masterwp:saved-nopols:${userid.trim()}`;
 };
@@ -125,25 +128,10 @@ const toNullableNumber = (value: unknown): number | null => {
   return null;
 };
 
-const normalizeJnsPajakKey = (value: string) =>
-  value.toUpperCase().replace(/\s+/g, " ").trim();
-
-const isOpsenPajak = (item: JnsPajak) =>
-  normalizeJnsPajakKey(item.nmjnspjk ?? "").startsWith("OPSEN");
-
-const getParentName = (item: JnsPajak) => {
-  const key = normalizeJnsPajakKey(item.nmjnspjk ?? "");
-  if (key.startsWith("OPSEN ")) return key.replace(/^OPSEN\s+/, "").trim();
-  return key;
-};
-
-const getJnsPajakLabel = (item: JnsPajak) => {
-  const keterangan =
-    typeof item.keterangan === "string" && item.keterangan.trim()
-      ? ` - ${item.keterangan.trim()}`
-      : "";
-  return `${item.kdjnspjk} - ${item.nmjnspjk}${keterangan}`;
-};
+const getJnsPendapatanLabel = (item: MasterJnsPendapatan) =>
+  item.nmjnspendapatan?.trim()
+    ? item.nmjnspendapatan.trim()
+    : `Jenis Pajak (${item.idjnsd})`;
 
 const createDummyDraft = (parsed: {
   kodepolisi: string;
@@ -233,61 +221,64 @@ const createEmptyDraft = (parsed?: {
 
 const dummySavedNopolsSession = new Set<string>();
 
-const toApiPayload = (draft: MasterWpDraft): Omit<MasterWp, "idwp"> => ({
-  objekbadanno: formatNopol(draft),
-  namabadan: draft.namabadan ?? "",
-  insidentil: draft.insidentil ?? "0",
-  nopollama: draft.nopollama ?? "",
-  kdplat: draft.kdplat ?? "",
-  idgroupusaha: draft.idgroupusaha ?? "",
-  kodepolisi: draft.kodepolisi ?? "",
-  kodelokasi: draft.kodelokasi ?? "",
-  idbadan: toNullableNumber(draft.idbadan),
-  idklasifikasi: draft.idklasifikasi ?? "",
-  idlokasi: draft.idlokasi ?? "",
-  alamat: draft.alamat ?? "",
-  idjnsd:
-    typeof draft.idjnsd === "string" && draft.idjnsd.trim() !== ""
-      ? draft.idjnsd.trim()
-      : null,
-  modelid:
-    typeof draft.modelid === "string" && draft.modelid.trim() !== ""
-      ? draft.modelid.trim()
-      : typeof draft.idgroupusaha === "string" &&
-          draft.idgroupusaha.trim() !== ""
-        ? draft.idgroupusaha.trim()
+const toApiPayload = (draft: MasterWpDraft): Omit<MasterWp, "idwp"> => {
+  const idmerkVal = toNullableNumber(draft.idmerk ?? (draft as { idmerek?: unknown }).idmerek);
+  return {
+    objekbadanno: formatNopol(draft),
+    namabadan: draft.namabadan ?? "",
+    insidentil: draft.insidentil ?? "0",
+    nopollama: draft.nopollama ?? "",
+    kdplat: draft.kdplat ?? "",
+    idgroupusaha: draft.idgroupusaha ?? "",
+    kodepolisi: draft.kodepolisi ?? "",
+    kodelokasi: draft.kodelokasi ?? "",
+    idbadan: toNullableNumber(draft.idbadan),
+    idklasifikasi: draft.idklasifikasi ?? "",
+    idlokasi: draft.idlokasi ?? "",
+    alamat: draft.alamat ?? "",
+    idjnsd:
+      typeof draft.idjnsd === "string" && draft.idjnsd.trim() !== ""
+        ? draft.idjnsd.trim()
         : null,
-  idkabkokta: toNullableNumber(draft.idkabkokta),
-  idkecamatan: toNullableNumber(draft.idkecamatan),
-  idkelurahan: toNullableNumber(draft.idkelurahan),
-  idrw: toNullableNumber(draft.idrw),
-  idrt: toNullableNumber(draft.idrt),
-  telepon: draft.telepon ?? "",
-  fax: draft.fax ?? "",
-  namapemilik: draft.namapemilik ?? "",
-  idktp: toNullableNumber(draft.idktp),
-  pekerjaan: draft.pekerjaan ?? "",
-  tgldaftar:
-    typeof draft.tgldaftar === "string" && draft.tgldaftar.trim() !== ""
-      ? draft.tgldaftar
-      : null,
-  tglsah:
-    typeof draft.tglsah === "string" && draft.tglsah.trim() !== ""
-      ? draft.tglsah
-      : null,
-  keteblokir: draft.keteblokir ?? "",
-  tglhapus:
-    typeof draft.tglhapus === "string" && draft.tglhapus.trim() !== ""
-      ? draft.tglhapus
-      : null,
-  groupblokir: draft.groupblokir ?? "",
-  lastskp: draft.lastskp ?? "",
-  jnskendid: draft.jnskendid ?? "",
-  idmerk: toNullableNumber(draft.idmerk),
-  merk: draft.merk ?? "",
-  tipe: draft.tipe ?? "",
-  tahunbuat: typeof draft.tahunbuat === "number" ? draft.tahunbuat : 0,
-  kodebbm: draft.kodebbm ?? "",
+    modelid:
+      typeof draft.modelid === "string" && draft.modelid.trim() !== ""
+        ? draft.modelid.trim()
+        : typeof draft.idgroupusaha === "string" &&
+            draft.idgroupusaha.trim() !== ""
+          ? draft.idgroupusaha.trim()
+          : null,
+    idkabkokta: toNullableNumber(draft.idkabkokta),
+    idkecamatan: toNullableNumber(draft.idkecamatan),
+    idkelurahan: toNullableNumber(draft.idkelurahan),
+    idrw: toNullableNumber(draft.idrw),
+    idrt: toNullableNumber(draft.idrt),
+    telepon: draft.telepon ?? "",
+    fax: draft.fax ?? "",
+    namapemilik: draft.namapemilik ?? "",
+    idktp: toNullableNumber(draft.idktp),
+    pekerjaan: draft.pekerjaan ?? "",
+    tgldaftar:
+      typeof draft.tgldaftar === "string" && draft.tgldaftar.trim() !== ""
+        ? draft.tgldaftar
+        : null,
+    tglsah:
+      typeof draft.tglsah === "string" && draft.tglsah.trim() !== ""
+        ? draft.tglsah
+        : null,
+    keteblokir: draft.keteblokir ?? "",
+    tglhapus:
+      typeof draft.tglhapus === "string" && draft.tglhapus.trim() !== ""
+        ? draft.tglhapus
+        : null,
+    groupblokir: draft.groupblokir ?? "",
+    lastskp: draft.lastskp ?? "",
+    jnskendid: draft.jnskendid ?? "",
+    idmerk: idmerkVal,
+    idmerek: idmerkVal,
+    merk: draft.merk ?? "",
+    tipe: draft.tipe ?? "",
+    tahunbuat: typeof draft.tahunbuat === "number" ? draft.tahunbuat : 0,
+    kodebbm: draft.kodebbm ?? "",
   bbm: draft.bbm ?? "",
   cylinder: typeof draft.cylinder === "number" ? draft.cylinder : 0,
   norangka: draft.norangka ?? "",
@@ -366,7 +357,8 @@ const toApiPayload = (draft: MasterWpDraft): Omit<MasterWp, "idwp"> => ({
   statint: draft.statint ?? "",
   created_by: draft.created_by ?? "dummy",
   updated_by: draft.updated_by ?? "dummy",
-});
+  };
+};
 
 const toApiPayloadWithAudit = (
   draft: MasterWpDraft,
@@ -560,7 +552,7 @@ const SearchableSelect = <T extends number | string>({
   );
 };
 
-export const FormMasterKendaraan = () => {
+export const FormMasterKendaraan = ({ migration = false, incoming = false }: { migration?: boolean; incoming?: boolean }) => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>();
   const navigate = useNavigate(); // Hook untuk navigasi
   const savedNopolsStorageKey = useDummy ? null : getSavedNopolsStorageKey();
@@ -574,10 +566,11 @@ export const FormMasterKendaraan = () => {
   const rwCacheRef = useRef<MasterRw[] | null>(null);
 
   const [nopol, setNopol] = useState("");
-  const [isDataFetched, setIsDataFetched] = useState(false);
-  const [isManualEntry, setIsManualEntry] = useState(false);
+  const [isDataFetched, setIsDataFetched] = useState(incoming);
+  const [isManualEntry, setIsManualEntry] = useState(incoming);
   const [currentStep, setCurrentStep] = useState(1);
-  const [draft, setDraft] = useState<MasterWpDraft | null>(null);
+  const [draft, setDraft] = useState<MasterWpDraft | null>(() => incoming ? createEmptyDraft() : null);
+  const [touchedSteps, setTouchedSteps] = useState<Record<number, boolean>>({});
   const [kecamatanItems, setKecamatanItems] = useState<MasterKecamatan[]>([]);
   const [kecamatanLoading, setKecamatanLoading] = useState(false);
   const [kecamatanError, setKecamatanError] = useState<string | null>(null);
@@ -602,12 +595,10 @@ export const FormMasterKendaraan = () => {
   const [rwSearch, setRwSearch] = useState("");
   const [rwPage, setRwPage] = useState(1);
   const [rwTotal, setRwTotal] = useState<number | null>(null);
-  const [jnsPajakItems, setJnsPajakItems] = useState<JnsPajak[]>([]);
+  const [jnsPajakItems, setJnsPajakItems] = useState<MasterJnsPendapatan[]>([]);
   const [jnsPajakLoading, setJnsPajakLoading] = useState(false);
   const [jnsPajakError, setJnsPajakError] = useState<string | null>(null);
-  const [jnsPajakParentId, setJnsPajakParentId] = useState("");
   const [jnsPajakParentSearch, setJnsPajakParentSearch] = useState("");
-  const [jnsPajakDetailSearch, setJnsPajakDetailSearch] = useState("");
   const [jnskendaraanItems, setJnsKendaraanItems] = useState<JnsKendaraan[]>(
     [],
   );
@@ -1319,10 +1310,10 @@ export const FormMasterKendaraan = () => {
       setJnsPajakLoading(true);
       setJnsPajakError(null);
       try {
-        const items = await jnsPajakApi.list({ signal: ac.signal });
+        const items = await masterJnsPendapatanApi.list({ parentid: 1, signal: ac.signal });
         if (ac.signal.aborted) return;
-        const sorted = [...items].sort((a, b) =>
-          (a.nmjnspjk ?? "").localeCompare(b.nmjnspjk ?? ""),
+        const sorted = items.filter((item) => item.parentid === 1).sort((a, b) =>
+          getJnsPendapatanLabel(a).localeCompare(getJnsPendapatanLabel(b)),
         );
         setJnsPajakItems(sorted);
       } catch (error) {
@@ -1341,32 +1332,6 @@ export const FormMasterKendaraan = () => {
     void load();
     return () => ac.abort();
   }, []);
-
-  useEffect(() => {
-    if (!draft) return;
-    if (jnsPajakItems.length === 0) return;
-
-    const selectedId =
-      typeof draft.idjnsd === "string" ? draft.idjnsd.trim() : "";
-    if (!selectedId) return;
-    const selected = jnsPajakItems.find((item) => item.kdjnspjk === selectedId);
-    if (!selected) return;
-
-    if (!isOpsenPajak(selected)) {
-      if (jnsPajakParentId !== selected.kdjnspjk)
-        setJnsPajakParentId(selected.kdjnspjk);
-      return;
-    }
-
-    const parentName = getParentName(selected);
-    const parent = jnsPajakItems.find(
-      (candidate) =>
-        !isOpsenPajak(candidate) && getParentName(candidate) === parentName,
-    );
-    const nextParentId = parent?.kdjnspjk ?? "";
-    if (nextParentId && jnsPajakParentId !== nextParentId)
-      setJnsPajakParentId(nextParentId);
-  }, [draft, jnsPajakItems, jnsPajakParentId]);
 
   const showInfo = (title: string, message: string, onConfirm?: () => void) =>
     setDialog({ title, message, variant: "info", onConfirm });
@@ -1391,6 +1356,41 @@ export const FormMasterKendaraan = () => {
     });
   const showError = (title: string, message: string, onConfirm?: () => void) =>
     setDialog({ title, message, variant: "error", onConfirm });
+
+  const validateStep = (step: number): string | null => {
+    if (!draft) return "Data tidak valid.";
+
+    if (step === 1) {
+      if (isManualEntry && !parseNopol(nopol)) return "Nomor polisi tidak valid.";
+      if (!draft.idjnsd) return "Jenis Pajak wajib dipilih.";
+      if (["", "-", "."].includes(draft.namabadan?.trim() ?? "")) return "Nama Pemilik wajib diisi.";
+      if (!/^[0-9]{16}$/.test(draft.nikpemilik?.trim() ?? "")) return "NIK pemilik harus tepat 16 digit angka.";
+      if (!draft.alamat || !draft.alamat.trim()) return "Alamat wajib diisi.";
+      if (!draft.idkecamatan) return "Kecamatan wajib dipilih.";
+      if (!draft.idkelurahan) return "Kelurahan/Desa wajib dipilih.";
+    }
+
+    if (step === 2) {
+      if (!draft.jnskendid || !draft.jnskendid.trim()) return "Jenis Kendaraan wajib dipilih.";
+      if (!draft.idmerk && !(draft as { idmerek?: unknown }).idmerek) return "Merk Kendaraan wajib dipilih.";
+      if (!draft.tipe || !draft.tipe.trim()) return "Tipe Kendaraan wajib diisi.";
+      if (!draft.norangka || !draft.norangka.trim()) return "Nomor Rangka wajib diisi.";
+      if (!draft.nomesin || !draft.nomesin.trim()) return "Nomor Mesin wajib diisi.";
+      if (!draft.warna || !draft.warna.trim()) return "Warna Kendaraan wajib diisi.";
+      if (!draft.kendke) return "Kendaraan Ke wajib diisi.";
+      if (!draft.tahunbuat || draft.tahunbuat <= 0) return "Tahun Pembuatan wajib diisi.";
+      if (!draft.kdmilik || !draft.kdmilik.trim()) return "Asal kendaraan wajib dipilih.";
+      if (!draft.kdguna || !draft.kdguna.trim()) return "Kepemilikan wajib dipilih.";
+    }
+
+    if (step === 3) {
+      if (!draft.nobpkb || !draft.nobpkb.trim()) return "Nomor BPKB wajib diisi.";
+      if (!draft.nostnkb || !draft.nostnkb.trim()) return "Nomor STNK wajib diisi.";
+      if (!draft.tglstnk || !draft.tglstnk.trim()) return "Masa Berlaku STNK (Tanggal s.d.) wajib diisi.";
+    }
+
+    return null;
+  };
 
   const updateDraft = (patch: Partial<MasterWpDraft>) => {
     const nextPatch: Partial<MasterWpDraft> = { ...patch };
@@ -1614,6 +1614,10 @@ export const FormMasterKendaraan = () => {
           return;
         }
 
+        const fetchedIdMerk = toNullableNumber(
+          fetched.idmerk ?? (fetched as { idmerek?: unknown }).idmerek,
+        );
+
         setNopol(formatted);
         setDraft(
           withAutoStnkPeriod({
@@ -1625,6 +1629,10 @@ export const FormMasterKendaraan = () => {
             tglsah: fetched.tglsah || todayDate(),
             kdplat: fetched.kdplat || "H",
             putih: fetched.putih || "1",
+            idmerk: fetchedIdMerk,
+            idmerek: fetchedIdMerk,
+            kdmilik: fetched.kdmilik ?? "",
+            modelid: fetched.modelid ?? fetched.jnskendid ?? "",
           }),
         );
         setIsDataFetched(true);
@@ -1635,9 +1643,7 @@ export const FormMasterKendaraan = () => {
     };
 
     void doLoad().catch((error) => {
-      const errorMessage =
-        error instanceof Error ? error.message : "Gagal menarik data.";
-      showError("Gagal", errorMessage);
+      showError("Gagal", getErrorMessage(error, "Gagal menarik data."));
     });
   };
 
@@ -1650,8 +1656,6 @@ export const FormMasterKendaraan = () => {
         setDraft(createEmptyDraft());
         setIsDataFetched(true);
         setCurrentStep(1);
-        setJnsPajakParentId("");
-        setJnsPajakDetailSearch("");
         return;
       }
 
@@ -1659,14 +1663,10 @@ export const FormMasterKendaraan = () => {
       setDraft(createEmptyDraft());
       setIsDataFetched(true);
       setCurrentStep(1);
-      setJnsPajakParentId("");
-      setJnsPajakDetailSearch("");
     };
 
     void doManual().catch((error) => {
-      const errorMessage =
-        error instanceof Error ? error.message : "Gagal memulai entri manual.";
-      showError("Gagal", errorMessage);
+      showError("Gagal", getErrorMessage(error, "Gagal memulai entri manual."));
     });
   };
 
@@ -1674,37 +1674,15 @@ export const FormMasterKendaraan = () => {
     const doNext = async () => {
       if (!draft || isSaving) return;
 
-      if (currentStep === 1) {
-        setIsSaving(true);
-        try {
-          const readyDraft = useDummy ? draft : await ensureMasterKtp(draft);
-          if (!useDummy) setDraft(readyDraft);
+      setTouchedSteps((prev) => ({ ...prev, [currentStep]: true }));
+      const validationError = validateStep(currentStep);
+      if (validationError) {
+        showError("Validasi Gagal", validationError);
+        return;
+      }
 
-          if (useDummy) {
-            await masterWpDummyApi.upsert(readyDraft);
-          } else {
-            const payload = toApiPayloadWithAudit(readyDraft);
-            if (
-              readyDraft.idwp !== undefined &&
-              readyDraft.idwp !== null &&
-              String(readyDraft.idwp) !== ""
-            ) {
-              await masterWpApi.update(readyDraft.idwp, payload);
-            } else {
-              const created = await masterWpApi.create(payload);
-              setDraft((prev) =>
-                prev ? { ...prev, idwp: created.idwp } : prev,
-              );
-            }
-          }
-          markSaved(formatNopol(readyDraft));
-          showSuccess("Berhasil", "Data sudah tersimpan", () => {
-            closeDialog();
-            setCurrentStep(2);
-          });
-        } finally {
-          setIsSaving(false);
-        }
+      if (currentStep === 1) {
+        setCurrentStep(2);
         return;
       }
 
@@ -1713,6 +1691,7 @@ export const FormMasterKendaraan = () => {
         return;
       }
 
+      if (migration) return
       showWarningConfirm(
         "Konfirmasi Simpan",
         "Yakin ingin simpan data?",
@@ -1731,19 +1710,21 @@ export const FormMasterKendaraan = () => {
                 await masterWpDummyApi.upsert(readyDraft);
               } else {
                 const payload = toApiPayloadWithAudit(readyDraft);
-                if (
+                if (incoming) {
+                  await masterWpApi.createMutasi({ ...payload, tglvalidpolin: todayDate() });
+                } else if (
                   readyDraft.idwp !== undefined &&
                   readyDraft.idwp !== null &&
                   String(readyDraft.idwp) !== ""
                 ) {
                   await masterWpApi.update(readyDraft.idwp, payload);
                 } else {
-                  await masterWpApi.create(payload);
+                  await masterWpApi.create(payload, migration);
                 }
               }
               showSuccess("Berhasil", "Data berhasil disimpan", () => {
                 closeDialog();
-                navigate("/kendaraan/kendaraan-master");
+                navigate(incoming ? "/kendaraan/kendaraan-mutasi-masuk" : "/kendaraan/kendaraan-master");
               });
             } catch (e) {
               showError("Gagal", getErrorMessage(e, "Gagal menyimpan data."));
@@ -1772,6 +1753,45 @@ export const FormMasterKendaraan = () => {
   const inputClass = isDarkMode
     ? "w-full p-2 rounded border border-slate-700 bg-slate-900 text-white focus:ring-2 focus:ring-blue-500 outline-none"
     : "w-full p-2 rounded border border-gray-300 bg-white text-black focus:ring-2 focus:ring-blue-500 outline-none";
+  const getInputClass = (fieldName: string, step: number) => {
+    let isInvalid = false;
+    if (touchedSteps[step]) {
+      if (fieldName === "namabadan" && (!draft?.namabadan || !draft.namabadan.trim())) isInvalid = true;
+      if (fieldName === "alamat" && (!draft?.alamat || !draft.alamat.trim())) isInvalid = true;
+      if (fieldName === "idkabkokta" && !draft?.idkabkokta) isInvalid = true;
+      if (fieldName === "idkecamatan" && !draft?.idkecamatan) isInvalid = true;
+      if (fieldName === "idkelurahan" && !draft?.idkelurahan) isInvalid = true;
+
+      if (fieldName === "jnskendid" && (!draft?.jnskendid || !draft.jnskendid.trim())) isInvalid = true;
+      if (fieldName === "idmerk" && !draft?.idmerk && !(draft as { idmerek?: unknown })?.idmerek) isInvalid = true;
+      if (fieldName === "tipe" && (!draft?.tipe || !draft.tipe.trim())) isInvalid = true;
+      if (fieldName === "norangka" && (!draft?.norangka || !draft.norangka.trim())) isInvalid = true;
+      if (fieldName === "nomesin" && (!draft?.nomesin || !draft.nomesin.trim())) isInvalid = true;
+      if (fieldName === "warna" && (!draft?.warna || !draft.warna.trim())) isInvalid = true;
+      if (fieldName === "tahunbuat" && (!draft?.tahunbuat || draft.tahunbuat <= 0)) isInvalid = true;
+      if (fieldName === "kdmilik" && (!draft?.kdmilik || !draft.kdmilik.trim())) isInvalid = true;
+      if (fieldName === "kdguna" && (!draft?.kdguna || !draft.kdguna.trim())) isInvalid = true;
+
+      if (fieldName === "nobpkb" && (!draft?.nobpkb || !draft.nobpkb.trim())) isInvalid = true;
+      if (fieldName === "nostnkb" && (!draft?.nostnkb || !draft.nostnkb.trim())) isInvalid = true;
+      if (fieldName === "tglstnk" && (!draft?.tglstnk || !draft.tglstnk.trim())) isInvalid = true;
+    }
+
+    const baseClass = isDarkMode
+      ? "w-full p-2 rounded border bg-slate-900 text-white focus:ring-2 outline-none"
+      : "w-full p-2 rounded border bg-white text-black focus:ring-2 outline-none";
+
+    if (isInvalid) {
+      return `${baseClass} border-red-500 focus:ring-red-500`;
+    }
+    return `${baseClass} ${isDarkMode ? "border-slate-700 focus:ring-blue-500" : "border-gray-300 focus:ring-blue-500"}`;
+  };
+
+  const getRequiredLabel = (label: string) => (
+    <span>
+      {label} <span className="text-red-500 font-bold">*</span>
+    </span>
+  );
 
   const labelClass = `block text-xs font-bold uppercase tracking-wider mb-1 ${isDarkMode ? "text-gray-400" : "text-gray-500"}`;
 
@@ -1801,7 +1821,7 @@ export const FormMasterKendaraan = () => {
         {/* --- TOMBOL KEMBALI KE MENU UTAMA --- */}
         <div className="mb-4">
           <button
-            onClick={() => navigate("/kendaraan/kendaraan-master")} // Sesuaikan path dengan route menu master Anda
+            onClick={() => navigate(incoming ? "/kendaraan/kendaraan-mutasi-masuk" : "/kendaraan/kendaraan-master")} // Sesuaikan path dengan route menu master Anda
             className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-bold transition-colors ${
               isDarkMode
                 ? "text-slate-400 hover:text-white hover:bg-slate-800"
@@ -1809,12 +1829,13 @@ export const FormMasterKendaraan = () => {
             }`}
           >
             <ChevronLeft size={18} />
-            KEMBALI KE DAFTAR MASTER KENDARAAN
+            KEMBALI KE DAFTAR {incoming ? "MUTASI MASUK" : "MASTER KENDARAAN"}
           </button>
         </div>
 
-        {/* --- SECTION 1: SEARCH --- */}
-        <div className={`p-6 rounded-lg border shadow-sm ${cardClass}`}>
+        {migration && <h1 className="text-xl font-semibold">Migrasi Data Kendaraan</h1>}
+        {incoming && <h1 className="text-xl font-semibold">Mutasi Masuk · Entri Manual</h1>}
+        {!incoming && <div className={`p-6 rounded-lg border shadow-sm ${cardClass}`}>
           <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
             Input Data Baru
             {/* {isManualEntry ? (
@@ -1835,6 +1856,7 @@ export const FormMasterKendaraan = () => {
               </label>
               <input
                 type="text"
+                aria-label="Nomor polisi"
                 placeholder="Contoh: DG 1234 XX"
                 className={inputClass}
                 value={nopol}
@@ -1864,7 +1886,7 @@ export const FormMasterKendaraan = () => {
               Entri Manual
             </button>
           </form>
-        </div>
+        </div>}
 
         {isDataFetched && (
           <div className="mt-8 animate-in fade-in slide-in-from-top-4 duration-500">
@@ -1879,7 +1901,7 @@ export const FormMasterKendaraan = () => {
                     className={`flex-1 min-w-[120px] text-center py-3 border-b-2 text-xs font-bold uppercase tracking-widest transition-all ${
                       currentStep === index + 1
                         ? "border-blue-500 text-blue-500"
-                        : isDarkMode
+                                               : isDarkMode
                           ? "border-slate-700 text-slate-500"
                           : "border-gray-200 text-gray-400"
                     } cursor-not-allowed`}
@@ -1926,6 +1948,10 @@ export const FormMasterKendaraan = () => {
                     />
                   </div>
                   <div>
+                    {(migration || incoming) && <label className={labelClass}>Nopol lama (jika ada)
+                      <input className={inputClass} value={draft?.nopollama ?? ""}
+                        onChange={e => updateDraft({ nopollama: e.target.value.toUpperCase() })} />
+                    </label>}
                     <label className={labelClass}>Warna Plat</label>
                     <div className="flex gap-4 p-2">
                       <label className="flex items-center text-sm opacity-50">
@@ -1944,9 +1970,11 @@ export const FormMasterKendaraan = () => {
                   </div>
                   {/* ... sisanya sama seperti field yang Anda minta ... */}
                   <div>
-                    <label className={labelClass}>Jenis Pajak (Utama)</label>
+                    <label className={labelClass}>{getRequiredLabel("Jenis Pajak")}</label>
                     <SearchableSelect
-                      value={jnsPajakParentId}
+                      value={
+                        typeof draft?.idjnsd === "string" ? draft.idjnsd : ""
+                      }
                       emptyValue=""
                       emptyLabel="Pilih Jenis Pajak"
                       loadingLabel="Memuat jenis pajak..."
@@ -1954,30 +1982,38 @@ export const FormMasterKendaraan = () => {
                       searchValue={jnsPajakParentSearch}
                       onSearchChange={(next) => setJnsPajakParentSearch(next)}
                       options={jnsPajakItems
-                        .filter((item) => !isOpsenPajak(item))
                         .filter((item) =>
                           matchesSearch(
-                            getJnsPajakLabel(item),
+                            getJnsPendapatanLabel(item),
                             jnsPajakParentSearch,
                           ),
                         )
                         .map((item) => ({
-                          id: item.kdjnspjk,
-                          label: getJnsPajakLabel(item),
+                          id: String(item.idjnsd),
+                          label: getJnsPendapatanLabel(item),
                         }))}
-                      selectedFallbackLabel={
-                        jnsPajakParentId
-                          ? `Jenis Pajak (${jnsPajakParentId})`
-                          : null
-                      }
+                      selectedFallbackLabel={(() => {
+                        const selectedId =
+                          typeof draft?.idjnsd === "string"
+                            ? draft.idjnsd.trim()
+                            : "";
+                        const selected = selectedId
+                          ? jnsPajakItems.find(
+                              (item) => String(item.idjnsd) === selectedId,
+                            )
+                          : null;
+                        return selected
+                          ? getJnsPendapatanLabel(selected)
+                          : selectedId
+                            ? `Jenis Pajak (${selectedId})`
+                            : null;
+                      })()}
                       loading={jnsPajakLoading}
                       inputClass={inputClass}
                       isDarkMode={isDarkMode}
                       onSelect={(nextId) => {
-                        const parentId = String(nextId ?? "");
-                        setJnsPajakParentId(parentId);
-                        setJnsPajakDetailSearch("");
-                        updateDraft({ idjnsd: parentId ? parentId : null });
+                        const idjnsd = String(nextId ?? "");
+                        updateDraft({ idjnsd: idjnsd ? idjnsd : null });
                       }}
                     />
                     {jnsPajakError ? (
@@ -1987,84 +2023,10 @@ export const FormMasterKendaraan = () => {
                     ) : null}
                   </div>
                   <div>
-                    <label className={labelClass}>Jenis Pajak (Detail)</label>
-                    <SearchableSelect
-                      value={(() => {
-                        const selectedId =
-                          typeof draft?.idjnsd === "string"
-                            ? draft.idjnsd.trim()
-                            : "";
-                        const selected = selectedId
-                          ? jnsPajakItems.find(
-                              (item) => item.kdjnspjk === selectedId,
-                            )
-                          : null;
-                        return selected && isOpsenPajak(selected)
-                          ? selected.kdjnspjk
-                          : "";
-                      })()}
-                      emptyValue=""
-                      emptyLabel={
-                        jnsPajakParentId
-                          ? "Pilih Opsen (Opsional)"
-                          : "Pilih Jenis Pajak dulu"
-                      }
-                      loadingLabel="Memuat jenis pajak..."
-                      searchPlaceholder="Cari opsen..."
-                      searchValue={jnsPajakDetailSearch}
-                      onSearchChange={(next) => setJnsPajakDetailSearch(next)}
-                      options={(() => {
-                        const parent = jnsPajakItems.find(
-                          (item) => item.kdjnspjk === jnsPajakParentId,
-                        );
-                        const parentName = parent ? getParentName(parent) : "";
-                        return jnsPajakItems
-                          .filter(
-                            (item) =>
-                              isOpsenPajak(item) &&
-                              parentName &&
-                              getParentName(item) === parentName,
-                          )
-                          .filter((item) =>
-                            matchesSearch(
-                              getJnsPajakLabel(item),
-                              jnsPajakDetailSearch,
-                            ),
-                          )
-                          .map((item) => ({
-                            id: item.kdjnspjk,
-                            label: getJnsPajakLabel(item),
-                          }));
-                      })()}
-                      selectedFallbackLabel={(() => {
-                        const selectedId =
-                          typeof draft?.idjnsd === "string"
-                            ? draft.idjnsd.trim()
-                            : "";
-                        return selectedId
-                          ? `Jenis Pajak (${selectedId})`
-                          : null;
-                      })()}
-                      loading={jnsPajakLoading}
-                      inputClass={inputClass}
-                      isDarkMode={isDarkMode}
-                      onSelect={(nextId) => {
-                        const detailId = String(nextId ?? "");
-                        if (!detailId) {
-                          updateDraft({
-                            idjnsd: jnsPajakParentId ? jnsPajakParentId : null,
-                          });
-                          return;
-                        }
-                        updateDraft({ idjnsd: detailId });
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>Nama Pemilik</label>
+                    <label className={labelClass}>{getRequiredLabel("Nama Pemilik")}</label>
                     <input
                       type="text"
-                      className={inputClass}
+                      className={getInputClass("namabadan", 1)}
                       value={draft?.namabadan ?? ""}
                       onChange={(e) =>
                         updateDraft({ namabadan: e.target.value })
@@ -2076,7 +2038,9 @@ export const FormMasterKendaraan = () => {
                     <input
                       type="text"
                       inputMode="numeric"
-                      className={inputClass}
+                      maxLength={16}
+                      pattern="[0-9]{16}"
+                      className={getInputClass("nikpemilik", 1)}
                       value={draft?.nikpemilik ?? ""}
                       onChange={(e) => {
                         updateDraft({ nikpemilik: e.target.value, idktp: 0 });
@@ -2087,7 +2051,7 @@ export const FormMasterKendaraan = () => {
                     <label className={labelClass}>Pekerjaan</label>
                     <input
                       type="text"
-                      className={inputClass}
+                      className={getInputClass("pekerjaan", 1)}
                       value={draft?.pekerjaan ?? ""}
                       onChange={(e) =>
                         updateDraft({ pekerjaan: e.target.value })
@@ -2095,16 +2059,16 @@ export const FormMasterKendaraan = () => {
                     />
                   </div>
                   <div className="col-span-full">
-                    <label className={labelClass}>Alamat Pemilik</label>
+                    <label className={labelClass}>{getRequiredLabel("Alamat Pemilik")}</label>
                     <textarea
                       rows={2}
-                      className={inputClass}
+                      className={getInputClass("alamat", 1)}
                       value={draft?.alamat ?? ""}
                       onChange={(e) => updateDraft({ alamat: e.target.value })}
                     ></textarea>
                   </div>
                   <div>
-                    <label className={labelClass}>Wilayah (Kecamatan)</label>
+                    <label className={labelClass}>{getRequiredLabel("Wilayah (Kecamatan)")}</label>
                     <SearchableSelect
                       value={
                         typeof draft?.idkecamatan === "number" &&
@@ -2135,10 +2099,11 @@ export const FormMasterKendaraan = () => {
                             : null
                       }
                       loading={kecamatanLoading}
-                      inputClass={inputClass}
+                      inputClass={getInputClass("idkecamatan", 1)}
                       isDarkMode={isDarkMode}
                       onSelect={(nextId) => {
                         updateDraft({
+                          idkabkokta: kecamatanItems.find(item => item.idkecamatan === nextId)?.idkabkota ?? null,
                           idkecamatan: nextId,
                           idkelurahan: 0,
                           nmkelurahan: "",
@@ -2178,7 +2143,7 @@ export const FormMasterKendaraan = () => {
                     ) : null}
                   </div>
                   <div>
-                    <label className={labelClass}>Kelurahan/Desa</label>
+                    <label className={labelClass}>{getRequiredLabel("Kelurahan/Desa")}</label>
                     <SearchableSelect
                       value={
                         typeof draft?.idkelurahan === "number" &&
@@ -2209,7 +2174,7 @@ export const FormMasterKendaraan = () => {
                             : null
                       }
                       loading={kelurahanLoading}
-                      inputClass={inputClass}
+                      inputClass={getInputClass("idkelurahan", 1)}
                       isDarkMode={isDarkMode}
                       onSelect={(nextId) => {
                         updateDraft({ idkelurahan: nextId, idrw: 0, idrt: 0 });
@@ -2364,7 +2329,7 @@ export const FormMasterKendaraan = () => {
                   <div>
                     <label className={labelClass}>Telp</label>
                     <input
-                      type="text"
+                      type="number"
                       className={inputClass}
                       value={draft?.telepon ?? ""}
                       onChange={(e) => updateDraft({ telepon: e.target.value })}
@@ -2373,7 +2338,7 @@ export const FormMasterKendaraan = () => {
                   <div>
                     <label className={labelClass}>Fax</label>
                     <input
-                      type="text"
+                      type="number"
                       className={inputClass}
                       value={draft?.fax ?? ""}
                       onChange={(e) => updateDraft({ fax: e.target.value })}
@@ -2411,7 +2376,7 @@ export const FormMasterKendaraan = () => {
                     FORM DATA KENDARAAN
                   </h3>
                   <div>
-                    <label className={labelClass}>Jenis Kendaraan</label>
+                    <label className={labelClass}>{getRequiredLabel("Jenis Kendaraan")}</label>
                     <SearchableSelect
                       value={
                         typeof draft?.jnskendid === "string"
@@ -2438,7 +2403,7 @@ export const FormMasterKendaraan = () => {
                           : null
                       }
                       loading={jnskendaraanLoading}
-                      inputClass={inputClass}
+                      inputClass={getInputClass("jnskendid", 2)}
                       isDarkMode={isDarkMode}
                       onSelect={(nextId) =>
                         updateDraft({ jnskendid: String(nextId) })
@@ -2471,12 +2436,15 @@ export const FormMasterKendaraan = () => {
                     ) : null}
                   </div>
                   <div>
-                    <label className={labelClass}>Merk</label>
+                    <label className={labelClass}>{getRequiredLabel("Merk")}</label>
                     <SearchableSelect
                       value={
                         typeof draft?.idmerk === "number" && draft.idmerk !== 0
                           ? draft.idmerk
-                          : 0
+                          : typeof (draft as { idmerek?: unknown })?.idmerek === "number" &&
+                              (draft as { idmerek?: number }).idmerek !== 0
+                            ? ((draft as { idmerek?: number }).idmerek as number)
+                            : 0
                       }
                       emptyValue={0}
                       emptyLabel="Pilih Merk"
@@ -2499,10 +2467,13 @@ export const FormMasterKendaraan = () => {
                           : typeof draft?.idmerk === "number" &&
                               draft.idmerk !== 0
                             ? `Merk (${draft.idmerk})`
-                            : null
+                            : typeof (draft as { idmerek?: unknown })?.idmerek === "number" &&
+                                (draft as { idmerek?: number }).idmerek !== 0
+                              ? `Merk (${(draft as { idmerek?: number }).idmerek})`
+                              : null
                       }
                       loading={merkLoading}
-                      inputClass={inputClass}
+                      inputClass={getInputClass("idmerk", 2)}
                       isDarkMode={isDarkMode}
                       onSelect={(nextId) => {
                         const selected = nextId
@@ -2510,6 +2481,7 @@ export const FormMasterKendaraan = () => {
                           : undefined;
                         updateDraft({
                           idmerk: nextId,
+                          idmerek: nextId,
                           merk:
                             nextId === 0
                               ? ""
@@ -2543,19 +2515,19 @@ export const FormMasterKendaraan = () => {
                     ) : null}
                   </div>
                   <div>
-                    <label className={labelClass}>Tipe Kendaraan</label>
+                    <label className={labelClass}>{getRequiredLabel("Tipe Kendaraan")}</label>
                     <input
                       type="text"
-                      className={inputClass}
+                      className={getInputClass("tipe", 2)}
                       value={draft?.tipe ?? ""}
                       onChange={(e) => updateDraft({ tipe: e.target.value })}
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Nomor Rangka</label>
+                    <label className={labelClass}>{getRequiredLabel("Nomor Rangka")}</label>
                     <input
                       type="text"
-                      className={inputClass}
+                      className={getInputClass("norangka", 2)}
                       value={draft?.norangka ?? ""}
                       onChange={(e) =>
                         updateDraft({ norangka: e.target.value })
@@ -2563,28 +2535,28 @@ export const FormMasterKendaraan = () => {
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Nomor Mesin</label>
+                    <label className={labelClass}>{getRequiredLabel("Nomor Mesin")}</label>
                     <input
                       type="text"
-                      className={inputClass}
+                      className={getInputClass("nomesin", 2)}
                       value={draft?.nomesin ?? ""}
                       onChange={(e) => updateDraft({ nomesin: e.target.value })}
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Warna Kendaraan</label>
+                    <label className={labelClass}>{getRequiredLabel("Warna Kendaraan")}</label>
                     <input
                       type="text"
-                      className={inputClass}
+                      className={getInputClass("warna", 2)}
                       value={draft?.warna ?? ""}
                       onChange={(e) => updateDraft({ warna: e.target.value })}
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Kendaraan ke</label>
+                    <label className={labelClass}>{getRequiredLabel("Kendaraan Ke")}</label>
                     <input
                       type="number"
-                      className={inputClass}
+                      className={getInputClass("kendke", 2)}
                       value={
                         draft?.kendke !== undefined ? String(draft.kendke) : ""
                       }
@@ -2594,10 +2566,10 @@ export const FormMasterKendaraan = () => {
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Tahun Pembuatan</label>
+                    <label className={labelClass}>{getRequiredLabel("Tahun Pembuatan")}</label>
                     <input
                       type="text"
-                      className={inputClass}
+                      className={getInputClass("tahunbuat", 2)}
                       value={
                         draft?.tahunbuat !== undefined
                           ? String(draft.tahunbuat)
@@ -2637,7 +2609,7 @@ export const FormMasterKendaraan = () => {
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Asal kendaraan</label>
+                    <label className={labelClass}>{getRequiredLabel("Asal kendaraan")}</label>
                     <SearchableSelect
                       value={
                         typeof draft?.kdmilik === "string" ? draft.kdmilik : ""
@@ -2662,7 +2634,7 @@ export const FormMasterKendaraan = () => {
                           : null
                       }
                       loading={milikLoading}
-                      inputClass={inputClass}
+                      inputClass={getInputClass("kdmilik", 2)}
                       isDarkMode={isDarkMode}
                       onSelect={(nextId) =>
                         updateDraft({ kdmilik: String(nextId) })
@@ -2692,7 +2664,7 @@ export const FormMasterKendaraan = () => {
                     ) : null}
                   </div>
                   <div>
-                    <label className={labelClass}>Kepemilikan</label>
+                    <label className={labelClass}>{getRequiredLabel("Kepemilikan")}</label>
                     <SearchableSelect
                       value={
                         typeof draft?.kdguna === "string" ? draft.kdguna : ""
@@ -2716,7 +2688,7 @@ export const FormMasterKendaraan = () => {
                           : null
                       }
                       loading={gunaLoading}
-                      inputClass={inputClass}
+                      inputClass={getInputClass("kdguna", 2)}
                       isDarkMode={isDarkMode}
                       onSelect={(nextId) =>
                         updateDraft({ kdguna: String(nextId) })
@@ -2777,7 +2749,7 @@ export const FormMasterKendaraan = () => {
                     <label className={labelClass}>Nomor Daftar</label>
                     <input
                       type="text"
-                      className={inputClass}
+                      className={getInputClass("nodaftar", 3)}
                       value={draft?.nodaftar ?? ""}
                       onChange={(e) =>
                         updateDraft({ nodaftar: e.target.value })
@@ -2785,10 +2757,10 @@ export const FormMasterKendaraan = () => {
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Nomor BPKB</label>
+                    <label className={labelClass}>{getRequiredLabel("Nomor BPKB")}</label>
                     <input
                       type="text"
-                      className={inputClass}
+                      className={getInputClass("nobpkb", 3)}
                       value={draft?.nobpkb ?? ""}
                       onChange={(e) => updateDraft({ nobpkb: e.target.value })}
                     />
@@ -2797,7 +2769,7 @@ export const FormMasterKendaraan = () => {
                     <label className={labelClass}>Nomor Registrasi</label>
                     <input
                       type="text"
-                      className={inputClass}
+                      className={getInputClass("daftarstnk", 3)}
                       value={draft?.daftarstnk ?? ""}
                       onChange={(e) =>
                         updateDraft({ daftarstnk: e.target.value })
@@ -2833,7 +2805,7 @@ export const FormMasterKendaraan = () => {
                             : null
                       }
                       loading={modelLoading}
-                      inputClass={inputClass}
+                      inputClass={getInputClass("modelid", 3)}
                       isDarkMode={isDarkMode}
                       onSelect={(nextId) =>
                         updateDraft({ modelid: String(nextId) })
@@ -2866,7 +2838,7 @@ export const FormMasterKendaraan = () => {
                     <label className={labelClass}>Kode Lokasi</label>
                     <input
                       type="text"
-                      className={inputClass}
+                      className={getInputClass("kodelokasi", 3)}
                       value={draft?.kodelokasi ?? ""}
                       onChange={(e) =>
                         updateDraft({ kodelokasi: e.target.value })
@@ -2874,22 +2846,22 @@ export const FormMasterKendaraan = () => {
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Nomor STNK</label>
+                    <label className={labelClass}>{getRequiredLabel("Nomor STNK")}</label>
                     <input
                       type="text"
-                      className={inputClass}
+                      className={getInputClass("nostnkb", 3)}
                       value={draft?.nostnkb ?? ""}
                       onChange={(e) => updateDraft({ nostnkb: e.target.value })}
                     />
                   </div>
                   <div className="col-span-full">
                     <label className={labelClass}>
-                      Masa Berlaku STNK (Tanggal s.d.)
+                      {getRequiredLabel("Masa Berlaku STNK (Tanggal s.d.)")}
                     </label>
                     <div className="flex flex-col gap-2 md:flex-row md:items-center">
                       <input
                         type="date"
-                        className={inputClass}
+                        className={getInputClass("tglstnk", 3)}
                         style={{ colorScheme: isDarkMode ? "dark" : "light" }}
                         value={draft?.tglstnk ?? ""}
                         onChange={(e) =>
@@ -2901,7 +2873,7 @@ export const FormMasterKendaraan = () => {
                       </div>
                       <input
                         type="date"
-                        className={inputClass}
+                        className={getInputClass("sdstnk", 3)}
                         style={{ colorScheme: isDarkMode ? "dark" : "light" }}
                         value={draft?.sdstnk ?? ""}
                         disabled
@@ -2938,7 +2910,7 @@ export const FormMasterKendaraan = () => {
                 </button>
                 <button
                   onClick={handleNext}
-                  disabled={isSaving}
+                  disabled={isSaving || (migration && currentStep === 3)}
                   className={`px-10 py-2 rounded-md text-xs font-bold tracking-widest text-white shadow-lg transition ${
                     currentStep === 3
                       ? "bg-green-600 hover:bg-green-700"
@@ -2948,7 +2920,7 @@ export const FormMasterKendaraan = () => {
                   {isSaving
                     ? "MENYIMPAN..."
                     : currentStep === 3
-                      ? "SIMPAN"
+                      ? (migration ? "HANYA BACA" : "SIMPAN")
                       : "LANJUT"}
                 </button>
               </div>

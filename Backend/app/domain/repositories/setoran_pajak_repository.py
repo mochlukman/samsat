@@ -25,7 +25,7 @@ class SetoranPajakRepository(ABC):
     def get_list(
         self,
         tahun: Optional[int] = None,
-        idupt: Optional[int] = None,
+        idupt: int | tuple[int, ...] | None = None,
         nosts: Optional[str] = None,
         penyetor: Optional[str] = None,
         tglsts: Optional[str] = None,
@@ -57,7 +57,7 @@ class SetoranPajakRepository(ABC):
         pass
 
     @abstractmethod
-    def delete_sts(self, idsts: int) -> None:
+    def delete_sts(self, idsts: int, current_user: str) -> None:
         pass
 
     @abstractmethod
@@ -92,11 +92,11 @@ class SetoranPajakRepository(ABC):
         pass
 
     @abstractmethod
-    def get_bendahara_list(self, current_user: str) -> List[BendaharaDTO]:
+    def get_bendahara_list(self, unit: int | tuple[int, ...] | None) -> List[BendaharaDTO]:
         pass
 
     @abstractmethod
-    def get_pegawai_list(self, current_user: str) -> List[PegawaiDTO]:
+    def get_pegawai_list(self, unit: int | tuple[int, ...] | None) -> List[PegawaiDTO]:
         pass
 
     @abstractmethod
@@ -104,9 +104,7 @@ class SetoranPajakRepository(ABC):
         self,
         idsts: int,
         format: str,
-        user_signature_name: str,
-        user_signature_nip: str,
         is_add_an: bool,
-        user_signature_id: int,
+        user_signature_id: Optional[int],
     ) -> CetakDTO:
         pass

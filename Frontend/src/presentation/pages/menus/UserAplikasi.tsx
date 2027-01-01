@@ -1,3 +1,4 @@
+import { getStoredAccess, isAppUserSuperadmin } from '../../../shared/auth/access'
 import { Edit, Filter, Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router-dom'
@@ -85,6 +86,8 @@ const toUptLabel = (upt: MasterUptRead) => {
 export const UserAplikasi = () => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>()
   const navigate = useNavigate()
+  const group = getStoredAccess()?.kdgroup
+  const superadmin = isAppUserSuperadmin(group)
 
   const [sortConfig, setSortConfig] = useState<SortConfig>({
     key: 'userid',
@@ -125,7 +128,9 @@ export const UserAplikasi = () => {
               : null
 
       const [groupData, users] = await Promise.all([
-        appGroupUserApi.list(auth),
+        superadmin
+          ? appGroupUserApi.list(auth)
+          : appGroupUserApi.getById(auth, group ?? '').then((ownGroup) => [ownGroup]),
         appUserApi.list(
           auth,
           query && userSearchKey ? { search_key: userSearchKey, search_value: query, is_match: false } : undefined,
@@ -307,6 +312,7 @@ export const UserAplikasi = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(e) => setSearchField(e.target.value as typeof searchField)}
             className={`px-3 py-2 w-full sm:w-48 border rounded-md text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -324,6 +330,7 @@ export const UserAplikasi = () => {
             <input
               type="text"
               placeholder="Cari user..."
+            aria-label="Cari pengguna"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className={`pl-10 pr-4 py-2 w-full border rounded-md text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -341,13 +348,15 @@ export const UserAplikasi = () => {
           </button>
         </div>
 
-        <button
-          onClick={() => navigate('/manajemen-user/daftar-user/tambah')}
-          className="px-4 py-2 bg-blue-600 text-white rounded-md font-bold text-sm hover:bg-blue-700 transition-colors flex items-center gap-2 disabled:opacity-60"
-          disabled={loading}
-        >
-          <Plus size={16} /> Tambah User
-        </button>
+        {superadmin && (
+          <button
+            onClick={() => navigate('/manajemen-user/daftar-user/tambah')}
+            className="px-4 py-2 bg-blue-600 text-white rounded-md font-bold text-sm hover:bg-blue-700 transition-colors flex items-center gap-2 disabled:opacity-60"
+            disabled={loading}
+          >
+            <Plus size={16} /> Tambah User
+          </button>
+        )}
       </div>
 
       {error ? (
@@ -375,6 +384,7 @@ export const UserAplikasi = () => {
           <div className={`flex items-center gap-2 text-xs font-bold ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(e) => setItemsPerPage(Number(e.target.value))}
               className={`border rounded p-1 text-xs outline-none ${
@@ -467,7 +477,7 @@ export const UserAplikasi = () => {
                       </td>
                       <td className="px-6 py-4 text-right">
                         <div className="flex justify-end gap-2">
-                          <button
+                          {superadmin && <button
                             type="button"
                             className={`p-2 rounded-lg transition-all duration-200 group ${
                               isDarkMode ? 'text-amber-400 hover:bg-amber-400/10' : 'text-black-600 hover:bg-black-50'
@@ -477,18 +487,20 @@ export const UserAplikasi = () => {
                             disabled={loading}
                           >
                             <Edit size={16} />
-                          </button>
-                          <button
-                            type="button"
-                            className={`p-2 rounded-lg transition-all duration-200 group ${
-                              isDarkMode ? 'text-red-400 hover:bg-red-400/10' : 'text-red-600 hover:bg-red-50'
-                            }`}
-                            title="Hapus"
-                            onClick={() => setConfirmDelete(row)}
-                            disabled={loading}
-                          >
-                            <Trash2 size={16} />
-                          </button>
+                          </button>}
+                          {superadmin && (
+                            <button
+                              type="button"
+                              className={`p-2 rounded-lg transition-all duration-200 group ${
+                                isDarkMode ? 'text-red-400 hover:bg-red-400/10' : 'text-red-600 hover:bg-red-50'
+                              }`}
+                              title="Hapus"
+                              onClick={() => setConfirmDelete(row)}
+                              disabled={loading}
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -523,7 +535,7 @@ export const UserAplikasi = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             <button
               onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
@@ -532,7 +544,7 @@ export const UserAplikasi = () => {
                 isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { createElement, useMemo, useState } from 'react'
 import * as LucideIcons from 'lucide-react'
 
 type Props = {
+  id?: string
   value: string
   onChange: (value: string) => void
   isDarkMode: boolean
@@ -31,6 +32,7 @@ const getIconComponent = (name: string) =>
   (LucideIcons as unknown as Record<string, unknown>)[name] as IconComponent | undefined
 
 export const LucideIconPicker = ({
+  id,
   value,
   onChange,
   isDarkMode,
@@ -70,6 +72,7 @@ export const LucideIconPicker = ({
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <input
+            id={id}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             className={inputClass}
@@ -128,6 +131,7 @@ export const LucideIconPicker = ({
                   isDarkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-gray-50 border-gray-200'
                 }`}
                 placeholder="Cari icon (contoh: Home, File, Settings...)"
+                aria-label="Cari ikon"
                 disabled={disabled}
               />
             </div>

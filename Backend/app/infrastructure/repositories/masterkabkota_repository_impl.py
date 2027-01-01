@@ -1,6 +1,8 @@
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.infrastructure.repositories.master_checks import check_area_status
+from app.infrastructure.orm.models import MasterKecamatan
 from app.domain.entities.masterkabkota import MasterKabKota
 from app.domain.repositories.masterkabkota_repository import MasterKabKotaRepository
 from app.infrastructure.orm.models import MasterKabKota as MasterKabKotaModel
@@ -73,6 +75,8 @@ class MasterKabKotaRepositoryImpl(MasterKabKotaRepository):
         if not db_master_kabkota:
             return None
 
+        check_area_status(self.db, db_master_kabkota, master_kabkota.status, idkabkota, MasterKecamatan.idkabkota)
+
         for key, value in master_kabkota.__dict__.items():
             if key == "idkabkota":
                 continue
@@ -95,5 +99,12 @@ class MasterKabKotaRepositoryImpl(MasterKabKotaRepository):
         return (
             self.db.query(MasterKabKotaModel)
             .filter(MasterKabKotaModel.bpkbid == bpkbid)
+            .first()
+        )
+
+    def get_by_nmkabkota(self, nmkabkota: str):
+        return (
+            self.db.query(MasterKabKotaModel)
+            .filter(MasterKabKotaModel.nmkabkota.ilike(f"%{nmkabkota}"))
             .first()
         )

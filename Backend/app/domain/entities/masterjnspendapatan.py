@@ -13,6 +13,7 @@ class MasterJnsPendapatan:
     status: Optional[str] = None
     selfassessment: Optional[str] = None
     katid: Optional[str] = None
+    stberharga: Optional[str] = None
     created_at: Optional[datetime] = None
     created_by: Optional[str] = None
     updated_at: Optional[datetime] = None

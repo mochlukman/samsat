@@ -1,9 +1,10 @@
-import { Edit, Plus, Save } from 'lucide-react'
+import { Edit, Plus, Save, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { apiFetchJson, joinUrl } from '../../../Api/http'
 import { apiV1Url } from '../../../Api/api'
 import { SectionCard, SortableHeader } from '../../../shared/ui'
+import { ServiceDialog } from '../../../shared/ui/ServiceDialog'
 import type { SortConfig } from '../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
 
@@ -279,7 +280,7 @@ export const SetupKioskPage = () => {
 
     const parentItem = items.find((item) => toNumberOrNull(item.idkios) === formContext.parentId) ?? null
     const kodeSuffix = formState.kodeSuffix.trim()
-    const kodekiosk = `${formState.kodePrefix}${kodeSuffix}`.trim()
+    const kodekiosk = normalizeKodePrefix(`${formState.kodePrefix}${kodeSuffix}`)
     const payload = {
       kodekiosk,
       datakiosk: formState.datakiosk.trim(),
@@ -289,7 +290,9 @@ export const SetupKioskPage = () => {
     }
 
     if (!kodeSuffix || !payload.datakiosk) {
-      setSubmitError('Kode dan Data wajib diisi.')
+      setSubmitError(formContext.scope === 'detail'
+        ? 'Isi kode dan data detail.'
+        : 'Isi kode dan nama submenu.')
       return
     }
 
@@ -324,7 +327,10 @@ export const SetupKioskPage = () => {
       : null
   const formParentLabel = formContext ? toText(formParentItem?.datakiosk) : ''
   const formParentKode = normalizeKodePrefix(toText(formParentItem?.kodekiosk))
-  const formTitle = formContext?.target ? 'Sub Menu - Edit' : 'Sub Menu - Tambah'
+  const isDetail = formContext?.scope === 'detail'
+  const formTitle = `${formContext?.target ? 'Edit' : 'Tambah'} ${isDetail ? 'detail submenu' : 'submenu'}`
+  const fieldClass = 'w-full rounded-lg border px-3 py-2 text-sm bg-white dark:bg-slate-900'
+  const readOnlyClass = 'w-full rounded-lg border px-3 py-2 text-sm bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
 
   return (
     <div className="space-y-6">
@@ -542,6 +548,7 @@ export const SetupKioskPage = () => {
                 </span>
                 <div className="flex gap-2 items-center">
                   <select
+              aria-label="Jumlah baris per halaman"
                     value={itemsPerPage}
                     onChange={(event) => setItemsPerPage(Number(event.target.value))}
                     className={`border rounded p-1 text-xs focus:ring-1 focus:ring-blue-500 outline-none cursor-pointer ${
@@ -562,7 +569,7 @@ export const SetupKioskPage = () => {
                       isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
                     } disabled:opacity-50`}
                   >
-                    Prev
+              Sebelumnya
                   </button>
                   <span className={`text-xs font-semibold ${isDarkMode ? 'text-slate-300' : 'text-gray-600'}`}>
                     {currentSafePage}/{totalPages}
@@ -575,7 +582,7 @@ export const SetupKioskPage = () => {
                       isDarkMode ? 'border-slate-600 text-gray-400' : 'border-gray-300 text-gray-600'
                     } disabled:opacity-50`}
                   >
-                    Next
+              Berikutnya
                   </button>
                 </div>
               </div>
@@ -585,139 +592,111 @@ export const SetupKioskPage = () => {
       </SectionCard>
 
       {formContext ? (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div
-            className={`w-full max-w-5xl rounded-lg border shadow-xl overflow-hidden ${
-              isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-300'
-            }`}
-          >
-            <div
-              className={`px-5 py-2 border-b font-bold text-center ${
-                isDarkMode
-                  ? 'border-slate-700 text-white bg-slate-700'
-                  : 'border-[#91b4e8] text-[#12213d] bg-[#b8cff1]'
-              }`}
-            >
-              {formTitle}
+        <ServiceDialog title={formTitle} onClose={closeForm}>
+          <form onSubmit={handleSubmit} className="bg-white text-slate-900 dark:bg-slate-800 dark:text-white">
+            <div className="brand-band flex items-center justify-between gap-3 py-3 pl-5 pr-3 sm:pl-6">
+              <h2 className="text-lg font-bold">{formTitle}</h2>
+              <button
+                type="button"
+                aria-label="Tutup formulir"
+                onClick={closeForm}
+                className="grid place-items-center rounded-lg hover:bg-white/15 [--focus:white]"
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
             </div>
-            <form onSubmit={handleSubmit}>
-              <div className={`border-b ${isDarkMode ? 'border-slate-700' : 'border-gray-300'}`}>
-                <div className={`grid grid-cols-[120px_1fr] ${isDarkMode ? 'border-slate-700' : 'border-gray-300'} border-b`}>
-                  <label
-                    className={`px-3 py-2 text-xs ${
-                      isDarkMode ? 'bg-slate-700 text-slate-100' : 'bg-gray-100 text-gray-700'
-                    }`}
-                  >
-                    Kode
-                  </label>
-                  <div className="px-3 py-2">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={formParentKode || formState.kodePrefix}
-                        readOnly
-                        className={`w-28 px-2 py-1 rounded border text-sm ${
-                          isDarkMode
-                            ? 'bg-slate-700 border-slate-500 text-slate-200'
-                            : 'bg-gray-100 border-gray-300 text-gray-700'
-                        }`}
-                      />
-                      <input
-                        type="text"
-                        value={formState.kodeSuffix}
-                        onChange={(event) =>
-                          setFormState((prev) => ({ ...prev, kodeSuffix: event.target.value }))
-                        }
-                        className={`w-28 px-2 py-1 rounded border text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
-                          isDarkMode
-                            ? 'bg-slate-700 border-slate-500 text-white'
-                            : 'bg-white border-gray-300 text-gray-800'
-                        }`}
-                        placeholder="01."
-                      />
-                    </div>
-                  </div>
-                </div>
 
-                <div className={`grid grid-cols-[120px_1fr] ${isDarkMode ? 'border-slate-700' : 'border-gray-300'} border-b`}>
-                  <label
-                    className={`px-3 py-2 text-xs ${
-                      isDarkMode ? 'bg-slate-700 text-slate-100' : 'bg-gray-100 text-gray-700'
-                    }`}
-                  >
-                    Menu Induk
-                  </label>
-                  <div className="px-3 py-2">
-                    <input
-                      type="text"
-                      value={formParentLabel}
-                      disabled
-                      className={`w-full max-w-md px-2 py-1 rounded border text-sm ${
-                        isDarkMode
-                          ? 'bg-slate-700 border-slate-500 text-slate-200'
-                          : 'bg-gray-100 border-gray-300 text-gray-700'
-                      }`}
-                    />
-                  </div>
-                </div>
-
-                <div className={`grid grid-cols-[120px_1fr] ${isDarkMode ? 'border-slate-700' : 'border-gray-300'} border-b`}>
-                  <label
-                    className={`px-3 py-2 text-xs ${
-                      isDarkMode ? 'bg-slate-700 text-slate-100' : 'bg-gray-100 text-gray-700'
-                    }`}
-                  >
-                    Data
-                  </label>
-                  <div className="px-3 py-2">
-                    <textarea
-                      value={formState.datakiosk}
-                      onChange={(event) =>
-                        setFormState((prev) => ({ ...prev, datakiosk: event.target.value }))
-                      }
-                      rows={3}
-                      className={`w-full px-2 py-1 rounded border text-sm outline-none focus:ring-2 focus:ring-blue-500 resize-y ${
-                        isDarkMode
-                          ? 'bg-slate-700 border-slate-500 text-white'
-                          : 'bg-white border-gray-300 text-gray-800'
-                      }`}
-                      placeholder="Masukkan data sub menu"
-                    />
-                  </div>
-                </div>
-
+            <div className="space-y-5 p-5 sm:p-6">
+              <div>
+                <label htmlFor="kiosk-parent" className="mb-2 block text-sm font-semibold">
+                  Menu induk
+                </label>
+                <input
+                  id="kiosk-parent"
+                  type="text"
+                  value={formParentLabel}
+                  readOnly
+                  className={readOnlyClass}
+                />
               </div>
 
-              {submitError ? (
-                <div className="px-4 pt-3 text-sm text-red-500 font-semibold">{submitError}</div>
-              ) : null}
-
-              <div className={`flex justify-between items-center px-4 py-3 border-t ${isDarkMode ? 'border-slate-700' : 'border-gray-300'}`}>
-                <div />
-                <div className="flex gap-2">
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="px-5 py-1.5 bg-blue-600 text-white rounded-md font-bold text-xs hover:bg-blue-700 transition-colors flex items-center gap-2 disabled:opacity-70"
-                  >
-                    <Save size={15} /> {isSubmitting ? 'Menyimpan...' : 'Simpan Data'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={closeForm}
-                    className={`px-5 py-1.5 rounded-md font-bold text-xs border ${
-                      isDarkMode
-                        ? 'text-slate-200 border-slate-600 hover:bg-slate-700'
-                        : 'text-gray-700 border-gray-400 hover:bg-gray-100'
-                    }`}
-                  >
-                    Keluar
-                  </button>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="kiosk-prefix" className="mb-2 block text-sm font-semibold">
+                    Kode induk
+                  </label>
+                  <input
+                    id="kiosk-prefix"
+                    type="text"
+                    value={formParentKode || formState.kodePrefix}
+                    readOnly
+                    className={readOnlyClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="kiosk-suffix" className="mb-2 block text-sm font-semibold">
+                    {isDetail ? 'Kode detail' : 'Kode submenu'}
+                  </label>
+                  <input
+                    id="kiosk-suffix"
+                    type="text"
+                    autoFocus
+                    aria-required="true"
+                    required maxLength={3} pattern="[0-9]{2}[.]?" title="Masukkan dua angka, contoh 01."
+                    value={formState.kodeSuffix}
+                    onChange={(event) =>
+                      setFormState((prev) => ({ ...prev, kodeSuffix: event.target.value }))
+                    }
+                    className={fieldClass}
+                    placeholder="01."
+                  />
                 </div>
               </div>
-            </form>
-          </div>
-        </div>
+
+              <div>
+                <label htmlFor="kiosk-data" className="mb-2 block text-sm font-semibold">
+                  {isDetail ? 'Data detail' : 'Nama submenu'}
+                </label>
+                <textarea
+                  id="kiosk-data"
+                  aria-required="true"
+                  required maxLength={200}
+                  value={formState.datakiosk}
+                  onChange={(event) =>
+                    setFormState((prev) => ({ ...prev, datakiosk: event.target.value }))
+                  }
+                  rows={3}
+                  className={`${fieldClass} block resize-y`}
+                  placeholder={isDetail ? 'Masukkan data detail' : 'Masukkan nama submenu'}
+                />
+              </div>
+
+              {submitError && (
+                <p role="alert" className="break-words text-sm font-semibold text-rose-700 dark:text-rose-300">
+                  {submitError}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-3 border-t border-slate-200 px-5 py-4 dark:border-slate-700 sm:px-6">
+              <button
+                type="button"
+                onClick={closeForm}
+                className="rounded-lg border border-slate-300 px-4 text-sm font-semibold hover:bg-slate-100 dark:border-slate-500 dark:hover:bg-slate-700"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800"
+              >
+                <Save size={16} aria-hidden="true" />
+                {isSubmitting ? 'Menyimpan...' : 'Simpan'}
+              </button>
+            </div>
+          </form>
+        </ServiceDialog>
       ) : null}
     </div>
   )

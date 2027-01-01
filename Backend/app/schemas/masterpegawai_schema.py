@@ -1,20 +1,24 @@
 from datetime import datetime
-from typing import Optional
+from typing import Annotated, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
+
+NipValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{18}$"),
+]
 
 
 class MasterPegawaiCreate(BaseModel):
     idktp: Optional[int] = None
-    nip: str
+    nip: NipValue
     nik: Optional[str] = None
-    nama: str
+    nama: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)]
     idupt: int
     status: str
-    jabatan: Optional[str] = None
-    pangkat: Optional[str] = None
+    jabatan: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
+    pangkat: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     golongan: Optional[str] = None
-    uid: Optional[str] = None
+    uid: Annotated[str, StringConstraints(strip_whitespace=True, max_length=15)] | None = None
     telepon: Optional[str] = None
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
@@ -22,15 +26,15 @@ class MasterPegawaiCreate(BaseModel):
 
 class MasterPegawaiUpdate(BaseModel):
     idktp: Optional[int] = None
-    nip: Optional[str] = None
+    nip: NipValue | None = None
     nik: Optional[str] = None
-    nama: Optional[str] = None
+    nama: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     idupt: Optional[int] = None
     status: Optional[str] = None
-    jabatan: Optional[str] = None
-    pangkat: Optional[str] = None
+    jabatan: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
+    pangkat: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     golongan: Optional[str] = None
-    uid: Optional[str] = None
+    uid: Annotated[str, StringConstraints(strip_whitespace=True, max_length=15)] | None = None
     telepon: Optional[str] = None
     updated_by: Optional[str] = None
 
@@ -55,3 +59,8 @@ class MasterPegawaiResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class MasterPegawaiPaginatedResponse(BaseModel):
+    total: int
+    items: list[MasterPegawaiResponse]

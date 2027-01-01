@@ -1,7 +1,8 @@
 import { useInfoPemdaValue } from '../hooks/useInfoPemdaValue'
+import { REGION_NAME } from '../config/env'
 
 export const Hero = () => {
-  const pemdaName = useInfoPemdaValue('nama_pemda', 'Provinsi Maluku Utara')
+  const pemdaName = useInfoPemdaValue('nama_pemda', `Provinsi ${REGION_NAME}`)
 
   return (
     <section className="hero">
@@ -13,7 +14,7 @@ export const Hero = () => {
           {pemdaName}
         </h1>
         <p className="hero__description">
-          Layanan mandiri Maluku Utara untuk pengecekan dan pembayaran pajak
+          Layanan mandiri {REGION_NAME} untuk pengecekan dan pembayaran pajak
           tahunan secara online.
         </p>
         <div className="hero__actions">

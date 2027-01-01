@@ -1,3 +1,4 @@
+import { vehicleAllowed } from "../../../shared/auth/vehicle";
 import { Calendar, Edit, Filter, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -197,7 +198,7 @@ export const KendaraanBlokirPage = () => {
 
   // Added state for group permissions
   const [groupPerm, setGroupPerm] = useState<AppGroupUserRead | null>(null);
-  const canEdit = groupPerm?.stupdate === "Y";
+  const canEdit = vehicleAllowed("editBlock") && groupPerm?.stupdate === "Y";
 
   const ordering = timeOrder === "oldest" ? "idwp" : "-idwp";
 
@@ -440,6 +441,7 @@ export const KendaraanBlokirPage = () => {
         }
 
         const result = await masterWpApi.list(params, {
+          forBlock: true,
           auth: authPayload,
           signal: controller.signal,
         });
@@ -681,6 +683,7 @@ export const KendaraanBlokirPage = () => {
         Blokir
       </label>
       <select
+            aria-label="Cakupan blokir"
         value={blokirScope}
         onChange={(event) => {
           setBlokirScope(event.target.value as BlokirScope);
@@ -711,6 +714,7 @@ export const KendaraanBlokirPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => {
               const nextField = event.target.value;
@@ -772,6 +776,7 @@ export const KendaraanBlokirPage = () => {
             />
           </div>
           <button
+            aria-label="Filter"
             className={`p-2 border rounded-md ${
               isDarkMode ? "border-slate-600" : "border-gray-300"
             }`}
@@ -810,6 +815,7 @@ export const KendaraanBlokirPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value));
@@ -973,7 +979,7 @@ export const KendaraanBlokirPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -1004,7 +1010,7 @@ export const KendaraanBlokirPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

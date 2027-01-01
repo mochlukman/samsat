@@ -850,6 +850,8 @@ CREATE TABLE public.masterhistory (
     status character(1),
     statint character(1),
     histid character varying(3) NOT NULL,
+    userupdhist character varying(50),
+    dateupdhist timestamp without time zone,
     created_at timestamptz NOT NULL DEFAULT now(),
     created_by character varying(50),
     updated_at timestamptz NOT NULL DEFAULT now(),
@@ -3450,14 +3452,6 @@ ALTER TABLE public.transhistpendataan
 ALTER TABLE public.transhistpendataandet
     ADD CONSTRAINT transhistpendataandet_idhistpendataan_fkey FOREIGN KEY (idhistpendataan)
         REFERENCES public.transhistpendataan (idhistpendataan);
-
-ALTER TABLE public.transhistpendataandet
-    ADD CONSTRAINT transhistpendataandet_idpenetapan_fkey FOREIGN KEY (idpenetapan)
-        REFERENCES public.transpenetapan (idpenetapan);
-
-ALTER TABLE public.transhistpenetapan
-    ADD CONSTRAINT transhistpenetapan_idkohir_fkey FOREIGN KEY (idkohir)
-        REFERENCES public.transdatakohir (idkohir);
 
 ALTER TABLE public.transhistpenetapan
     ADD CONSTRAINT transhistpenetapan_idwpdata_fkey FOREIGN KEY (idwpdata)

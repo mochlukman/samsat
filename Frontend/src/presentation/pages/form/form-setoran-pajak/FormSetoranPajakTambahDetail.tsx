@@ -10,7 +10,6 @@ import {
   type BulkDetailItem,
   type SaveDetailsPayload,
 } from "../../../../Api/setoranpajak";
-import { masterRekdApi, type MasterRekdRead } from "../../../../Api/masterrekd";
 import { getErrorMessage } from "../../../../shared/helpers";
 import { AppDialog, SavingOverlay, SectionCard } from "../../../../shared/ui";
 import type { MainLayoutOutletContext } from "../../../layouts/MainLayout";
@@ -30,6 +29,7 @@ interface SelectedItemState extends BulkDetailItem {
 }
 
 const makeRowKey = (item: any, index: number) => {
+  if (item.payment_key) return item.payment_key;
   // Backend mengizinkan idbayar duplikat, jadi key harus unik per baris.
   // Pakai fingerprint + index sebagai tie-breaker agar React key tidak bentrok.
   const idbayar = Number(item?.idbayar || 0);
@@ -74,7 +74,6 @@ export const FormSetoranPajakTambahDetail = () => {
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [detailData, setDetailData] = useState<any>(null);
   const [availablePayments, setAvailablePayments] = useState<any[]>([]);
-  const [masterRekd, setMasterRekd] = useState<MasterRekdRead[]>([]);
   const [selectedItems, setSelectedItems] = useState<SelectedItemState[]>([]);
   const [tglBayar, setTglBayar] = useState<string>("");
 
@@ -91,41 +90,40 @@ export const FormSetoranPajakTambahDetail = () => {
     [isDarkMode],
   );
 
-  // 1. Load Initial Data (Header, Payments, & Master Rekening)
   useEffect(() => {
     const auth = getStoredAuth();
     if (!auth || !idsts) return;
 
+    let active = true;
     const loadAllData = async () => {
       setFetchingData(true);
       setError(null);
       try {
         const idstsNum = Number(idsts);
-        const [detailRes, paymentsRes, masterRes] = await Promise.all([
+        const [detailRes, paymentsRes] = await Promise.all([
           getSetoranDetail(idstsNum),
           getAvailablePayments(idstsNum, tglBayar),
-          masterRekdApi.list(auth),
         ]);
 
+        if (!active) return;
+        if (!detailRes.can_add_detail) {
+          navigate("/setoran/setoran-pajak", { replace: true });
+          return;
+        }
         setDetailData(detailRes);
-        setMasterRekd(masterRes);
         setAvailablePayments(unwrapAvailablePaymentsList(paymentsRes));
       } catch (err) {
-        console.error("Load Error:", err);
-        setError("Gagal memuat data pendukung sistem.");
+        if (!active) return;
+        setAvailablePayments([]);
+        setError(getErrorMessage(err));
       } finally {
-        setFetchingData(false);
+        if (active) setFetchingData(false);
       }
     };
 
     void loadAllData();
-  }, [idsts, tglBayar]);
-
-  // Helper untuk mencari ID Master Rekening berdasarkan Kode Rekening
-  const findIdRekd = (kdrek: string): number => {
-    const match = masterRekd.find((m) => m.kdrek === kdrek);
-    return match ? match.idrekd : 0;
-  };
+    return () => { active = false; };
+  }, [idsts, tglBayar, navigate]);
 
   const closeDialog = () => setDialog(null);
   const showError = (title: string, message: string) =>
@@ -145,9 +143,9 @@ export const FormSetoranPajakTambahDetail = () => {
       setSelectedItems(selectedItems.filter((i) => i.uniqueKey !== uniqueKey));
     } else {
       const newItem: SelectedItemState = {
-        idjnsd: findIdRekd(item.kdrek) || Number(item.idjnsd || 0),
-        nilaists: Number(item.jumlah || 0),
-        idbayar: Number(item.idbayar || 0),
+        idjnsd: Number(item.idjnsd || 0),
+        nilaists: item.jumlah,
+        idbayar: item.idbayar ?? null,
         nokohir: String(item.nokohir || ""),
         tipe: String(item.jenis_tarif || ""),
         uniqueKey: uniqueKey,
@@ -173,9 +171,9 @@ export const FormSetoranPajakTambahDetail = () => {
     }
 
     const mapped: SelectedItemState[] = paymentRows.map(({ item, rowKey }) => ({
-      idjnsd: findIdRekd(item.kdrek) || Number(item.idjnsd || 0),
-      nilaists: Number(item.jumlah || 0),
-      idbayar: Number(item.idbayar || 0),
+      idjnsd: Number(item.idjnsd || 0),
+      nilaists: item.jumlah,
+      idbayar: item.idbayar ?? null,
       nokohir: String(item.nokohir || ""),
       tipe: String(item.jenis_tarif || ""),
       uniqueKey: rowKey,
@@ -216,7 +214,7 @@ export const FormSetoranPajakTambahDetail = () => {
         title: "Berhasil",
         message: "Detail setoran pajak berhasil disimpan.",
         variant: "success",
-        onConfirm: () => navigate(`/detail-setoran-pajak/${idsts}`, { replace: true }),
+        onConfirm: () => navigate(`/setoran/setoran-pajak/detail-setoran-pajak/${idsts}`, { replace: true }),
       });
     } catch (e) {
       showError("Gagal Simpan", getErrorMessage(e, "Terjadi kesalahan saat menyimpan ke server."));
@@ -272,6 +270,7 @@ export const FormSetoranPajakTambahDetail = () => {
             <div className="flex items-center gap-2">
               <input
                 type="date"
+                max={detailData.tglsts}
                 value={tglBayar}
                 onChange={(e) => setTglBayar(e.target.value)}
                 className={`${inputClass} h-7 px-2 py-1 w-[150px]`}
@@ -390,10 +389,10 @@ export const FormSetoranPajakTambahDetail = () => {
       <SavingOverlay open={loading || fetchingData} isDarkMode={isDarkMode} label={loading ? "Menyimpan..." : "Memuat..."} />
 
       <div className={`p-4 rounded-lg border flex justify-between items-center ${isDarkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-white border-gray-200"}`}>
-        <h1 className="text-lg font-bold">Tambah Detail Setoran</h1>
+        <h2 className="text-lg font-bold">Tambah Detail Setoran</h2>
         <div className="flex gap-2">
           <button onClick={() => navigate(-1)} className="px-4 py-2 text-xs font-bold border rounded-md">Kembali</button>
-          <button onClick={doSubmit} className="px-4 py-2 text-xs font-bold bg-blue-600 text-white rounded-md flex items-center gap-2">
+          <button disabled={loading || fetchingData || !!error || !detailData?.can_add_detail} onClick={doSubmit} className="px-4 py-2 text-xs font-bold bg-blue-600 text-white rounded-md flex items-center gap-2">
             <Save size={14} /> Simpan Terpilih ({selectedItems.length})
           </button>
         </div>

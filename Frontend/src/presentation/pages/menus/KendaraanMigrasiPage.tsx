@@ -1,5 +1,3 @@
-import { ApiContractDummyPage } from './ApiContractDummyPage'
+import { FormMasterKendaraan } from '../form/form-master-kendaraan/FormMasterKendaraan'
 
-export const KendaraanMigrasiPage = () => {
-  return <ApiContractDummyPage title="Migrasi Data" menuId="kendaraan-migrasi" />
-}
+export const KendaraanMigrasiPage = () => <FormMasterKendaraan migration />

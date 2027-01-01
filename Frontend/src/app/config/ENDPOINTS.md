@@ -41,9 +41,9 @@ informasi ini sebagai kontrak awal antara frontend dan backend.
 | `transaksi-penetapan` | Penetapan | GET | `/api/transaksi/penetapan` | Penetapan pajak dan SKP. |
 | `transaksi-ketetapan` | Ketetapan | GET | `/api/transaksi/ketetapan` | Data ketetapan pajak. |
 | `transaksi-pembayaran` | Pembayaran | GET | `/api/transaksi/pembayaran` | Status pembayaran pajak kendaraan. |
-| `transaksi-penagihan` | Penagihan | GET | `/api/transaksi/penagihan` | Penagihan tunggakan pajak. |
+| `transaksi-penagihan` | Penagihan | GET | `/api/v1/transaksi-penagihan/` | Penagihan tunggakan pajak. |
 | `transaksi-hitung` | Hitung Tarif | GET | `/api/transaksi/hitung` | Perhitungan tarif pajak kendaraan. |
-| `transaksi-pengajuan` | Pengajuan | GET | `/api/transaksi/pengajuan` | Pengajuan layanan transaksi. |
+| `transaksi-pengajuan` | Pengajuan | GET | `/api/v1/pengajuan/` | Pengajuan kendaraan luar wilayah ke Pendataan. |
 | `transaksi-surat-tagihan` | Surat Tagihan | GET | `/api/transaksi/surat-tagihan` | Surat tagihan pajak kendaraan. |
 | `transaksi-rekap` | Rekap Penerimaan | GET | `/api/transaksi/rekap` | Rekapitulasi penerimaan transaksi. |
 | `transaksi-hapus` | Hapus NTPD | GET | `/api/transaksi/hapus` | Penghapusan data NTPD. |

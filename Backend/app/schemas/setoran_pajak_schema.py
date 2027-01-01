@@ -1,8 +1,10 @@
 from datetime import date
 from decimal import Decimal
-from typing import Generic, List, Optional, TypeVar
+from typing import Annotated, Generic, List, Optional, TypeVar
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
+
+Description = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 T = TypeVar("T")
 
@@ -34,14 +36,14 @@ class SetoranPajakListItemDTO(BaseModel):
 
 class SetoranPajakCreateRequest(BaseModel):
     tglsts: date
-    keterangan: str
+    keterangan: Description
     idupt: int
     idbend: int
 
 
 class SetoranPajakUpdateRequest(BaseModel):
     tglsts: Optional[date] = None
-    keterangan: Optional[str] = None
+    keterangan: Optional[Description] = None
     idupt: Optional[int] = None
     idbend: Optional[int] = None
 
@@ -69,6 +71,8 @@ class SetoranPajakUpdateResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 class StsDetailItemDTO(BaseModel):
+    nokohir: Optional[str] = None
+    urutmp: Optional[str] = None
     idstsdet: Optional[int]
     skp: Optional[str] = None
     noseri: Optional[str] = None
@@ -81,12 +85,15 @@ class StsDetailItemDTO(BaseModel):
 
 
 class StsRekapItemDTO(BaseModel):
+    idstsdet: Optional[int] = None
+    penyetor: Optional[str] = None
     kdrek: Optional[str] = None
     jenis_pajak: Optional[str] = None
     jumlah: Optional[Decimal] = Decimal("0")
 
 
 class SetoranPajakDetailDTO(BaseModel):
+    idupt: Optional[int] = None
     idsts: int
     nosts: Optional[str] = None
     tglsts: Optional[date] = None
@@ -104,6 +111,7 @@ class SetoranPajakDetailDTO(BaseModel):
 # ---------------------------------------------------------------------------
 
 class AvailablePaymentDTO(BaseModel):
+    payment_key: Optional[str] = None
     idbayar: Optional[int] = None
     noseri: Optional[str] = None
     skp: Optional[str] = None
@@ -124,15 +132,15 @@ class AvailablePaymentDTO(BaseModel):
 # ---------------------------------------------------------------------------
 
 class SaveDetailItem(BaseModel):
-    idjnsd: int
-    nilaists: Decimal
+    idjnsd: int = Field(gt=0)
+    nilaists: Decimal = Field(ge=0)
     idbayar: Optional[int] = None
     nokohir: str
     tipe: str
 
 
 class SaveDetailRequest(BaseModel):
-    items: List[SaveDetailItem]
+    items: List[SaveDetailItem] = Field(min_length=1)
 
 
 class SaveDetailResponse(BaseModel):
@@ -156,6 +164,7 @@ class UpdateDetailRequest(BaseModel):
 
 class BendaharaDTO(BaseModel):
     idbend: int
+    idupt: Optional[int] = None
     nama: Optional[str] = None
     jabatan: Optional[str] = None
 
@@ -165,6 +174,7 @@ class BendaharaDTO(BaseModel):
 # ---------------------------------------------------------------------------
 
 class PegawaiDTO(BaseModel):
+    idpegawai: int
     nama: Optional[str] = None
     nip: Optional[str] = None
 
@@ -175,7 +185,7 @@ class PegawaiDTO(BaseModel):
 
 class CetakDTO(BaseModel):
     nosts: Optional[str] = None
-    header: str = "PEMERINTAH PROVINSI MALUKU UTARA"
+    header: str = "PEMERINTAH DAERAH"
     total_nominal: Optional[Decimal] = Decimal("0")
     terbilang: Optional[str] = None
     tglsetor: Optional[date] = None

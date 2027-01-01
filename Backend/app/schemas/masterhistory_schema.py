@@ -77,6 +77,8 @@ class MasterHistoryCreate(BaseModel):
     statint: Optional[str] = None
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
+    userupdhist: str
+    dateupdhist: date | datetime
 
 
 class MasterHistoryUpdate(BaseModel):
@@ -158,7 +160,8 @@ class MasterHistoryResponse(BaseModel):
     idwp: int
     objekbadanno: str
     namabadan: str
-    insidentil: str
+    # Imported historical snapshots may not have an insidentil value.
+    insidentil: Optional[str]
     nopollama: Optional[str]
     kdplat: str
     kdhist: str
@@ -229,6 +232,8 @@ class MasterHistoryResponse(BaseModel):
     created_by: Optional[str]
     updated_at: datetime
     updated_by: Optional[str]
+    userupdhist: Optional[str] = None
+    dateupdhist: Optional[datetime] = None
 
     class Config:
         from_attributes = True

@@ -35,3 +35,7 @@ class MasterMerkRepository(ABC):
     @abstractmethod
     def delete(self, idmerk: int) -> bool:
         pass
+
+    @abstractmethod
+    def get_by_nmmerk(self, nmmerk: str) -> Optional[MasterMerk]:
+        pass

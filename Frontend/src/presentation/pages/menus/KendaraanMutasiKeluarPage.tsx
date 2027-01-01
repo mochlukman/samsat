@@ -1,3 +1,4 @@
+import { vehicleAllowed } from "../../../shared/auth/vehicle";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Edit, Search } from "lucide-react";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
@@ -9,7 +10,7 @@ import type { MasterWp } from "../../../Api/masterwp";
 import { jnsKendaraanApi } from "../../../Api/jnskendaraan";
 import {
   getStoredAccess,
-  normalizeGroupCode,
+  isPoliceRole,
 } from "../../../shared/auth/access";
 
 export const KendaraanMutasiKeluarPage = () => {
@@ -21,21 +22,15 @@ export const KendaraanMutasiKeluarPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [flashMessage, setFlashMessage] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(20);
-  const [totalCount, setTotalCount] = useState<number | null>(null);
+  const [searched, setSearched] = useState(false);
   const [jnsKendaraanById, setJnsKendaraanById] = useState<
     Record<string, string>
   >({});
 
   const access = getStoredAccess();
-  const groupCode = normalizeGroupCode(access?.kdgroup);
-  const isPoliceGroup = groupCode.includes("POLISI") || groupCode === "POLISI";
+  const isPoliceGroup = isPoliceRole(access?.kdgroup);
 
-  const canSearch = useMemo(
-    () => objekBadanNo.trim().length > 0,
-    [objekBadanNo],
-  );
+  const canSearch = /[a-z0-9]/i.test(objekBadanNo) && !isLoading;
 
   const normalizeError = (error: unknown) => {
     if (typeof error === "object" && error !== null) {
@@ -51,51 +46,20 @@ export const KendaraanMutasiKeluarPage = () => {
     return "Terjadi kesalahan saat mengambil data.";
   };
 
-  const runSearch = useCallback(
-    async (override?: string) => {
-      const value = (override ?? objekBadanNo).trim();
-      if (!value && !isPoliceGroup) {
-        setItems([]);
-        setErrorMessage(null);
-        return;
-      }
-
-      setIsLoading(true);
-      setErrorMessage(null);
-      try {
-        if (isPoliceGroup) {
-          const result = await masterWpApi.list({
-            objekbadanno: value || undefined,
-            is_match: false,
-            is_local: false,
-            is_mutasi_keluar: true,
-            is_mutasi_masuk: false,
-            page: currentPage,
-            limit: itemsPerPage,
-          });
-          setItems(result.items ?? []);
-          setTotalCount(typeof result.count === "number" ? result.count : null);
-        } else {
-          const result = await masterWpApi.mutasiKeluar({
-            objekbadanno: value,
-          });
-          setItems(result.items ?? []);
-        }
-      } catch (error) {
-        setItems([]);
-        setErrorMessage(normalizeError(error));
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [currentPage, isPoliceGroup, itemsPerPage, objekBadanNo],
-  );
-
-  useEffect(() => {
-    if (!isPoliceGroup) return;
-    void runSearch(objekBadanNo);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPoliceGroup, currentPage]);
+  const runSearch = useCallback(async (nopol: string) => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      const result = await masterWpApi.mutasiKeluar({ objekbadanno: nopol.trim() });
+      setItems(result.items);
+    } catch (error) {
+      setItems([]);
+      setErrorMessage(normalizeError(error));
+    } finally {
+      setSearched(true);
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const state = location.state as unknown as {
@@ -202,33 +166,6 @@ export const KendaraanMutasiKeluarPage = () => {
     [isPoliceGroup],
   );
 
-  const totalPages = useMemo(() => {
-    if (!isPoliceGroup) return 1;
-    if (typeof totalCount !== "number" || !Number.isFinite(totalCount))
-      return 1;
-    return Math.max(1, Math.ceil(totalCount / itemsPerPage));
-  }, [isPoliceGroup, itemsPerPage, totalCount]);
-
-  const visiblePages = useMemo(() => {
-    const maxVisible = 5;
-    const total = totalPages;
-    if (total <= maxVisible)
-      return Array.from({ length: total }, (_, i) => i + 1);
-
-    let start = Math.max(1, currentPage - Math.floor(maxVisible / 2));
-    let end = start + maxVisible - 1;
-    if (end > total) {
-      end = total;
-      start = Math.max(1, end - maxVisible + 1);
-    }
-    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
-  }, [currentPage, totalPages]);
-
-  const indexOfFirstItem = useMemo(
-    () => (currentPage - 1) * itemsPerPage,
-    [currentPage, itemsPerPage],
-  );
-
   const resolveJenisKendaraan = (item: MasterWp): string => {
     const id =
       (typeof item.jnskendid === "string" ? item.jnskendid.trim() : "") ||
@@ -247,35 +184,7 @@ export const KendaraanMutasiKeluarPage = () => {
     <div className="p-4">
       <SectionCard
         title="Mutasi Keluar"
-        subtitle="Pencarian default berdasarkan Nomor Polisi (objekbadanno)."
-        action={
-          isPoliceGroup ? (
-            <div
-              className={`flex items-center gap-2 text-xs font-bold ${
-                isDarkMode ? "text-gray-400" : "text-gray-500"
-              }`}
-            >
-              <span>Tampilkan</span>
-              <select
-                value={itemsPerPage}
-                onChange={(event) => {
-                  setItemsPerPage(Number(event.target.value));
-                  setCurrentPage(1);
-                }}
-                className={`border rounded p-1 text-xs focus:ring-1 focus:ring-blue-500 outline-none cursor-pointer ${
-                  isDarkMode
-                    ? "bg-slate-700 border-slate-600 text-white"
-                    : "bg-white border-gray-300 text-gray-700"
-                }`}
-              >
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-                <option value={20}>20</option>
-              </select>
-              <span>entri</span>
-            </div>
-          ) : null
-        }
+        subtitle="Masukkan nomor polisi lengkap atau sebagian untuk melihat hingga 10 kendaraan."
         isDarkMode={isDarkMode}
       >
         <div className="flex flex-col gap-3">
@@ -287,20 +196,18 @@ export const KendaraanMutasiKeluarPage = () => {
               />
               <input
                 type="text"
-                placeholder={
-                  isPoliceGroup
-                    ? "Filter Nomor Polisi (opsional)"
-                    : "Cari Nomor Polisi (contoh: DG999SB)"
-                }
+                placeholder="Cari nomor polisi, misalnya DG5889NU"
                 aria-label="Cari Nomor Polisi"
                 value={objekBadanNo}
                 onChange={(event) => {
                   setObjekBadanNo(event.target.value);
-                  if (isPoliceGroup) setCurrentPage(1);
+                  setSearched(false);
+                  setItems([]);
+                  setErrorMessage(null);
                 }}
+                readOnly={isLoading}
                 onKeyDown={(event) => {
-                  if (event.key !== "Enter") return;
-                  runSearch();
+                  if (event.key === "Enter" && canSearch) void runSearch(objekBadanNo);
                 }}
                 className={`pl-10 pr-4 py-2 w-full border rounded-md text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
                   isDarkMode
@@ -311,10 +218,10 @@ export const KendaraanMutasiKeluarPage = () => {
             </div>
             <button
               type="button"
-              onClick={() => void runSearch()}
-              disabled={(!canSearch && !isPoliceGroup) || isLoading}
+              onClick={() => void runSearch(objekBadanNo)}
+              disabled={!canSearch}
               className={`px-4 py-2 rounded-md font-bold text-sm transition-colors flex items-center gap-2 ${
-                (!canSearch && !isPoliceGroup) || isLoading
+                !canSearch
                   ? isDarkMode
                     ? "bg-slate-700 text-slate-400"
                     : "bg-gray-200 text-gray-500"
@@ -374,18 +281,16 @@ export const KendaraanMutasiKeluarPage = () => {
                       colSpan={columns.length + 2}
                       className={`px-6 py-6 text-sm ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}
                     >
-                      {isPoliceGroup
+                      {searched && !errorMessage
                         ? "Data tidak ditemukan."
-                        : canSearch
-                          ? "Data tidak ditemukan."
-                          : "Masukkan Nomor Polisi lalu tekan Enter atau klik Cari."}
+                        : "Masukkan nomor polisi lalu tekan Enter atau klik Cari."}
                     </td>
                   </tr>
                 ) : (
                   items.map((item, idx) => {
                     const noPolisi = item.objekbadanno ?? "-";
                     const tnk = item.kdplat ?? "-";
-                    const pemilik = item.namapemilik ?? item.namabadan ?? "-";
+                    const pemilik = item.namabadan ?? item.namapemilik ?? "-";
                     const wilayah =
                       item.nmkabkota ??
                       item.kodelokasi ??
@@ -395,6 +300,7 @@ export const KendaraanMutasiKeluarPage = () => {
                     const jenis = resolveJenisKendaraan(item);
                     const itemIdwp = item.idwp;
                     const canEdit =
+                      (isPoliceGroup || vehicleAllowed("approve")) &&
                       itemIdwp !== null &&
                       itemIdwp !== undefined &&
                       String(itemIdwp).trim() !== "";
@@ -424,14 +330,12 @@ export const KendaraanMutasiKeluarPage = () => {
                         <td
                           className={`px-6 py-4 text-center text-xs ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}
                         >
-                          {indexOfFirstItem + idx + 1}
+                          {idx + 1}
                         </td>
                         <td
                           className={`px-6 py-4 text-xs ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}
                         >
-                          <span className="font-bold text-gray-800 dark:text-white">
                             {noPolisi}
-                          </span>
                         </td>
                         <td
                           className={`px-6 py-4 text-xs ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}
@@ -461,7 +365,7 @@ export const KendaraanMutasiKeluarPage = () => {
                         <td
                           className={`px-6 py-4 text-xs ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}
                         >
-                          {tglValidasiUpt ? tglValidasiUpt : "Kosong"}
+                          {item.idklasifikasi === "00" ? tglValidasiUpt || "Sudah divalidasi" : "Belum divalidasi"}
                         </td>
                         {isPoliceGroup ? (
                           <td
@@ -503,66 +407,6 @@ export const KendaraanMutasiKeluarPage = () => {
               </tbody>
             </table>
           </div>
-
-          {isPoliceGroup ? (
-            <div
-              className={`px-6 py-4 border-t flex justify-between items-center ${
-                isDarkMode ? "border-slate-700" : "border-gray-100"
-              }`}
-            >
-              <span className="text-xs text-gray-500 font-medium">
-                Menampilkan {items.length > 0 ? indexOfFirstItem + 1 : 0} -{" "}
-                {items.length > 0 ? indexOfFirstItem + items.length : 0} dari{" "}
-                {typeof totalCount === "number" ? totalCount : items.length}{" "}
-                data
-              </span>
-              <div className="flex gap-1 items-center">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                  disabled={currentPage === 1 || totalPages <= 1}
-                  className={`px-3 py-1 text-xs font-bold rounded border ${
-                    isDarkMode
-                      ? "border-slate-600 text-gray-400"
-                      : "border-gray-300 text-gray-600"
-                  } disabled:opacity-50`}
-                >
-                  Prev
-                </button>
-                {visiblePages.map((page) => (
-                  <button
-                    type="button"
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    disabled={page === currentPage}
-                    className={`px-3 py-1 text-xs font-bold rounded border ${
-                      page === currentPage
-                        ? "bg-blue-600 text-white border-blue-600"
-                        : isDarkMode
-                          ? "border-slate-600 text-gray-300"
-                          : "border-gray-300 text-gray-600"
-                    } disabled:opacity-60`}
-                  >
-                    {page}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCurrentPage(Math.min(totalPages, currentPage + 1))
-                  }
-                  disabled={currentPage === totalPages || totalPages <= 1}
-                  className={`px-3 py-1 text-xs font-bold rounded border ${
-                    isDarkMode
-                      ? "border-slate-600 text-gray-400"
-                      : "border-gray-300 text-gray-600"
-                  } disabled:opacity-50`}
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          ) : null}
         </div>
       </SectionCard>
     </div>

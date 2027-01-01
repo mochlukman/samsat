@@ -64,6 +64,8 @@ export async function listMasterKecamatanDropdown(
 }
 
 export const masterKecamatanApi = {
+  getById: (idkecamatan: number) =>
+    apiFetchJson<MasterKecamatan>(joinUrl(BASE_URL, String(idkecamatan))),
   list: listMasterKecamatan,
   dropdown: listMasterKecamatanDropdown,
 }

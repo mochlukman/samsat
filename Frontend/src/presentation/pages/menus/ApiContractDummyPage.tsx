@@ -193,6 +193,7 @@ export const ApiContractDummyPage = ({
             className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
           />
           <input
+            aria-label="Cari dalam daftar"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder={`Cari ${title.toLowerCase()}...`}
@@ -205,7 +206,7 @@ export const ApiContractDummyPage = ({
         </div>
       </SectionCard>
 
-      <SectionCard title={`Daftar ${title}`} noPadding isDarkMode={isDarkMode}>
+      <SectionCard title={title.startsWith('Daftar ') ? title : `Daftar ${title}`} noPadding isDarkMode={isDarkMode}>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead

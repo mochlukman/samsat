@@ -59,6 +59,8 @@ class TransHistPendataanResponse(BaseModel):
     created_by: Optional[str]
     updated_at: datetime
     updated_by: Optional[str]
+    archived_at: Optional[datetime] = None
+    archived_by: Optional[str] = None
 
     class Config:
         from_attributes = True

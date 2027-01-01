@@ -11,6 +11,11 @@ export type StoredAccess = {
 export const normalizeGroupCode = (value: unknown) =>
   typeof value === 'string' ? value.trim().toUpperCase() : ''
 
+export const isPoliceRole = (value: unknown) => {
+  const code = normalizeGroupCode(value)
+  return code === 'POLISI' || code === 'ADMINPOL'
+}
+
 export const normalizeMenuPath = (value: unknown) => {
   if (typeof value !== 'string') return ''
   const trimmed = value.trim()
@@ -29,24 +34,17 @@ export const normalizeMenuPath = (value: unknown) => {
   return path.length > 1 ? path.replace(/\/$/, '') : path
 }
 
-export const isAdminGroup = (kdgroup: unknown, nmgroup?: unknown) => {
+export const isAppUserSuperadmin = (kdgroup: unknown) => normalizeGroupCode(kdgroup) === 'ADMINISTRATOR'
+
+export const isAdminGroup: (kdgroup: unknown, nmgroup?: unknown) => boolean = (kdgroup) => {
   const code = normalizeGroupCode(kdgroup)
-  const name = typeof nmgroup === 'string' ? nmgroup.trim().toLowerCase() : ''
-
-  if (!code && !name) return false
-
   const ADMIN_CODES = new Set(['ADM', 'ADMIN', 'ADMINISTRATOR', 'SUPERADMIN', 'ROOT'])
-  if (ADMIN_CODES.has(code)) return true
-
-  const normalizedName = name.replace(/\s+/g, ' ').trim()
-  if (normalizedName === 'admin' || normalizedName === 'administrator' || normalizedName === 'super admin') return true
-
-  return false
+  return ADMIN_CODES.has(code)
 }
 
 export const getStoredAccess = (): StoredAccess | null => {
   if (typeof window === 'undefined') return null
-  const raw = window.localStorage.getItem(ACCESS_STORAGE_KEY)
+  const raw = window.sessionStorage.getItem(ACCESS_STORAGE_KEY)
   if (!raw) return null
   try {
     return JSON.parse(raw) as StoredAccess
@@ -57,10 +55,18 @@ export const getStoredAccess = (): StoredAccess | null => {
 
 export const storeAccess = (value: StoredAccess) => {
   if (typeof window === 'undefined') return
-  window.localStorage.setItem(ACCESS_STORAGE_KEY, JSON.stringify(value))
+  window.sessionStorage.setItem(ACCESS_STORAGE_KEY, JSON.stringify(value))
 }
 
 export const clearStoredAccess = () => {
   if (typeof window === 'undefined') return
-  window.localStorage.removeItem(ACCESS_STORAGE_KEY)
+  window.sessionStorage.removeItem(ACCESS_STORAGE_KEY)
 }
+
+export const hasPenetapanGrant = () => {
+  const access = getStoredAccess()
+  return isAppUserSuperadmin(access?.kdgroup) || Boolean(access?.allowedRoleIds?.includes('04.02.'))
+}
+
+export const canExportSkpExcel = (report: string, period: string) =>
+  isAppUserSuperadmin(getStoredAccess()?.kdgroup) && report === 'pembayaran' && period === 'bulanan'

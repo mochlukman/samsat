@@ -8,7 +8,8 @@ on:
 env:
   DEPLOY_SOURCE: . # EDITABLE: source folder yang di-upload ke FTP
   REMOTE_DIR: /stechsuite/esamsatdemo.usadi.co.id # REQUIRED: sesuaikan path tujuan di FTP
-  PING_URL: http://esamsatdemo.usadi.co.id/ # REQUIRED: URL health-check setelah deploy
+  FRONTEND_URL: ${{ vars.FRONTEND_URL_FTP || vars.FRONTEND_URL || 'http://esamsatdemo.usadi.co.id' }}
+  PING_URL: ${{ vars.API_HEALTH_URL_FTP || format('{0}/health', vars.API_BASE_URL_FTP || vars.API_BASE_URL || 'http://esamsatdemo-api.usadi.co.id') }}
   FTP_SERVER: ${{ secrets.FTP_SERVER }} # REQUIRED: set secret FTP_SERVER di GitHub
   FTP_USERNAME: ${{ secrets.FTP_USERNAME }} # REQUIRED: set secret FTP_USERNAME di GitHub
   FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }} # REQUIRED: set secret FTP_PASSWORD di GitHub
@@ -22,19 +23,35 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # - name: Install lftp
-      #   run: sudo apt-get update && sudo apt-get install -y lftp
+      - name: Install lftp
+        run: sudo apt-get update && sudo apt-get install -y lftp
+
+      - name: Diagnose FTP
+        run: |
+          echo "=== DNS ==="
+          nslookup esamsatdemo.usadi.co.id
+
+          echo "=== Runner IP ==="
+          curl -4 https://api.ipify.org
+          echo
+
+          echo "=== TCP 21 ==="
+          nc -vzw10 esamsatdemo.usadi.co.id 21
 
       - name: Test FTP Port
         run: |
-          nc -zv esamsatdemo.usadi.co.id 21
+          nc -zv 45.112.125.53 21
       
+      - name: Configure frontend origin
+        run: printf '%s\n' "$FRONTEND_URL" > app/deployment-origin.txt
+
       - name: Deploy backend via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
           port: 21
           local-dir: ./
           server-dir: /backend/
@@ -45,6 +62,10 @@ jobs:
             **/__pycache__/**
             **/.venv/**
             **/*.log
+            **/.env*
+            **/newsamsat
+            **/tesapi
+            **/.DS_Store
             **/node_modules/**
 
       # - name: Deploy to FTP
@@ -81,10 +102,11 @@ jobs:
         env:
           PING_URL: ${{ env.PING_URL }}
         run: |
-          echo "Checking $PING_URL ..."
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$PING_URL")
-          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 400 ]; then
-            echo "ERROR: $PING_URL returned $STATUS"
-            exit 1
-          fi
-          echo "OK: $PING_URL is reachable"
+          set -euo pipefail
+          response=$(mktemp)
+          trap 'rm -f "$response"' EXIT
+          status=$(curl --proto '=http,https' --fail --silent --show-error --retry 2 --max-time 15 \
+            --output "$response" --write-out '%{http_code}' "$PING_URL")
+          test "$status" = 200
+          jq -e '.service == "esamsat-api" and .status == "ok"' "$response" > /dev/null
+          echo "API health check passed"

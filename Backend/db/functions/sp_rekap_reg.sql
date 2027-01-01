@@ -1,21 +1,3 @@
-CREATE TABLE IF NOT EXISTS public.report_rekap_reg_base_cache (
-    report_year integer NOT NULL,
-    idpegawai integer NOT NULL,
-    ops character varying NOT NULL,
-    channel character varying NOT NULL DEFAULT '',
-    rek character varying,
-    jns character varying,
-    ini numeric,
-    obn character varying,
-    bl character varying,
-    kdflow character varying,
-    jp character varying,
-    created_at timestamp with time zone NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS idx_report_rekap_reg_base_cache_lookup
-ON public.report_rekap_reg_base_cache (report_year, idpegawai, ops, channel);
-
 CREATE OR REPLACE FUNCTION public.sp_rekap_reg_base(
     p_idtahu character varying,
     p_idpegawai integer,
@@ -46,28 +28,9 @@ DECLARE
     v_upt bigint;
 BEGIN
     PERFORM set_config('client_min_messages', 'warning', true);
-    PERFORM set_config('enable_hashjoin', 'off', true);
 
     v_start := make_date(v_th, 1, 1)::timestamp;
     v_end := make_date(v_th + 1, 1, 1)::timestamp;
-
-    IF EXISTS (
-        SELECT 1
-        FROM public.report_rekap_reg_base_cache c
-        WHERE c.report_year = v_th
-          AND c.idpegawai = p_idpegawai
-          AND c.ops = v_ops
-          AND c.channel = coalesce(p_alamat1, '')
-    ) THEN
-        RETURN QUERY
-        SELECT c.rek, c.jns, c.ini, c.obn, c.bl, c.kdflow, c.jp
-        FROM public.report_rekap_reg_base_cache c
-        WHERE c.report_year = v_th
-          AND c.idpegawai = p_idpegawai
-          AND c.ops = v_ops
-          AND c.channel = coalesce(p_alamat1, '');
-        RETURN;
-    END IF;
 
     SELECT b.idupt
     INTO v_upt
@@ -75,7 +38,20 @@ BEGIN
     WHERE b.idpegawai = p_idpegawai
     LIMIT 1;
 
-    DROP TABLE IF EXISTS temp_rr_up, temp_rr_valid, temp_rr_result;
+    DROP TABLE IF EXISTS temp_rr_up, temp_rr_pd, temp_rr_omzet, temp_rr_ppa, temp_rr_pda,
+        temp_rr_pa, temp_rr_da, temp_rr_result;
+
+    CREATE TEMP TABLE temp_rr_pd ON COMMIT DROP AS
+    SELECT d.*
+    FROM public.transpendataandet d
+    WHERE d.nokohir IN (
+        SELECT DISTINCT s.nokohir
+        FROM public.transpembayaran s
+        WHERE s.tglbayar >= v_start
+          AND s.tglbayar < v_end
+    );
+
+    CREATE INDEX ON temp_rr_pd (nokohir);
 
     CREATE TEMP TABLE temp_rr_up ON COMMIT DROP AS
     SELECT DISTINCT b.idupt
@@ -88,86 +64,222 @@ BEGIN
 
     CREATE INDEX ON temp_rr_up (idupt);
 
-    CREATE TEMP TABLE temp_rr_valid ON COMMIT DROP AS
-    SELECT s.*, o.koderek, o.idjnsd, o.obn, o.kdflow, o.vwopsprov, o.vwopskota,
-        o.vwdendaopsprov, o.vwdendaopskota
-    FROM public.transpembayaran s
-    JOIN public.report_penetapanomzet_cache o ON o.nokohir = s.nokohir AND o.idkohir = s.idkohir
-    JOIN temp_rr_up u ON u.idupt = o.ownerskr
-    WHERE s.tglbayar >= v_start
-      AND s.tglbayar < v_end
-      AND EXISTS (
-          SELECT 1
-          FROM public.transpendataandet d
-          WHERE d.nokohir = s.nokohir
-      )
-      AND NOT EXISTS (
-          SELECT 1
-          FROM public.transdatakohir n
-          WHERE n.idkohir = s.idkohir
-            AND n.ntpd IS NULL
-            AND right(coalesce(s.keterangan, ''), 8) = '00000000'
-      );
+    ANALYZE temp_rr_pd;
+    ANALYZE temp_rr_up;
 
-    CREATE INDEX ON temp_rr_valid (nokohir, idkohir);
-    CREATE INDEX ON temp_rr_valid (tglbayar);
-    CREATE INDEX ON temp_rr_valid (kdflow);
-    ANALYZE temp_rr_valid;
-
-    CREATE TEMP TABLE temp_rr_result ON COMMIT DROP AS
+    CREATE TEMP TABLE temp_rr_omzet ON COMMIT DROP AS
     SELECT
-        j.kdrek::varchar AS rek,
-        'P'::varchar AS jns,
+        o.nokohir,
+        o.idkohir,
+        o.koderek,
+        o.idjnsd,
+        o.obn,
+        o.kdflow,
+        o.ownerskr,
+        o.vwopsprov,
+        o.vwopskota,
+        o.vwdendaopsprov,
+        o.vwdendaopskota
+    FROM public.vw_penetapanomzet o
+    JOIN temp_rr_up u ON u.idupt = o.ownerskr
+    WHERE EXISTS (
+        SELECT 1
+        FROM temp_rr_pd d
+        WHERE d.nokohir = o.nokohir
+    );
+
+    CREATE INDEX ON temp_rr_omzet (nokohir);
+    CREATE INDEX ON temp_rr_omzet (idkohir);
+    CREATE INDEX ON temp_rr_omzet (nokohir, idkohir);
+    CREATE INDEX ON temp_rr_omzet (koderek);
+    CREATE INDEX ON temp_rr_omzet (idjnsd);
+    ANALYZE temp_rr_omzet;
+
+    IF coalesce(p_alamat1, '') = '' THEN
+        DELETE FROM temp_rr_pd d
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM temp_rr_omzet o
+            WHERE o.nokohir = d.nokohir
+        );
+        ANALYZE temp_rr_pd;
+    END IF;
+
+    CREATE TEMP TABLE temp_rr_ppa ON COMMIT DROP AS
+    SELECT
         (
             CASE
                 WHEN v_ops = 'S' THEN sum(s.jmlbayar)
-                WHEN v_ops = 'K' THEN sum(s.vwopskota)
-                WHEN coalesce(sum(s.vwopsprov), 0) + coalesce(sum(s.vwopskota), 0) = 0 THEN sum(s.jmlbayar)
-                ELSE sum(s.vwopsprov)
+                WHEN v_ops = 'K' THEN sum(o.vwopskota)
+                WHEN coalesce(sum(o.vwopsprov), 0) + coalesce(sum(o.vwopskota), 0) = 0 THEN sum(s.jmlbayar)
+                ELSE sum(o.vwopsprov)
             END
-        )::numeric AS ini,
-        s.obn::varchar AS obn,
-        to_char(s.tglbayar, 'YYYYMM')::varchar AS bl,
-        s.kdflow::varchar AS kdflow,
-        j.nmjnspendapatan::varchar AS jp
-    FROM temp_rr_valid s
-    LEFT JOIN public.masterjnspendapatan j ON j.kdrek = s.koderek
+        )::numeric AS jmlbayar,
+        o.kdflow::varchar AS kdflow,
+        s.idkohir,
+        s.nokohir,
+        s.tglbayar,
+        s.idbend
+    FROM public.transpembayaran s
+    LEFT JOIN temp_rr_omzet o ON o.nokohir = s.nokohir AND o.idkohir = s.idkohir
+    LEFT JOIN public.masterjnspendapatan j ON j.kdrek = o.koderek
+    LEFT JOIN temp_rr_pd d ON d.nokohir = s.nokohir
     WHERE j.kdrek NOT LIKE '4.1.4%'
       AND j.kdrek NOT LIKE '4.9%'
       AND j.stberharga = 'S'
-    GROUP BY j.kdrek, s.obn, to_char(s.tglbayar, 'YYYYMM'), s.kdflow, j.nmjnspendapatan
-    UNION ALL
+      AND s.tglbayar >= v_start
+      AND s.tglbayar < v_end
+      AND d.nokohir IS NOT NULL
+    GROUP BY o.kdflow, s.idkohir, s.nokohir, s.tglbayar, s.idbend;
+
+    CREATE INDEX ON temp_rr_ppa (nokohir);
+    CREATE INDEX ON temp_rr_ppa (idkohir);
+    CREATE INDEX ON temp_rr_ppa (nokohir, idkohir);
+    ANALYZE temp_rr_ppa;
+
+    DELETE FROM temp_rr_pd d
+    WHERE d.nokohir IN (
+        SELECT p.nokohir
+        FROM temp_rr_ppa p
+        LEFT JOIN public.transdatakohir n ON p.idkohir = n.idkohir
+        LEFT JOIN public.transpembayaran s ON n.idkohir = s.idkohir
+        WHERE n.ntpd IS NULL
+          AND s.nokohir IN (SELECT nokohir FROM temp_rr_pd)
+          AND right(coalesce(s.keterangan, ''), 8) = '00000000'
+    );
+
+    DELETE FROM temp_rr_ppa p
+    WHERE p.nokohir IN (
+        SELECT x.nokohir
+        FROM temp_rr_ppa x
+        LEFT JOIN public.transdatakohir n ON x.idkohir = n.idkohir
+        LEFT JOIN public.transpembayaran s ON n.idkohir = s.idkohir
+        WHERE n.ntpd IS NULL
+          AND s.nokohir IN (SELECT nokohir FROM temp_rr_pd)
+          AND right(coalesce(s.keterangan, ''), 8) = '00000000'
+    );
+
+    ANALYZE temp_rr_pd;
+    ANALYZE temp_rr_ppa;
+
+    CREATE TEMP TABLE temp_rr_pa ON COMMIT DROP AS
     SELECT
-        jd.kdrek::varchar AS rek,
-        'D'::varchar AS jns,
+        j.kdrek::varchar AS rek,
+        j.nmjnspendapatan::varchar AS jp,
+        sum(s.jmlbayar)::numeric AS ini,
+        o.obn::varchar AS obn,
+        to_char(s.tglbayar, 'YYYYMM')::varchar AS bl,
+        s.kdflow::varchar AS kdflow
+    FROM temp_rr_ppa s
+    LEFT JOIN temp_rr_omzet o ON s.nokohir = o.nokohir AND s.idkohir = o.idkohir
+    LEFT JOIN public.masterjnspendapatan j ON j.kdrek = o.koderek
+    LEFT JOIN temp_rr_pd d ON d.nokohir = s.nokohir
+    WHERE j.kdrek NOT LIKE '4.1.4%'
+      AND j.kdrek NOT LIKE '4.9%'
+      AND d.nokohir IS NOT NULL
+      AND j.stberharga = 'S'
+      AND s.tglbayar >= v_start
+      AND s.tglbayar < v_end
+    GROUP BY o.obn, j.kdrek, s.tglbayar, j.nmjnspendapatan, s.kdflow;
+
+    CREATE INDEX ON temp_rr_pa (rek);
+    CREATE INDEX ON temp_rr_pa (bl);
+    ANALYZE temp_rr_pa;
+
+    CREATE TEMP TABLE temp_rr_pda ON COMMIT DROP AS
+    SELECT
         (
             CASE
                 WHEN v_ops = 'S' THEN sum(s.jmlbayardenda)
-                WHEN v_ops = 'K' THEN sum(s.vwdendaopskota)
-                WHEN coalesce(sum(s.vwdendaopsprov), 0) + coalesce(sum(s.vwdendaopskota), 0) = 0 THEN sum(s.jmlbayardenda)
-                ELSE sum(s.vwdendaopsprov)
+                WHEN v_ops = 'K' THEN sum(o.vwdendaopskota)
+                WHEN coalesce(sum(o.vwdendaopsprov), 0) + coalesce(sum(o.vwdendaopskota), 0) = 0 THEN sum(s.jmlbayardenda)
+                ELSE sum(o.vwdendaopsprov)
             END
-        )::numeric AS ini,
-        s.obn::varchar AS obn,
-        to_char(s.tglbayar, 'YYYYMM')::varchar AS bl,
-        s.kdflow::varchar AS kdflow,
-        jd.nmjnspendapatan::varchar AS jp
-    FROM temp_rr_valid s
-    LEFT JOIN public.masterjnspendapatan j ON j.idjnsd = s.idjnsd
-    LEFT JOIN public.masterjnspendapatan jd ON jd.idjnsd::varchar = j.rekeningdenda
-    WHERE jd.kdrek NOT LIKE '4.1.4.07.9%'
-      AND jd.kdrek LIKE '4.1.4%'
-      AND jd.idjnsd IS NOT NULL
+        )::numeric AS jmlbayardenda,
+        s.idkohir,
+        s.nokohir,
+        s.tglbayar,
+        s.idbend,
+        o.kdflow::varchar AS kdflow
+    FROM public.transpembayaran s
+    LEFT JOIN temp_rr_omzet o ON s.nokohir = o.nokohir AND s.idkohir = o.idkohir
+    LEFT JOIN public.masterjnspendapatan j ON o.idjnsd = j.idjnsd
+    LEFT JOIN public.masterjnspendapatan m ON j.rekeningdenda = m.idjnsd::varchar
+    LEFT JOIN temp_rr_pd d ON d.nokohir = s.nokohir
+    WHERE m.kdrek NOT LIKE '4.1.4.07.9%'
+      AND m.kdrek LIKE '4.1.4%'
+      AND m.idjnsd IS NOT NULL
       AND s.jmlbayardenda IS NOT NULL
       AND s.jmlbayardenda > 0
-    GROUP BY jd.kdrek, s.obn, to_char(s.tglbayar, 'YYYYMM'), s.kdflow, jd.nmjnspendapatan;
+      AND s.tglbayar >= v_start
+      AND s.tglbayar < v_end
+      AND d.nokohir IS NOT NULL
+    GROUP BY s.idkohir, s.nokohir, s.tglbayar, s.idbend, o.kdflow;
 
-    INSERT INTO public.report_rekap_reg_base_cache (
-        report_year, idpegawai, ops, channel, rek, jns, ini, obn, bl, kdflow, jp
-    )
-    SELECT v_th, p_idpegawai, v_ops, coalesce(p_alamat1, ''), r.rek, r.jns,
-        r.ini, r.obn, r.bl, r.kdflow, r.jp
-    FROM temp_rr_result r;
+    CREATE INDEX ON temp_rr_pda (nokohir);
+    CREATE INDEX ON temp_rr_pda (idkohir);
+    ANALYZE temp_rr_pda;
+
+    DELETE FROM temp_rr_pda p
+    WHERE p.nokohir IN (
+        SELECT x.nokohir
+        FROM temp_rr_pda x
+        LEFT JOIN public.transdatakohir n ON x.idkohir = n.idkohir
+        LEFT JOIN public.transpembayaran s ON n.idkohir = s.idkohir
+        WHERE n.ntpd IS NULL
+          AND s.nokohir IN (SELECT nokohir FROM temp_rr_pd)
+          AND right(coalesce(s.keterangan, ''), 8) = '00000000'
+    );
+
+    ANALYZE temp_rr_pda;
+
+    CREATE TEMP TABLE temp_rr_da ON COMMIT DROP AS
+    SELECT
+        m.kdrek::varchar AS rek,
+        m.nmjnspendapatan::varchar AS jp,
+        sum(s.jmlbayardenda)::numeric AS ini,
+        o.obn::varchar AS obn,
+        to_char(s.tglbayar, 'YYYYMM')::varchar AS bl,
+        s.kdflow::varchar AS kdflow
+    FROM temp_rr_pda s
+    LEFT JOIN temp_rr_omzet o ON s.nokohir = o.nokohir AND s.idkohir = o.idkohir
+    LEFT JOIN public.masterjnspendapatan m ON o.idjnsd = m.idjnsd
+    LEFT JOIN public.masterjnspendapatan j ON m.rekeningdenda = j.idjnsd::varchar
+    LEFT JOIN temp_rr_pd d ON d.nokohir = s.nokohir
+    WHERE j.kdrek LIKE '4.1.4%'
+      AND j.kdrek NOT LIKE '4.1.4.07.9%'
+      AND j.idjnsd IS NOT NULL
+      AND s.jmlbayardenda IS NOT NULL
+      AND s.jmlbayardenda > 0
+      AND d.nokohir IS NOT NULL
+      AND s.tglbayar >= v_start
+      AND s.tglbayar < v_end
+    GROUP BY m.kdrek, o.obn, s.tglbayar, m.nmjnspendapatan, s.kdflow;
+
+    CREATE INDEX ON temp_rr_da (rek);
+    CREATE INDEX ON temp_rr_da (bl);
+    ANALYZE temp_rr_da;
+
+    CREATE TEMP TABLE temp_rr_result ON COMMIT DROP AS
+    SELECT
+        p.rek,
+        'P'::varchar AS jns,
+        p.ini,
+        p.obn,
+        p.bl,
+        p.kdflow,
+        p.jp
+    FROM temp_rr_pa p
+    UNION ALL
+    SELECT
+        d.rek,
+        'D'::varchar AS jns,
+        d.ini,
+        d.obn,
+        d.bl,
+        d.kdflow,
+        d.jp
+    FROM temp_rr_da d;
 
     RETURN QUERY
     SELECT r.rek, r.jns, r.ini, r.obn, r.bl, r.kdflow, r.jp

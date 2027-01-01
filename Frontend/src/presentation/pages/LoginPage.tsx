@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Truck } from 'lucide-react'
 import { useThemeMode } from '../../shared/hooks/useThemeMode'
 import { useInfoPemdaValue } from '../../shared/hooks/useInfoPemdaValue'
+import { REGION_NAME } from '../../shared/config/env'
 import { appUserLogin, appUserMe, getAppUserLoginBlockMessage, storeAuthFromLogin } from '../../Api/appuser'
 import { appGroupUserApi } from '../../Api/appgroupuser'
 import { appOtorApi } from '../../Api/appotor'
@@ -21,7 +22,7 @@ export const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const pemdaName = useInfoPemdaValue('nama_pemda', 'Provinsi Maluku Utara')
+  const pemdaName = useInfoPemdaValue('nama_pemda', `Provinsi ${REGION_NAME}`)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -52,7 +53,7 @@ export const LoginPage = () => {
       }
 
       storeAuthFromLogin(login)
-      window.localStorage.setItem(USER_STORAGE_KEY, login.userid)
+      window.sessionStorage.setItem(USER_STORAGE_KEY, login.userid)
 
       const kdgroupRaw = typeof me.kdgroup === 'string' ? me.kdgroup.trim() : ''
       const kdgroup = kdgroupRaw ? kdgroupRaw : null
@@ -112,14 +113,18 @@ export const LoginPage = () => {
 
       navigate('/homepage/dashboard')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Login gagal. Silakan coba lagi.')
+      setError(
+        e instanceof Error && e.name === 'TimeoutError'
+          ? 'Server tidak merespons dalam 15 detik. Silakan coba lagi atau hubungi administrator.'
+          : e instanceof Error ? e.message : 'Login gagal. Silakan coba lagi.',
+      )
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className={`min-h-screen flex ${isDarkMode ? 'bg-slate-900' : 'bg-gray-100'}`}>
+    <main className={`min-h-dvh flex flex-col md:flex-row ${isDarkMode ? 'bg-slate-900' : 'bg-white'}`}>
       <LoginBrandPanel
         onBack={() => navigate('/')}
         brandTitle="e-SAMSAT.35"
@@ -131,7 +136,7 @@ export const LoginPage = () => {
           </>
         }
         subheadline={pemdaName}
-        footerText="© 2025 Bapenda Maluku Utara. Hak Cipta Dilindungi."
+        footerText={`© 2025 Bapenda ${REGION_NAME}. Hak Cipta Dilindungi.`}
       />
 
       <LoginFormPanel
@@ -146,6 +151,6 @@ export const LoginPage = () => {
         onPasswordChange={setPassword}
         onTogglePassword={() => setShowPassword((prev) => !prev)}
       />
-    </div>
+    </main>
   )
 }

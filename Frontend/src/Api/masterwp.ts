@@ -2,7 +2,41 @@ import { apiFetchJson, joinUrl } from './http'
 import { apiV1Url } from './api'
 import { buildAuthorizationHeaderValue } from './auth'
 
+export type PublicVehicle = Pick<MasterWp,
+  'objekbadanno' | 'merk' | 'tipe' | 'warna' | 'bbm' | 'cylinder' | 'status' |
+  'jnskendid' | 'tahunbuat' | 'kdplat' | 'sdstnk' | 'tglstnk' | 'tglsah'
+> & {
+  tagihan: {
+    sumber: 'penetapan' | 'surat_tagihan'
+    status: 'Lunas' | 'Belum lunas'
+    jatuh_tempo: string | null
+    nilai_jual: number | null
+    pokok_pkb: number
+    denda_pkb: number
+    pokok_bbnkb: number
+    denda_bbnkb: number
+    pokok_swdkllj: number
+    denda_swdkllj: number
+    pnbp_stnk: number
+    pnbp_tnkb: number
+    pnbp_lain: number
+    lainnya: number
+    total: number
+    sisa_tagihan: number
+  } | null
+}
+
+export type MutasiKeluarDestination = {
+  idkabkota: number | null
+  idkabkotaall: number | null
+  luar_provinsi: boolean
+  nmkabkota: string
+  nmprovinsi: string
+}
+
 export type MasterWp = {
+  external_mutasi_restriction?: string | null
+  idkabkotaall?: number | null
   idwp?: number | string
   objekbadanno: string
   namabadan: string
@@ -38,6 +72,7 @@ export type MasterWp = {
   lastskp: string
   jnskendid: string
   idmerk: number | null
+  idmerek?: number | null
   merk: string
   tipe: string
   tahunbuat: number
@@ -80,6 +115,7 @@ export type MasterWp = {
   validinbyupt?: string | null
   tglvalidpolin?: string | null
   validinbypol?: string | null
+  mutasi_restriction?: string | null
   tglvaliduptout?: string | null
   validoutbyupt?: string | null
   tglvalidpolout?: string | null
@@ -89,6 +125,8 @@ export type MasterWp = {
   updated_at?: string
   updated_by: string
 
+  jnskend?: string | null
+  plat?: string | null
   nmkabkota?: string | null
   nmkecamatan?: string | null
   nmkelurahan?: string | null
@@ -122,11 +160,13 @@ export type MasterWpListParams = {
   nobpkb?: string
   tgldaftar?: string
   tgljualbeli?: string
+  tglhapus?: string | null
   norangka?: string
   nomesin?: string
   warna?: string
   is_match?: boolean
   is_local?: boolean
+  is_master_kendaraan?: boolean
   stblokir?: boolean | number | string
   // Backward alias (deprecated): keep for compatibility if still used somewhere
   pstblokir?: boolean | number | string
@@ -186,8 +226,8 @@ export async function getTotalObjekPajakTransparansi(
 const withAuthHeaders = (auth?: MasterWpAuth) =>
   auth ? { Authorization: buildAuthorizationHeaderValue(auth) } : undefined
 
-const buildListUrl = (params?: MasterWpListParams) => {
-  if (!params) return BASE_URL
+const buildListUrl = (params?: MasterWpListParams, base = BASE_URL) => {
+  if (!params) return base
   const query = new URLSearchParams()
 
   const assignString = (key: string, value: string | undefined) => {
@@ -221,6 +261,8 @@ const buildListUrl = (params?: MasterWpListParams) => {
   assignString('nobpkb', params.nobpkb)
   assignString('tgldaftar', params.tgldaftar)
   assignString('tgljualbeli', params.tgljualbeli)
+  if (params.tglhapus === null) query.set('tglhapus', 'null')
+  else assignString('tglhapus', params.tglhapus)
   assignString('norangka', params.norangka)
   assignString('nomesin', params.nomesin)
   assignString('warna', params.warna)
@@ -239,6 +281,7 @@ const buildListUrl = (params?: MasterWpListParams) => {
 
   assignBool('is_match', params.is_match)
   assignBool('is_local', params.is_local)
+  assignBool('is_master_kendaraan', params.is_master_kendaraan)
   const stblokirValue = params.stblokir ?? params.pstblokir
   if (typeof stblokirValue === 'boolean') {
     query.set('stblokir', stblokirValue ? '1' : '0')
@@ -254,25 +297,7 @@ const buildListUrl = (params?: MasterWpListParams) => {
   assignNumber('limit', params.limit)
 
   const serialized = query.toString()
-  return serialized ? `${BASE_URL}?${serialized}` : BASE_URL
-}
-
-const buildPublicLookupUrl = (
-  objekbadanno: string,
-  options?: { is_match?: boolean; page?: number; limit?: number },
-) => {
-  const query = new URLSearchParams()
-  const trimmed = objekbadanno.trim()
-  if (trimmed) query.set('objekbadanno', trimmed)
-  query.set('is_match', (options?.is_match ?? false) ? 'true' : 'false')
-
-  const page = typeof options?.page === 'number' && Number.isFinite(options.page) && options.page > 0 ? Math.floor(options.page) : 1
-  const limit =
-    typeof options?.limit === 'number' && Number.isFinite(options.limit) && options.limit > 0 ? Math.floor(options.limit) : 20
-  query.set('page', String(page))
-  query.set('limit', String(limit))
-
-  return joinUrl(BASE_URL, `public?${query.toString()}`)
+  return serialized ? `${base}?${serialized}` : base
 }
 
 type MasterWpMutasiParams = {
@@ -369,14 +394,15 @@ const normalizeMasterWp = (item: MasterWp): MasterWp => {
     idrw: asNullableNumber(raw.idrw),
     idrt: asNullableNumber(raw.idrt),
     idktp: asNullableNumber(raw.idktp),
-    idmerk: asNullableNumber(raw.idmerk),
+    idmerk: asNullableNumber(raw.idmerk ?? raw.idmerek),
+    idmerek: asNullableNumber(raw.idmerek ?? raw.idmerk),
     idjnsd: asNullableString(raw.idjnsd),
     modelid: asNullableString(raw.modelid),
     kdmilik: asNullableString(raw.kdmilik),
     tgldaftar: asNullableString(raw.tgldaftar),
     tglsah: asNullableString(raw.tglsah),
     tglhapus: asNullableString(raw.tglhapus),
-    tglblokir: asNullableString(raw.tglblokir ?? raw.tglhapus),
+    tglblokir: asNullableString(raw.tglblokir),
     tglcetakstnk: asNullableString(raw.tglcetakstnk),
     tglstnk: asNullableString(raw.tglstnk),
     sdstnk: asNullableString(raw.sdstnk),
@@ -407,12 +433,13 @@ const normalizeMasterWpPayload = (payload: Omit<MasterWp, 'idwp'>): Record<strin
     idrw: asNullableNumber(raw.idrw),
     idrt: asNullableNumber(raw.idrt),
     idktp: asNullableNumber(raw.idktp),
-    idmerk: asNullableNumber(raw.idmerk),
+    idmerk: asNullableNumber(raw.idmerk ?? raw.idmerek),
+    idmerek: asNullableNumber(raw.idmerek ?? raw.idmerk),
     kdmilik: asNullableString(raw.kdmilik),
     tgldaftar: asNullableString(raw.tgldaftar),
     tglsah: asNullableString(raw.tglsah),
     tglhapus: asNullableString(raw.tglhapus),
-    tglblokir: asNullableString(raw.tglblokir ?? raw.tglhapus),
+    tglblokir: asNullableString(raw.tglblokir),
     tglcetakstnk: asNullableString(raw.tglcetakstnk),
     tglstnk: asNullableString(raw.tglstnk),
     sdstnk: asNullableString(raw.sdstnk),
@@ -427,14 +454,14 @@ const normalizeMasterWpPayload = (payload: Omit<MasterWp, 'idwp'>): Record<strin
     tglsah4: asNullableString(raw.tglsah4),
     laporjual: asNullableString(raw.laporjual),
     stblokir: asNullableString(raw.stblokir),
-    tglvaliduptin: asNullableString(raw.tglvaliduptin),
-    validinbyupt: asNullableString(raw.validinbyupt),
-    tglvalidpolin: asNullableString(raw.tglvalidpolin),
-    validinbypol: asNullableString(raw.validinbypol),
-    tglvaliduptout: asNullableString(raw.tglvaliduptout),
-    validoutbyupt: asNullableString(raw.validoutbyupt),
-    tglvalidpolout: asNullableString(raw.tglvalidpolout),
-    validoutbypol: asNullableString(raw.validoutbypol),
+  }
+
+  // A Master Kendaraan edit must preserve validation fields omitted by the form.
+  for (const key of [
+    'tglvaliduptin', 'validinbyupt', 'tglvalidpolin', 'validinbypol',
+    'tglvaliduptout', 'validoutbyupt', 'tglvalidpolout', 'validoutbypol',
+  ]) {
+    if (raw[key] !== undefined) normalized[key] = asNullableString(raw[key])
   }
 
   for (const key of ['idgroupusaha', 'idklasifikasi', 'idlokasi']) {
@@ -445,9 +472,49 @@ const normalizeMasterWpPayload = (payload: Omit<MasterWp, 'idwp'>): Record<strin
   return normalized
 }
 
+const ordinaryVehiclePayload = (payload: Record<string, unknown>, edit: boolean) => {
+  const body = { ...payload }
+  const protectedKeys = [
+    'stblokir', 'keteblokir', 'tglblokir', 'tglhapus', 'groupblokir', 'status',
+    'idklasifikasi', 'idkabkotaall', 'lastskp', 'tglskp', 'awalskp', 'akhirskp',
+    'tglvaliduptin', 'validinbyupt', 'tglvalidpolin', 'validinbypol',
+    'tglvaliduptout', 'validoutbyupt', 'tglvalidpolout', 'validoutbypol',
+    'nosah1', 'nosah2', 'nosah3', 'nosah4', 'tglsah1', 'tglsah2', 'tglsah3', 'tglsah4',
+    'tglcetakstnk', 'daftarstnk', 'created_by', 'updated_by',
+  ]
+  if (edit) protectedKeys.push('objekbadanno', 'kodepolisi', 'kodelokasi', 'nopollama', 'idkabkokta', 'insidentil')
+  for (const key of protectedKeys) delete body[key]
+  if (body.namapemilik === '') body.namapemilik = body.namabadan
+  return body
+}
+
 export const masterWpApi = {
+  vehicleChanges: () =>
+    apiFetchJson<Array<{ kdflow: string; nmflow: string }>>(joinUrl(BASE_URL, 'perubahan')),
+  saveStnk: (id: string | number, endorsement: boolean, body: Record<string, string | null>) =>
+    apiFetchJson<MasterWp>(joinUrl(BASE_URL, `${endorsement ? 'pengesahan' : 'stnk'}/${id}`), {
+      method: 'PATCH', body: JSON.stringify(body),
+    }),
+  block: (id: string | number, tglblokir: string | null, keteblokir: string | null) =>
+    apiFetchJson<MasterWp>(joinUrl(BASE_URL, `blokir/${id}`), {
+      method: 'PATCH', body: JSON.stringify({ tglblokir, keteblokir }),
+    }),
+  softDelete: (id: string | number) =>
+    apiFetchJson<MasterWp>(joinUrl(BASE_URL, `hapus/${id}`), { method: 'PATCH' }),
   list: listMasterWp,
+  getForBlock: async (idwp: number | string): Promise<MasterWp> => {
+    const response = await apiFetchJson<MaybeWrappedItem<MasterWp>>(joinUrl(BASE_URL, `blokir/${idwp}`))
+    return normalizeMasterWp(unwrapItem(response))
+  },
   transparansiTotal: getTotalObjekPajakTransparansi,
+  mutasiKeluarDestinations: (signal?: AbortSignal) =>
+    apiFetchJson<MutasiKeluarDestination[]>(joinUrl(BASE_URL, 'mutasikeluar/tujuan'), { signal }),
+  getMutasiKeluarById: async (idwp: number | string): Promise<MasterWp> => {
+    const response = await apiFetchJson<MaybeWrappedItem<MasterWp>>(
+      joinUrl(BASE_URL, `mutasikeluar/${idwp}`),
+    )
+    return normalizeMasterWp(unwrapItem(response))
+  },
   getMutasiById: async (idwp: number | string): Promise<MasterWp> => {
     const response = await apiFetchJson<MaybeWrappedItem<MasterWp>>(joinUrl(BASE_URL, `mutasi/${idwp}/`))
     return normalizeMasterWp(unwrapItem(response))
@@ -465,6 +532,12 @@ export const masterWpApi = {
     })
     return response
   },
+  saveMutasiKeluarUpt: async (
+    idwp: number | string,
+    action: 'validasi-upt' | 'hapus-validasi-upt',
+  ): Promise<void> => {
+    await apiFetchJson(joinUrl(BASE_URL, `mutasikeluar/${idwp}/${action}`), { method: 'POST' })
+  },
   updateMutasiRaw: async (
     idwp: number | string,
     payload: Record<string, unknown>,
@@ -478,6 +551,18 @@ export const masterWpApi = {
     })
     return response
   },
+  incomingDetail: async (idwp: number | string) => {
+    const result = await apiFetchJson<MasterWp & { can_cancel: boolean }>(joinUrl(BASE_URL, `mutasimasuk/${idwp}`))
+    return { ...normalizeMasterWp(result), can_cancel: result.can_cancel }
+  },
+  checkIncomingPlate: (idwp: number | string, nopol: string) =>
+    apiFetchJson<{ data: Partial<MasterWp>; message?: string }>(
+      joinUrl(BASE_URL, `mutasimasuk/${idwp}/nopol?objekbadanno=${encodeURIComponent(nopol)}`),
+    ),
+  acceptIncoming: (idwp: number | string, payload: Omit<MasterWp, 'idwp'>) =>
+    apiFetchJson<MasterWp>(joinUrl(BASE_URL, `mutasimasuk/${idwp}/validasi`), {
+      method: 'POST', body: JSON.stringify(normalizeMasterWpPayload(payload)),
+    }),
   mutasiMasuk: async (
     params?: MasterWpMutasiParams,
     options?: { auth?: MasterWpAuth; signal?: AbortSignal },
@@ -505,7 +590,7 @@ export const masterWpApi = {
     })
   },
   mutasiMasukCancel: async (
-    payload: { objekbadanno: string },
+    payload: { idwp: number | string; objekbadanno: string },
     options?: { auth?: MasterWpAuth; signal?: AbortSignal },
   ): Promise<unknown> => {
     const url = joinUrl(BASE_URL, 'mutasimasuk/cancel')
@@ -555,23 +640,16 @@ export const masterWpApi = {
     if (item && typeof item === 'object') return item
     return null
   },
-  getByObjekbadannoPublic: async (
-    objekbadanno: string,
-    options?: { is_match?: boolean; page?: number; limit?: number },
-  ): Promise<MasterWp | null> => {
-    const url = buildPublicLookupUrl(objekbadanno, options)
-    const response = await apiFetchJson<MasterWpLookupResponse>(url)
-    const list = unwrapList(response as MaybeWrappedList<MasterWp>)
-    if (list.length > 0) return list[0]
-    if (list.length == 0) return null
-    const item = unwrapItem(response as MaybeWrappedItem<MasterWp>)
-    if (item && typeof item === 'object') return item
-    return null
+  getByObjekbadannoPublic: async (objekbadanno: string): Promise<PublicVehicle | null> => {
+    const query = new URLSearchParams({ objekbadanno: objekbadanno.trim() })
+    const url = joinUrl(BASE_URL, `public?${query.toString()}`)
+    const response = await apiFetchJson<{ data: PublicVehicle[] }>(url)
+    return response.data[0] ?? null
   },
-  create: async (payload: Omit<MasterWp, 'idwp'>): Promise<MasterWp> => {
-    const response = await apiFetchJson<MaybeWrappedItem<MasterWp>>(BASE_URL, {
+  create: async (payload: Omit<MasterWp, 'idwp'>, migration = false): Promise<MasterWp> => {
+    const response = await apiFetchJson<MaybeWrappedItem<MasterWp>>(migration ? joinUrl(BASE_URL, 'migrasi') : BASE_URL, {
       method: 'POST',
-      body: JSON.stringify(normalizeMasterWpPayload(payload)),
+      body: JSON.stringify(ordinaryVehiclePayload(normalizeMasterWpPayload(migration ? payload : { ...payload, nopollama: null }), false)),
     })
     return normalizeMasterWp(unwrapItem(response))
   },
@@ -581,7 +659,10 @@ export const masterWpApi = {
   ): Promise<MasterWp> => {
     const response = await apiFetchJson<MaybeWrappedItem<MasterWp>>(joinUrl(BASE_URL, 'mutasi'), {
       method: 'POST',
-      body: JSON.stringify(normalizeMasterWpPayload(payload)),
+      body: JSON.stringify({
+        ...ordinaryVehiclePayload(normalizeMasterWpPayload(payload), false),
+        tglvalidpolin: payload.tglvalidpolin,
+      }),
       headers: withAuthHeaders(options?.auth),
       signal: options?.signal,
     })
@@ -603,7 +684,7 @@ export const masterWpApi = {
 
     const response = await apiFetchJson<MaybeWrappedItem<MasterWp>>(joinUrl(BASE_URL, `${idwp}/`), {
       method: 'PATCH',
-      body: JSON.stringify(requestBody),
+      body: JSON.stringify(ordinaryVehiclePayload(requestBody, true)),
     })
     return normalizeMasterWp(unwrapItem(response))
   },
@@ -615,13 +696,13 @@ export const masterWpApi = {
 export async function listMasterWp(): Promise<MasterWp[]>
 export async function listMasterWp(
   params: MasterWpListParams,
-  options?: { auth?: MasterWpAuth; signal?: AbortSignal },
+  options?: { auth?: MasterWpAuth; signal?: AbortSignal; forBlock?: boolean },
 ): Promise<MasterWpListResult>
 export async function listMasterWp(
   params?: MasterWpListParams,
-  options?: { auth?: MasterWpAuth; signal?: AbortSignal },
+  options?: { auth?: MasterWpAuth; signal?: AbortSignal; forBlock?: boolean },
 ): Promise<MasterWp[] | MasterWpListResult> {
-  const url = buildListUrl(params)
+  const url = buildListUrl(params, options?.forBlock ? joinUrl(BASE_URL, 'blokir') : BASE_URL)
   const response = await apiFetchJson<unknown>(url, {
     headers: withAuthHeaders(options?.auth),
     signal: options?.signal,

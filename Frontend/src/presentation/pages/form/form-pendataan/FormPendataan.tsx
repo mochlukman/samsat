@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { getStoredAccess, hasPenetapanGrant, normalizeGroupCode } from "../../../../shared/auth/access";
 import { Calendar, ChevronLeft, Save } from "lucide-react";
 import {
   useLocation,
@@ -21,6 +22,43 @@ type FormPendataanNavState = {
   kdflow?: string;
   isLuarWilayah?: boolean;
   isMatch?: boolean;
+};
+
+const getCalculateTaxErrorMessage = (error: unknown, fallback: string) => {
+  const body =
+    typeof error === "object" && error !== null && "body" in error
+      ? (error as { body?: unknown }).body
+      : error;
+
+  if (typeof body === "object" && body !== null) {
+    const payload = body as {
+      message?: unknown;
+      errors?: unknown;
+    };
+
+    const fieldMessages = Array.isArray(payload.errors)
+      ? payload.errors
+          .map((item) => {
+            if (typeof item === "string") return item.trim();
+            if (typeof item === "object" && item !== null) {
+              const message = (item as { message?: unknown }).message;
+              return typeof message === "string" ? message.trim() : "";
+            }
+            return "";
+          })
+          .filter(Boolean)
+      : [];
+
+    if (fieldMessages.length) {
+      return fieldMessages.join(" & ");
+    }
+
+    if (typeof payload.message === "string" && payload.message.trim()) {
+      return payload.message.trim();
+    }
+  }
+
+  return getErrorMessage(error, fallback);
 };
 
 const isAbortError = (error: unknown) => {
@@ -108,27 +146,18 @@ const formatRange = (start?: string | null, end?: string | null) => {
   return `${left} s.d. ${right}`;
 };
 
-const addDaysIso = (startIso: string, days: number) => {
-  const normalized = normalizeIsoDate(startIso);
-  if (!isIsoDate(normalized)) return "";
-  const date = new Date(`${normalized}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return "";
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
-};
-
-const addYearsIso = (startIso: string, years: number) => {
-  const normalized = normalizeIsoDate(startIso);
-  if (!isIsoDate(normalized)) return "";
-  const date = new Date(`${normalized}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return "";
-  date.setFullYear(date.getFullYear() + years);
-  return date.toISOString().slice(0, 10);
-};
-
 const endOfDurationIso = (startIso: string, years: number) => {
-  const endExclusive = addYearsIso(startIso, years);
-  return endExclusive ? addDaysIso(endExclusive, -1) : "";
+  const normalized = normalizeIsoDate(startIso);
+  if (!isIsoDate(normalized)) return "";
+  const date = new Date(`${normalized}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const month = date.getUTCMonth();
+  date.setUTCFullYear(date.getUTCFullYear() + years);
+  // Keep February 29 in February when the target year is not a leap year.
+  if (date.getUTCMonth() !== month) date.setUTCDate(0);
+
+  return date.toISOString().slice(0, 10);
 };
 
 const resolveHistoryStatusLabel = (status: unknown) => {
@@ -159,7 +188,7 @@ export const FormPendataan = () => {
 
   const navState = (location.state ?? {}) as FormPendataanNavState;
   const kdflow = typeof navState.kdflow === "string" ? navState.kdflow : "";
-  const isLuarWilayah = navState.isLuarWilayah === true;
+  const isLuarWilayah = hasPenetapanGrant() && navState.isLuarWilayah === true;
   const isMatch = navState.isMatch === true;
 
   const [loading, setLoading] = useState(false);
@@ -178,20 +207,6 @@ export const FormPendataan = () => {
 
   const closeDialog = () => setDialog(null);
 
-  const showSuccess = (
-    title: string,
-    message: string,
-    onConfirm?: (() => void) | null,
-  ) => {
-    setDialog({
-      title,
-      message,
-      variant: "success",
-      confirmText: "OK",
-      onConfirm: onConfirm ?? null,
-    });
-  };
-
   const showError = (title: string, message: string) => {
     setDialog({
       title,
@@ -209,12 +224,13 @@ export const FormPendataan = () => {
   const [flowLabel, setFlowLabel] = useState("");
 
   const [masaAwal, setMasaAwal] = useState("");
-  const [masaAkhir, setMasaAkhir] = useState("");
+  const requiresStnkStart = ["11", "22"].includes(kdflow.slice(0, 2));
   const [durasiTahun, setDurasiTahun] = useState(1);
   const [tglPendataan, setTglPendataan] = useState(todayIso);
   const [masaInitializedFromTerdata, setMasaInitializedFromTerdata] =
     useState(false);
 
+  const masaAkhir = endOfDurationIso(masaAwal, durasiTahun);
   const tarifBulan = useMemo(() => durasiTahun * 12, [durasiTahun]);
 
   useEffect(() => {
@@ -269,7 +285,10 @@ export const FormPendataan = () => {
         setCalc(res.data);
       } catch (err: unknown) {
         if (isAbortError(err)) return;
-        const message = getErrorMessage(err, "Gagal memuat data kendaraan.");
+        const message = getCalculateTaxErrorMessage(
+          err,
+          "Gagal memuat data kendaraan.",
+        );
         setCalc(null);
         setError(message);
       } finally {
@@ -304,53 +323,6 @@ export const FormPendataan = () => {
 
     return () => controller.abort();
   }, [idwp]);
-
-  const reloadHistory = async () => {
-    if (!Number.isFinite(idwp) || !idwp) return;
-    const controller = new AbortController();
-    setHistoryLoading(true);
-    setHistoryError(null);
-    try {
-      const res = await pendataanApi.historyList(
-        { id_wp: idwp, page: 1, limit: 10, sort: "masaakhir", order: "desc" },
-        { signal: controller.signal },
-      );
-      setHistory(res.data?.items ?? []);
-    } catch (err: unknown) {
-      if (isAbortError(err)) return;
-      setHistory([]);
-      setHistoryError(getErrorMessage(err, "Gagal memuat riwayat pendataan."));
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
-
-  const reloadCalculate = async () => {
-    if (!Number.isFinite(idwp) || !idwp) return;
-    if (!kdflow) return;
-    const controller = new AbortController();
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await pendataanApi.calculateTax(
-        {
-          idwp,
-          idwpdata: idwp,
-          kdflow,
-          is_luar_wilayah: isLuarWilayah,
-          is_match: isMatch,
-        },
-        { signal: controller.signal },
-      );
-      setCalc(res.data);
-    } catch (err: unknown) {
-      if (isAbortError(err)) return;
-      setCalc(null);
-      setError(getErrorMessage(err, "Gagal memuat perhitungan pajak."));
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const lastTerdataMasaAkhir = useMemo(() => {
     const terdata = history.filter(isTerdataHistory);
@@ -398,11 +370,9 @@ export const FormPendataan = () => {
     const resolved =
       masaAwalMin && base && base < masaAwalMin ? masaAwalMin : base;
     setMasaAwal(resolved);
-    setMasaAkhir(endOfDurationIso(resolved, durasiTahun));
     setMasaInitializedFromTerdata(true);
   }, [
     lastTerdataMasaAkhir,
-    durasiTahun,
     masaInitializedFromTerdata,
     masaAwalMin,
   ]);
@@ -416,15 +386,7 @@ export const FormPendataan = () => {
     const resolved =
       masaAwalMin && base && base < masaAwalMin ? masaAwalMin : base;
     setMasaAwal(resolved);
-    setMasaAkhir(endOfDurationIso(resolved, durasiTahun));
-  }, [calc, durasiTahun, masaAwal, masaInitializedFromTerdata]);
-
-  useEffect(() => {
-    if (!masaAwal) return;
-    const next = endOfDurationIso(masaAwal, durasiTahun);
-    if (!next) return;
-    setMasaAkhir(next);
-  }, [masaAwal, durasiTahun]);
+  }, [calc, masaAwal, masaAwalMin, masaInitializedFromTerdata]);
 
   const kodeRekeningPkb = useMemo(() => {
     if (!calc) return "-";
@@ -482,6 +444,20 @@ export const FormPendataan = () => {
         return;
       }
 
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() + 90);
+      if (new Date(awalTerpilih + "T00:00:00") > cutoff) {
+        showError("Gagal", "Awal masa pajak tidak boleh lebih dari 90 hari dari hari ini.");
+        return;
+      }
+      if (requiresStnkStart && awalTerpilih !== normalizeIsoDate(calc.tglstnk)) {
+        showError("Gagal", "Awal masa pajak harus sama dengan awal masa berlaku STNK.");
+        return;
+      }
+      if (requiresStnkStart && durasiTahun !== 1) {
+        showError("Gagal", "Masa pajak untuk alur ini harus satu tahun.");
+        return;
+      }
       if (masaAwalMin && awalTerpilih < masaAwalMin) {
         showError(
           "Gagal",
@@ -500,7 +476,7 @@ export const FormPendataan = () => {
         },
       ];
 
-      await pendataanApi.save({
+      const saved = await pendataanApi.save({
         idwp,
         idwpdata: idwp,
         kdflow,
@@ -508,41 +484,24 @@ export const FormPendataan = () => {
         is_luar_wilayah: isLuarWilayah,
         masa_pajak_details,
       });
-      showSuccess("Berhasil", "Pendataan berhasil disimpan.");
-
-      try {
-        const refreshed = await pendataanApi.historyList({
-          id_wp: idwp,
-          page: 1,
-          limit: 10,
-        });
-        setHistory(refreshed.data?.items ?? []);
-      } catch {
-        const awal = masa_pajak_details[0]?.awal ?? masaAwal;
-        const akhir =
-          masa_pajak_details[masa_pajak_details.length - 1]?.akhir ?? masaAkhir;
-        const tarifpjk = calc.total_pajak;
-        setHistory((prev) => [
-          {
-            idpendataan: Date.now(),
-            spt: calc.spt,
-            idwpdata: idwp,
-            tglpendataan: tglPendataan,
-            masaawal: awal,
-            masaakhir: akhir,
-            tarifpjk,
-            kdflow,
-            status: "1",
-          },
-          ...prev,
-        ]);
+      const idpendataan = Number(saved.data?.idpendataan);
+      if (!Number.isFinite(idpendataan) || idpendataan <= 0) {
+        throw new Error("Pendataan tersimpan, tetapi ID pendataan tidak ditemukan.");
       }
 
-      setMasaAwal("");
-      setMasaAkhir("");
-      setMasaInitializedFromTerdata(false);
-
-      await Promise.allSettled([reloadHistory(), reloadCalculate()]);
+      const role = normalizeGroupCode(getStoredAccess()?.kdgroup);
+      if (!hasPenetapanGrant() || !["ADMINUPT", "ADMINISTRATOR", "PENETAPAN"].includes(role)) {
+        setDialog({
+          title: "Pendataan tersimpan",
+          message: "SPT siap diproses oleh petugas penetapan.",
+          variant: "success",
+          onConfirm: () => navigate("/transaksi/transaksi-pendataan", { replace: true }),
+        });
+        return;
+      }
+      navigate("/transaksi/transaksi-penetapan/proses", {
+        state: { idpendataan, idwpdata: idwp },
+      });
     } catch (err: unknown) {
       showError("Gagal", getErrorMessage(err, "Gagal menyimpan pendataan."));
     } finally {
@@ -793,13 +752,14 @@ export const FormPendataan = () => {
 
             <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className={labelClass}>Masa Pajak (Awal)</label>
+                <label htmlFor="masaAwal" className={labelClass}>Masa Pajak (Awal)</label>
                 <div className="relative mt-1">
                   <Calendar className={calendarIconClass} size={16} />
                   <input
                     type="date"
                     className={`${inputClass} pl-10`}
                     style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                    id="masaAwal"
                     value={masaAwal}
                     min={masaAwalMin || undefined}
                     onChange={(e) => {
@@ -816,13 +776,14 @@ export const FormPendataan = () => {
               </div>
 
               <div>
-                <label className={labelClass}>Masa Pajak (Akhir)</label>
+                <label htmlFor="masaAkhir" className={labelClass}>Masa Pajak (Akhir)</label>
                 <div className="relative mt-1">
                   <Calendar className={calendarIconClass} size={16} />
                   <input
                     type="date"
                     className={`${inputClass} pl-10`}
                     style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                    id="masaAkhir"
                     value={masaAkhir}
                     min={masaAwal || masaAwalMin || undefined}
                     disabled
@@ -834,9 +795,11 @@ export const FormPendataan = () => {
               </div>
 
               <div className="md:col-span-2">
-                <label className={labelClass}>Durasi</label>
+                <label htmlFor="durasiTahun" className={labelClass}>Durasi</label>
                 <select
+                    id="durasiTahun"
                   value={durasiTahun}
+                  disabled={requiresStnkStart}
                   onChange={(e) => setDurasiTahun(Number(e.target.value))}
                   className={`mt-1 ${inputClass}`}
                 >
@@ -864,13 +827,14 @@ export const FormPendataan = () => {
 
             <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className={labelClass}>Tanggal Pendataan</label>
+                <label htmlFor="tglPendataan" className={labelClass}>Tanggal Pendataan</label>
                 <div className="relative mt-1">
                   <Calendar className={calendarIconClass} size={16} />
                   <input
                     type="date"
                     className={`${inputClass} pl-10`}
                     style={{ colorScheme: isDarkMode ? "dark" : "light" }}
+                    id="tglPendataan"
                     value={tglPendataan}
                     onChange={(e) => setTglPendataan(e.target.value)}
                   />

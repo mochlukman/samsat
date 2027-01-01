@@ -39,6 +39,7 @@ import {
   type MasterWpDraft,
 } from "../../../../Api/masterwpDummy";
 import { AppDialog, SavingOverlay } from "../../../../shared/ui";
+import { getStoredAccess, normalizeGroupCode } from "../../../../shared/auth/access";
 
 const useDummy = false;
 
@@ -268,30 +269,14 @@ const getJnsPajakLabel = (item: JnsPajak) => {
   return `${item.kdjnspjk} - ${item.nmjnspjk}${keterangan}`;
 };
 
-const toBlokirPutPayload = (draft: MasterWpDraft) => {
-  const rawTglblokir =
-    typeof draft.tglblokir === "string"
-      ? draft.tglblokir
-      : typeof draft.tglhapus === "string"
-        ? draft.tglhapus
-        : "";
-  const tglblokir =
-    typeof rawTglblokir === "string" && rawTglblokir.trim() !== ""
-      ? rawTglblokir.trim()
-      : null;
-  const hasBlokir = tglblokir !== null;
-  const keteblokirValue =
-    typeof draft.keteblokir === "string" ? draft.keteblokir : "";
-  const groupblokirValue =
-    typeof draft.groupblokir === "string" && draft.groupblokir.trim() !== ""
-      ? draft.groupblokir.trim()
-      : null;
-  return {
-    tglblokir,
-    keteblokir: hasBlokir ? keteblokirValue : null,
-    stblokir: hasBlokir ? "1" : null,
-    groupblokir: hasBlokir ? groupblokirValue : null,
-  } as Record<string, unknown>;
+const normalizeBlokirGroup = (value: unknown): string | null => {
+  const group = normalizeGroupCode(value);
+  if (!group) return null;
+  if (group === "ADMIN") return "ADM";
+  if (group === "ADMINISTRATOR") return "ADM";
+  if (["ADMINUPT", "PENAGIHAN"].includes(group)) return "UPT";
+  if (group === "ADMINPOL" || group === "POLISI") return "POL";
+  return group;
 };
 
 export const FormBlokirKendaraanEdit = () => {
@@ -392,6 +377,11 @@ export const FormBlokirKendaraanEdit = () => {
     onConfirm?: () => void;
   } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [originalBlokir, setOriginalBlokir] = useState<{ date: string; ket: string } | null>(null);
+  const blokirChanged = !!draft && !!originalBlokir && (
+    (String(draft.tglblokir ?? "").trim()) !== originalBlokir.date ||
+    (String(draft.keteblokir ?? "").trim()) !== originalBlokir.ket
+  );
 
   const closeDialog = () => setDialog(null);
 
@@ -1127,7 +1117,7 @@ export const FormBlokirKendaraanEdit = () => {
       try {
         const fetched = useDummy
           ? await masterWpDummyApi.getById(idwp)
-          : await masterWpApi.getById(idwp);
+          : await masterWpApi.getForBlock(idwp);
         if (!isMounted) return;
         if (!fetched) {
           showInfo("Data Tidak Ditemukan", "Data tidak ditemukan", () => {
@@ -1142,6 +1132,10 @@ export const FormBlokirKendaraanEdit = () => {
           objekbadanno: fetched.objekbadanno,
           kodelokasi: fetched.kodelokasi,
         } satisfies MasterWpDraft);
+        setOriginalBlokir({
+          date: String(fetched.tglblokir ?? "").trim(),
+          ket: String(fetched.keteblokir ?? "").trim(),
+        });
       } finally {
         if (isMounted) setDraftLoading(false);
       }
@@ -1213,6 +1207,18 @@ export const FormBlokirKendaraanEdit = () => {
   const handleSave = () => {
     if (!draft || isSaving) return;
 
+    const tglblokir = String(draft.tglblokir ?? "").trim();
+    const owner = normalizeBlokirGroup(draft.groupblokir);
+    const reason = String(draft.keteblokir ?? "").trim();
+    if (owner && owner !== normalizeBlokirGroup(getStoredAccess()?.kdgroup)) {
+      showInfo("Akses Ditolak", "Blokir hanya dapat diubah oleh kelompok asal.");
+      return;
+    }
+    if (tglblokir ? ["", ".", "-"].includes(reason) : !!reason) {
+      showInfo("Validasi", tglblokir ? "Keterangan blokir wajib diisi." : "Kosongkan keterangan saat membuka blokir.");
+      return;
+    }
+
     showWarningConfirm(
       "Konfirmasi Simpan",
       "Yakin ingin simpan perubahan?",
@@ -1232,10 +1238,7 @@ export const FormBlokirKendaraanEdit = () => {
               readyDraft.idwp !== null &&
               String(readyDraft.idwp) !== ""
             ) {
-              await masterWpApi.update(
-                readyDraft.idwp,
-                toBlokirPutPayload(readyDraft),
-              );
+              await masterWpApi.block(readyDraft.idwp, tglblokir || null, reason || null);
             }
             showSuccess("Berhasil", "Data berhasil disimpan", () => {
               closeDialog();
@@ -1313,7 +1316,7 @@ export const FormBlokirKendaraanEdit = () => {
                 <div className={`h-9 w-28 rounded ${skeletonBaseClass}`} />
               </div>
 
-              <div className="flex mb-6 gap-2">
+              <div className="flex flex-wrap mb-6 gap-2" aria-hidden="true">
                 <div className={`h-10 flex-1 min-w-[150px] rounded ${skeletonBaseClass}`} />
                 <div className={`h-10 flex-1 min-w-[150px] rounded ${skeletonBaseClass}`} />
                 <div className={`h-10 flex-1 min-w-[150px] rounded ${skeletonBaseClass}`} />
@@ -1348,8 +1351,8 @@ export const FormBlokirKendaraanEdit = () => {
                 </div>
                 <button
                   onClick={handleSave}
-                  disabled={isSaving}
-                  className="px-10 py-2 rounded-md text-xs font-bold tracking-widest text-white shadow-lg transition bg-green-600 hover:bg-green-700 disabled:opacity-60"
+                  disabled={isSaving || !blokirChanged}
+                  className="px-10 py-2 rounded-md text-xs font-bold tracking-widest text-white shadow-lg transition bg-green-600 hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSaving ? "MENYIMPAN..." : "SIMPAN"}
                 </button>
@@ -1401,7 +1404,7 @@ export const FormBlokirKendaraanEdit = () => {
                     type="date"
                     className={inputClass}
                     style={{ colorScheme: isDarkMode ? "dark" : "light" }}
-                    value={draft?.tglblokir ?? draft?.tglhapus ?? ""}
+                    value={draft?.tglblokir ?? ""}
                     onChange={(e) => updateDraft({ tglblokir: e.target.value })}
                   />
                   <button

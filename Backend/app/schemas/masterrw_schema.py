@@ -1,14 +1,18 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
+
+KdrwValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=3),
+]
 
 
 class MasterRwCreate(BaseModel):
     idkelurahan: int
     alamat: str
     status: str
-    kdrw: Optional[str] = None
+    kdrw: KdrwValue
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
 
@@ -17,7 +21,7 @@ class MasterRwUpdate(BaseModel):
     idkelurahan: Optional[int] = None
     alamat: Optional[str] = None
     status: Optional[str] = None
-    kdrw: Optional[str] = None
+    kdrw: KdrwValue | None = None
     updated_by: Optional[str] = None
 
 

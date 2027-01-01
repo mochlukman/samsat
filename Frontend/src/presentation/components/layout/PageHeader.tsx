@@ -12,11 +12,11 @@ export const PageHeader = ({
   isDarkMode,
 }: PageHeaderProps) => {
   return (
-    <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+    <div className="mb-5 flex flex-col md:flex-row justify-between items-start md:items-end gap-1">
       <div>
-        <span className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-1 block">
+        {moduleLabel !== pageTitle && <span className="text-sm font-medium text-gray-500 mb-1 block">
           {moduleLabel}
-        </span>
+        </span>}
         <h1
           className={`text-2xl font-bold ${
             isDarkMode ? 'text-white' : 'text-gray-800'

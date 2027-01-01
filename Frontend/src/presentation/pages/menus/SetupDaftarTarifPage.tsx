@@ -199,6 +199,17 @@ const normalizeDecimalInput = (value: unknown, scale: number) => {
   return num.toFixed(scale)
 }
 
+// Match the backend's midpoint-to-even rounding without binary floating point ties.
+const calculateVehicleTariff = (value: string, weight: string) => {
+  const normalized = normalizeDecimalInput(weight, 4)
+  if (!/^[0-9]+$/.test(value) || !/^[0-9]+[.][0-9]{4}$/.test(normalized)) return ''
+  const product = BigInt(value) * BigInt(normalized.replace('.', ''))
+  const whole = product / 10000n
+  const remainder = product % 10000n
+  const roundUp = remainder > 5000n || (remainder === 5000n && whole % 2n === 1n)
+  return String(roundUp ? whole + 1n : whole)
+}
+
 const formatBobotLabel = (value: string) => value.replace('.', ',')
 
 const buildFormState = (item?: MasterTarifApiItem | null): FormState => ({
@@ -215,9 +226,9 @@ const buildFormState = (item?: MasterTarifApiItem | null): FormState => ({
   golbs: item?.golbs ? String(item.golbs) : '',
   golum: item?.golum ? String(item.golum) : '',
   kdumum: item?.kdumum ? String(item.kdumum) : '',
-  nilaijual: normalizeNumberInput(item?.nilaijual),
+  nilaijual: item?.nilaijual == null ? '' : String(Math.round(Number(item.nilaijual))),
   bobot: normalizeDecimalInput(item?.bobot, 4),
-  nilaitarif: normalizeNumberInput(item?.nilaitarif),
+  nilaitarif: item?.nilaitarif == null ? '' : String(Math.round(Number(item.nilaitarif))),
   status:
     item?.status !== undefined && item?.status !== null && String(item.status) !== ''
       ? String(item.status)
@@ -845,6 +856,20 @@ export const SetupDaftarTarifPage = () => {
         setSubmitError('Nilai bobot harus dipilih dari daftar yang tersedia.')
         return
       }
+      if (activeTab === 'pajak') {
+        const year = Number(formState.thnbuat)
+        if (!Number.isInteger(year) || year < 1 || year > new Date().getFullYear()) {
+          throw new Error('Tahun kendaraan tidak valid atau melebihi tahun ini.')
+        }
+        if (![formState.kdjnstarif, formState.namatarif, formState.kodebbm, formState.golbs,
+          formState.golum, formState.cylinder, normalizedBobot].every((field) => field.trim())) {
+          throw new Error('Lengkapi data tarif kendaraan dan pilih bobot.')
+        }
+        const expected = calculateVehicleTariff(formState.nilaijual, normalizedBobot)
+        if (Number(expected) <= 0 || expected !== formState.nilaitarif) {
+          throw new Error('Periksa NJKB dan bobot, lalu klik Hitung sebelum menyimpan.')
+        }
+      }
       const basePayload = {
         kdjnstarif: formState.kdjnstarif,
         namatarif: formState.namatarif,
@@ -888,14 +913,9 @@ export const SetupDaftarTarifPage = () => {
   }
 
   const handleHitung = () => {
-    const njkb = toIntegerValue(formState.nilaijual)
-    const bobot = toDecimalValue(formState.bobot, 4)
-    if (njkb === null || bobot === null) return
-    const hasil = Math.round(njkb * bobot)
-    setFormState((prev) => ({
-      ...prev,
-      nilaitarif: String(hasil),
-    }))
+    const nilaitarif = calculateVehicleTariff(formState.nilaijual, formState.bobot)
+    setSubmitError(Number(nilaitarif) > 0 ? null : 'Isi NJKB dan pilih bobot yang valid.')
+    setFormState((prev) => ({ ...prev, nilaitarif }))
   }
 
   const filteredData = useMemo(() => {
@@ -1462,6 +1482,7 @@ export const SetupDaftarTarifPage = () => {
         >
           <div className="flex gap-2 w-full sm:w-auto">
             <select
+            aria-label="Jenis tarif"
               value={selectedJenisTarif}
               onChange={(event) => {
                 setSelectedJenisTarif(event.target.value)
@@ -1482,6 +1503,7 @@ export const SetupDaftarTarifPage = () => {
             </select>
             {activeTab === 'pajak' ? (
               <select
+            aria-label="Merek"
                 value={selectedMerk}
                 onChange={(event) => {
                   setSelectedMerk(event.target.value)
@@ -1503,6 +1525,7 @@ export const SetupDaftarTarifPage = () => {
             ) : null}
             {activeTab === 'pajak' ? (
               <select
+            aria-label="Tipe"
                 value={selectedTipe}
                 onChange={(event) => {
                   setSelectedTipe(event.target.value)
@@ -1553,6 +1576,7 @@ export const SetupDaftarTarifPage = () => {
             >
               <span>Tampilkan</span>
               <select
+              aria-label="Jumlah baris per halaman"
                 value={itemsPerPage}
                 onChange={(event) => {
                   setItemsPerPage(Number(event.target.value))
@@ -1726,7 +1750,7 @@ export const SetupDaftarTarifPage = () => {
                         : 'border-gray-300 text-gray-600'
                     } disabled:opacity-50`}
                   >
-                    Prev
+              Sebelumnya
                   </button>
                   {visiblePages.map((page) => (
                     <button
@@ -1754,7 +1778,7 @@ export const SetupDaftarTarifPage = () => {
                         : 'border-gray-300 text-gray-600'
                     } disabled:opacity-50`}
                   >
-                    Next
+              Berikutnya
                   </button>
                 </div>
               </div>

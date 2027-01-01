@@ -1,0 +1,957 @@
+%PDF-1.3
+%ºß¬à
+3 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 4 0 R
+>>
+endobj
+4 0 obj
+<<
+/Length 4633
+>>
+stream
+0.200025 w
+0 G
+0. 0.42 0.4 rg
+0. 841.8899999999999864 596. -7. re
+f
+BT
+/F2 10 Tf
+11.5 TL
+0. 0.42 0.396 rg
+44. 799.8899999999999864 Td
+(e-SAMSAT    /    MALUKU UTARA) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0. 0.42 0.396 rg
+422. 799.8899999999999864 Td
+(RAHASIA    /    INTERNAL) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0.082 0.204 0.314 rg
+44. 762.8899999999999864 Td
+(HASIL PERBAIKAN KEAMANAN   /   DEMO) Tj
+ET
+BT
+/F2 23 Tf
+26.4499999999999993 TL
+0.082 0.204 0.314 rg
+44. 731.8899999999999864 Td
+(Ringkasan hasil) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 697.8899999999999864 Td
+(Keputusan rilis) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 680.8899999999999864 Td
+(Tunda penggunaan data nyata. Pembatasan wilayah untuk KTP, setoran pajak dan pegawai lulus uji lokal.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 666.8899999999999864 Td
+(Tim belum menguji server demo, sertifikat, konfigurasi proxy atau hak PostgreSQL. Semua temuan tetap) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 652.8899999999999864 Td
+(memerlukan verifikasi sebelum penutupan formal.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 633.8899999999999864 Td
+(Acuan pemeriksaan adalah Laporan Uji Ulang Keamanan e-SAMSAT Demo versi 1.1 tanggal 16 Desember) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 619.8899999999999864 Td
+(2026. Perubahan lokal berangkat dari Backend 7d7f8e6 dan Frontend 0b8ee84. Pengujian menggunakan) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 605.8899999999999864 Td
+(data sintetis dan SQLite. Tidak ada perubahan pada akun, data atau layanan demo.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 566.8899999999999864 Td
+(Hasil pengujian) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 549.8899999999999864 Td
+(- Backend terfokus | 49 lulus pada test_security.py, test_audit_remediation.py dan test_setoran_pajak_list.py.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 535.8899999999999864 Td
+(Hasil ini termasuk dalam rangkaian lengkap.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 516.8899999999999864 Td
+(- Backend lengkap | 122 lulus, 9 dilewati dan 2 gagal. Pengujian yang dilewati tidak menjadi bukti) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 502.8899999999999864 Td
+(keberhasilan.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 483.8899999999999864 Td
+(- Frontend | 17 tes Node lulus. Build TypeScript dan Vite berhasil dengan peringatan ukuran bundel.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 469.8899999999999864 Td
+(Pemeriksaan hasil build tidak menemukan contoh angka dan pelat yang dilaporkan.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 430.8899999999999864 Td
+(Dua kegagalan yang sudah ada) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 413.8899999999999864 Td
+(Kedua tes juga gagal saat dijalankan terpisah pada salinan Backend 7d7f8e6. Tes konfigurasi alur di) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 399.8899999999999864 Td
+(test_hitung_tarif.py merujuk variabel res yang belum didefinisikan. Tes penetapan di) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 385.8899999999999864 Td
+(test_penetapan_process.py mengharapkan nilai '2' dan menerima '1'. Konfirmasi aturan bisnis sebelum) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 371.8899999999999864 Td
+(mengubah logika penetapan atau ekspektasi tes.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 332.8899999999999864 Td
+(Dampak bagi pengguna) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 315.8899999999999864 Td
+(Pengguna perlu masuk kembali setelah pergantian format token. Administrator pusat tetap dapat melihat) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 301.8899999999999864 Td
+(lintas wilayah. Peran dengan akses wilayah memerlukan pemetaan UPT atau kabupaten yang valid.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 287.8899999999999864 Td
+(Dashboard sementara menampilkan petunjuk layanan sampai sumber data ringkasan tersedia.) Tj
+ET
+0.8 0.85 0.87 RG
+44. 54.8899999999999864 m
+550. 54.8899999999999864 l
+S
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.082 0.204 0.314 rg
+44. 34.8899999999999864 Td
+(17 Desember 2026     /     Verifikasi lokal) Tj
+ET
+BT
+/F2 9 Tf
+10.3499999999999996 TL
+0. 0.42 0.396 rg
+504. 34.8899999999999864 Td
+(01   /   03) Tj
+ET
+endstream
+endobj
+5 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 6 0 R
+>>
+endobj
+6 0 obj
+<<
+/Length 5273
+>>
+stream
+0.200025 w
+0.8 0.85 0.87 RG
+0. 0.42 0.4 rg
+0. 841.8899999999999864 596. -7. re
+f
+BT
+/F2 10 Tf
+11.5 TL
+0. 0.42 0.396 rg
+44. 799.8899999999999864 Td
+(e-SAMSAT    /    MALUKU UTARA) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0. 0.42 0.396 rg
+422. 799.8899999999999864 Td
+(RAHASIA    /    INTERNAL) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0.082 0.204 0.314 rg
+44. 762.8899999999999864 Td
+(HASIL PERBAIKAN KEAMANAN   /   DEMO) Tj
+ET
+BT
+/F2 23 Tf
+26.4499999999999993 TL
+0.082 0.204 0.314 rg
+44. 731.8899999999999864 Td
+(Akses dan validasi aplikasi) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 697.8899999999999864 Td
+(P-02 | Kritis | KTP - lulus lokal) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 680.8899999999999864 Td
+(API membatasi daftar, total dropdown, pencarian dan detail berdasarkan kabupaten/kota akun. Perubahan) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 666.8899999999999864 Td
+(data tidak boleh memindahkan wilayah melalui formulir KTP. Tes dua wilayah memeriksa hasil lokal, respons) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 652.8899999999999864 Td
+(404 untuk detail luar wilayah, 403 tanpa pemetaan, dan akses administrator. Tinjau riwayat akses KTP) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 638.8899999999999864 Td
+(bersama pengelola sistem.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 599.8899999999999864 Td
+(P-03 | Tinggi | Setoran - lulus lokal) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 582.8899999999999864 Td
+(Daftar memakai UPT sesi meskipun klien meminta UPT lain. Pemeriksaan kepemilikan mencakup detail,) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 568.8899999999999864 Td
+(cetak, pembayaran tersedia dan perubahan setoran. API memeriksa UPT bendahara saat membuat atau) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 554.8899999999999864 Td
+(mengubah header. Tes mencakup pengabaian parameter UPT, penolakan pindah UPT dan akses ke ID luar) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 540.8899999999999864 Td
+(unit. Uji lagi proses simpan rincian dan cetak dengan view PostgreSQL.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 501.8899999999999864 Td
+(P-04 | Sedang | Pegawai - lulus lokal) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 484.8899999999999864 Td
+(Daftar dan detail mengikuti UPT. NIK, telepon dan ID KTP disembunyikan bagi nonadministrator. NIP tetap) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 470.8899999999999864 Td
+(tersedia untuk laporan. Akses langsung master pegawai dibatasi ke administrator, adminupt, bapenda,) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 456.8899999999999864 Td
+(penerimaan, penagihan dan penetapan. Pemilik proses perlu mengonfirmasi daftar peran tersebut dan) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 442.8899999999999864 Td
+(menguji pemilihan penanda tangan.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 403.8899999999999864 Td
+(P-05 | Sedang | Pencarian kendaraan - lulus lokal) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 386.8899999999999864 Td
+(API menolak wildcard, parameter asing termasuk search_key dan search_value, serta teks bebas di bawah) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 372.8899999999999864 Td
+(tiga karakter. Gunakan nama kolom sebagai parameter. Pencocokan persis dan kode pendek dikecualikan) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 358.8899999999999864 Td
+(dari batas panjang. Batas halaman 200 baris. Pemantauan volume pencarian masih perlu disiapkan.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 319.8899999999999864 Td
+(P-06 | Rendah | Masa pajak - lulus lokal) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 302.8899999999999864 Td
+(Hitung dan cetak menerima yearcount 1 sampai 30 atau tanpa nilai. Layanan mensyaratkan minimal satu) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 288.8899999999999864 Td
+(tahun. Nilai -5, 0 dan 999 menghasilkan JSON 422. Tes tahun kabisat memastikan 29 Februari bergeser ke) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 274.8899999999999864 Td
+(28 Februari pada tahun biasa berikutnya. Konfirmasi batas maksimum dengan pemilik proses.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 235.8899999999999864 Td
+(P-12 | Rendah | Dashboard - build terverifikasi) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 218.8899999999999864 Td
+(Kartu, grafik dan log transaksi simulasi dihapus dari DashboardPage.tsx. Tim perlu memeriksa tampilan) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 204.8899999999999864 Td
+(setelah login pada hasil deployment.) Tj
+ET
+0.8 0.85 0.87 RG
+44. 54.8899999999999864 m
+550. 54.8899999999999864 l
+S
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.082 0.204 0.314 rg
+44. 34.8899999999999864 Td
+(17 Desember 2026     /     Verifikasi lokal) Tj
+ET
+BT
+/F2 9 Tf
+10.3499999999999996 TL
+0. 0.42 0.396 rg
+504. 34.8899999999999864 Td
+(02   /   03) Tj
+ET
+endstream
+endobj
+7 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 8 0 R
+>>
+endobj
+8 0 obj
+<<
+/Length 5717
+>>
+stream
+0.200025 w
+0.8 0.85 0.87 RG
+0. 0.42 0.4 rg
+0. 841.8899999999999864 596. -7. re
+f
+BT
+/F2 10 Tf
+11.5 TL
+0. 0.42 0.396 rg
+44. 799.8899999999999864 Td
+(e-SAMSAT    /    MALUKU UTARA) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0. 0.42 0.396 rg
+422. 799.8899999999999864 Td
+(RAHASIA    /    INTERNAL) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0.082 0.204 0.314 rg
+44. 762.8899999999999864 Td
+(HASIL PERBAIKAN KEAMANAN   /   DEMO) Tj
+ET
+BT
+/F2 23 Tf
+26.4499999999999993 TL
+0.082 0.204 0.314 rg
+44. 731.8899999999999864 Td
+(Sesi, infrastruktur dan tindak lanjut) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 697.8899999999999864 Td
+(P-01 | Tinggi | HTTPS - terbuka) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 680.8899999999999864 Td
+(Infrastruktur perlu memasang sertifikat sah di kedua host, mengaktifkan redirect 301 dan HSTS, lalu) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 666.8899999999999864 Td
+(membangun ulang frontend dengan API HTTPS. Verifikasi cookie __Host-samsat, Secure, HttpOnly dan) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 652.8899999999999864 Td
+(SameSite. Selama HTTP masih digunakan, kredensial dan token tetap berisiko.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 613.8899999999999864 Td
+(P-07 dan P-08 | Sedang | Batas permintaan - sebagian) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 596.8899999999999864 Td
+(Penghitung atomik di tabel app_request_window dipakai bersama antarproses. Batas per 60 detik adalah 60) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 582.8899999999999864 Td
+(GET publik per IP per rute, 20 login per IP dan 8 login per pasangan IP dan ID pengguna. Respons 429) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 568.8899999999999864 Td
+(menyertakan Retry-After. Login berhasil juga dihitung. Uji lintas worker dan pastikan proxy meneruskan) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 554.8899999999999864 Td
+(alamat klien tepercaya. Jeda adaptif belum diterapkan.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 515.8899999999999864 Td
+(P-09 | Sedang | SQL Server lama - perlu verifikasi) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 498.8899999999999864 Td
+(Kode awal sudah menghapus rute mobile lama. Tes memastikan rute tersebut tidak terdaftar. Periksa) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 484.8899999999999864 Td
+(layanan terpisah, rotasi kunci lama dan tinjau akun SQL Server serta hash MD5 yang tersisa.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 445.8899999999999864 Td
+(P-10 dan P-13 | Sedang dan rendah | Akun - sebagian) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 428.8899999999999864 Td
+(Sesi berlaku maksimal dua jam dan berakhir setelah sekitar 30 menit tanpa aktivitas. Sandi baru wajib) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 414.8899999999999864 Td
+(minimal 12 karakter dan melewati pemeriksaan pola umum. Mode HTTP masih memakai sessionStorage.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 400.8899999999999864 Td
+(MFA administrator, penggantian sandi bawaan dan pemeriksaan akun aktif masih perlu dilakukan.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 361.8899999999999864 Td
+(P-11 dan P-14 | Rendah dan sedang | Infrastruktur - terbuka) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 344.8899999999999864 Td
+(Periksa banner IIS, ASP.NET dan Uvicorn dari luar proxy. Uji CSP tanpa style inline termasuk alur cetak.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 330.8899999999999864 Td
+(DBA perlu memisahkan role aplikasi dan laporan, mencabut hak berlebih dan menguji Row Level Security) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 316.8899999999999864 Td
+(pada tabel wilayah. Kontrol ini belum diverifikasi pada server.) Tj
+ET
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0. 0.42 0.396 rg
+44. 277.8899999999999864 Td
+(Urutan penerapan dan bukti) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 260.8899999999999864 Td
+(1. Siapkan TLS dan role database. Pastikan tabel app_request_window beserta indeks deadline tersedia) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 246.8899999999999864 Td
+(sebelum trafik masuk. Aplikasi mendaftarkannya melalui create_all. Beri role runtime akses baca, tambah,) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 232.8899999999999864 Td
+(ubah dan hapus pada tabel penghitung.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 213.8899999999999864 Td
+(2. Rilis backend dan frontend bersama. Uji dua UPT dengan data sintetis. Catat respons 200 untuk akses) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 199.8899999999999864 Td
+(sah, 404 untuk objek luar wilayah dan 403 bila pemetaan kosong.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 180.8899999999999864 Td
+(3. Simpan hasil uji login, batas permintaan, sertifikat, header dan izin database tanpa token atau data) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.082 0.204 0.314 rg
+44. 166.8899999999999864 Td
+(pribadi. Minta tim audit memverifikasi ulang sebelum membuka akses lebih luas.) Tj
+ET
+0.8 0.85 0.87 RG
+44. 54.8899999999999864 m
+550. 54.8899999999999864 l
+S
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.082 0.204 0.314 rg
+44. 34.8899999999999864 Td
+(17 Desember 2026     /     Verifikasi lokal) Tj
+ET
+BT
+/F2 9 Tf
+10.3499999999999996 TL
+0. 0.42 0.396 rg
+504. 34.8899999999999864 Td
+(03   /   03) Tj
+ET
+endstream
+endobj
+1 0 obj
+<</Type /Pages
+/Kids [3 0 R 5 0 R 7 0 R ]
+/Count 3
+>>
+endobj
+9 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+10 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+11 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+12 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+13 0 obj
+<<
+/Type /Font
+/BaseFont /Courier
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+14 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+15 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+16 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+17 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Roman
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+18 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+19 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Italic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+20 0 obj
+<<
+/Type /Font
+/BaseFont /Times-BoldItalic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+21 0 obj
+<<
+/Type /Font
+/BaseFont /ZapfDingbats
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+22 0 obj
+<<
+/Type /Font
+/BaseFont /Symbol
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+2 0 obj
+<<
+/ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
+/Font <<
+/F1 9 0 R
+/F2 10 0 R
+/F3 11 0 R
+/F4 12 0 R
+/F5 13 0 R
+/F6 14 0 R
+/F7 15 0 R
+/F8 16 0 R
+/F9 17 0 R
+/F10 18 0 R
+/F11 19 0 R
+/F12 20 0 R
+/F13 21 0 R
+/F14 22 0 R
+>>
+/XObject <<
+>>
+>>
+endobj
+23 0 obj
+<<
+/Producer (jsPDF 4.2.0)
+/CreationDate (D:20261217075834+07'00')
+>>
+endobj
+24 0 obj
+<<
+/Type /Catalog
+/Pages 1 0 R
+/OpenAction [3 0 R /FitH null]
+/PageLayout /OneColumn
+>>
+endobj
+xref
+0 25
+0000000000 65535 f 
+0000016205 00000 n 
+0000018038 00000 n 
+0000000015 00000 n 
+0000000152 00000 n 
+0000004837 00000 n 
+0000004974 00000 n 
+0000010299 00000 n 
+0000010436 00000 n 
+0000016274 00000 n 
+0000016399 00000 n 
+0000016530 00000 n 
+0000016664 00000 n 
+0000016802 00000 n 
+0000016926 00000 n 
+0000017055 00000 n 
+0000017187 00000 n 
+0000017323 00000 n 
+0000017451 00000 n 
+0000017578 00000 n 
+0000017707 00000 n 
+0000017840 00000 n 
+0000017942 00000 n 
+0000018290 00000 n 
+0000018376 00000 n 
+trailer
+<<
+/Size 25
+/Root 24 0 R
+/Info 23 0 R
+/ID [ <D49A9B271EF1FF7682DC6DEE16A90FD2> <D49A9B271EF1FF7682DC6DEE16A90FD2> ]
+>>
+startxref
+18480
+%%EOF

@@ -1,6 +1,6 @@
-import { Save, ChevronDown, Search, ArrowLeft } from "lucide-react";
+import { Save, ChevronDown, ChevronLeft, Search } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
-import { useNavigate, useParams, useOutletContext } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useOutletContext } from "react-router-dom";
 import { getStoredAuth } from "../../../../Api/appuser";
 import {
   getBendaharaList,
@@ -10,7 +10,7 @@ import {
   type CreateSetoranPayload,
 } from "../../../../Api/setoranpajak";
 import { getErrorMessage } from "../../../../shared/helpers";
-import { AppDialog, SavingOverlay } from "../../../../shared/ui";
+import { AppDialog, SavingOverlay, SectionCard } from "../../../../shared/ui";
 import type { MainLayoutOutletContext } from "../../../layouts/MainLayout";
 
 type DialogState = {
@@ -33,6 +33,7 @@ export const FormSetoranPajakEdit = () => {
   const { idsts } = useParams<{ idsts: string }>();
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -65,7 +66,11 @@ export const FormSetoranPajakEdit = () => {
           getBendaharaList()
         ]);
 
-        setBendaharaList(Array.isArray(bendData) ? bendData : []);
+        if (!detailData.can_edit) {
+          navigate("/setoran/setoran-pajak", { replace: true });
+          return;
+        }
+        setBendaharaList(bendData.filter(b => b.idupt === detailData.idupt));
 
         // Mapping field dari response API Detail
         setFormState({
@@ -92,11 +97,11 @@ export const FormSetoranPajakEdit = () => {
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [idsts]);
+  }, [idsts, navigate]);
 
   const doUpdate = async () => {
     // Validasi: pastikan idbend sudah terpilih jika user ingin update
-    if (!formState.tglsts || !formState.keterangan) {
+    if (!formState.tglsts || !formState.keterangan.trim()) {
       setDialog({
         title: "Validasi Gagal",
         message: "Tanggal dan Keterangan wajib diisi.",
@@ -107,7 +112,7 @@ export const FormSetoranPajakEdit = () => {
 
     const payload: Partial<CreateSetoranPayload> = {
       tglsts: formState.tglsts,
-      keterangan: formState.keterangan,
+      keterangan: formState.keterangan.trim(),
       // Jika idbend masih kosong (user tidak ubah), pastikan backend menangani 
       // atau kirim ID bendahara yang lama jika tersedia.
       idbend: formState.idbend ? Number(formState.idbend) : undefined,
@@ -120,7 +125,7 @@ export const FormSetoranPajakEdit = () => {
         title: "Berhasil",
         message: "Perubahan data berhasil disimpan.",
         variant: "success",
-        onConfirm: () => navigate("/setoran/setoran-pajak", { replace: true }),
+        onConfirm: () => navigate("/setoran/setoran-pajak", { replace: true, state: location.state }),
       });
     } catch (e) {
       const msg = getErrorMessage(e);
@@ -134,9 +139,10 @@ export const FormSetoranPajakEdit = () => {
     b.nama?.toLowerCase().includes(bendSearch.toLowerCase())
   );
 
-  const gridRowClass = `grid grid-cols-[180px_1fr] text-xs border-t ${isDarkMode ? "border-slate-600" : "border-gray-300"}`;
-  const labelCellClass = `px-3 py-2 border-r font-semibold ${isDarkMode ? "border-slate-600 bg-slate-700 text-slate-100" : "border-gray-300 bg-gray-100 text-gray-700"}`;
-  const inputSurfaceClass = isDarkMode ? "bg-slate-900 border-slate-500 text-slate-100" : "bg-gray-100 border-gray-300 text-gray-700";
+  const gridRowClass = `grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] gap-1 sm:gap-4 p-3 sm:px-5 text-sm border-b ${isDarkMode ? "border-slate-700" : "border-slate-200"}`;
+  const labelCellClass = "px-2 sm:py-4 font-semibold";
+  const inputSurfaceClass = isDarkMode ? "bg-slate-900 border-slate-700 text-white" : "bg-white border-gray-300 text-black";
+  const fieldClass = `w-full p-2 rounded border focus:ring-2 focus:ring-blue-500 outline-none ${inputSurfaceClass}`;
 
   if (initialLoading) {
     return (
@@ -148,7 +154,7 @@ export const FormSetoranPajakEdit = () => {
   }
 
   return (
-    <div className="w-full overflow-x-auto pb-20">
+    <div className={`-mb-6 -mt-3 flex min-h-0 flex-col gap-3 text-sm ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
       <AppDialog
         open={dialog !== null}
         isDarkMode={isDarkMode}
@@ -161,22 +167,20 @@ export const FormSetoranPajakEdit = () => {
       />
       <SavingOverlay open={loading} isDarkMode={isDarkMode} label="Menyimpan perubahan..." />
 
-      <div className={`min-w-[860px] border rounded-md ${isDarkMode ? "border-slate-600 bg-slate-800" : "border-gray-300 bg-white"}`}>
-        <div className={`px-3 py-1 text-center text-[13px] font-bold rounded-t-md flex items-center justify-between ${isDarkMode ? "bg-slate-700 text-slate-100" : "bg-[#f1c40f] text-[#423304]"}`}>
-           <button onClick={() => navigate(-1)} className="hover:opacity-70"><ArrowLeft size={16}/></button>
-           <span>Edit Setoran Pajak</span>
-           <div className="w-4"></div>
-        </div>
+      <SectionCard title="Edit Setoran Pajak" subtitle="Informasi setoran pajak (STS)" isDarkMode={isDarkMode} noPadding>
+        <div className="overflow-visible">
 
         {/* Tanggal STS */}
         <div className={gridRowClass}>
-          <div className={labelCellClass}>Tanggal STS</div>
+          <label htmlFor="sts-date" className={labelCellClass}>Tanggal STS</label>
           <div className="px-2 py-1.5 flex items-center">
             <input
+              id="sts-date"
               type="date"
+              max={new Date().toLocaleDateString("sv-SE")}
               value={formState.tglsts}
               onChange={(e) => setFormState((p) => ({ ...p, tglsts: e.target.value }))}
-              className={`h-6 px-2 border rounded-sm text-xs outline-none focus:ring-1 focus:ring-blue-500 ${inputSurfaceClass} ${isDarkMode ? "[color-scheme:dark]" : "[color-scheme:light]"}`}
+              className={`${fieldClass} w-36 text-sm ${isDarkMode ? "[color-scheme:dark]" : "[color-scheme:light]"}`}
             />
           </div>
         </div>
@@ -185,7 +189,7 @@ export const FormSetoranPajakEdit = () => {
         <div className={gridRowClass}>
           <div className={labelCellClass}>UPT Penyetor</div>
           <div className="px-2 py-1.5">
-            <div className={`h-6 px-2 border rounded-sm text-xs flex items-center w-[400px] opacity-70 cursor-not-allowed ${isDarkMode ? "bg-slate-700 border-slate-600 text-slate-300" : "bg-gray-200 border-gray-300 text-gray-600"}`}>
+            <div className={`${fieldClass} flex min-h-11 max-w-lg items-center cursor-not-allowed`}>
               <span className="truncate">{formState.uptd_penyetor}</span>
             </div>
             <p className="text-[10px] mt-1 text-gray-400 italic font-medium">* UPT tidak dapat diubah.</p>
@@ -194,29 +198,35 @@ export const FormSetoranPajakEdit = () => {
 
         {/* Bendahara (Searchable Dropdown) */}
         <div className={gridRowClass}>
-          <div className={labelCellClass}>Bendahara</div>
+          <div id="sts-Bend" className={labelCellClass}>Bendahara</div>
           <div className="px-2 py-1.5" ref={bendRef}>
-            <div className="relative w-[400px]">
-              <div
+            <div className="relative w-full max-w-lg" onKeyDown={event => {
+              if (event.key === "Escape") {
+                setShowBendDropdown(false);
+                event.currentTarget.querySelector("button")?.focus();
+              }
+            }}>
+              <button type="button" aria-labelledby="sts-Bend sts-Bend-value" aria-expanded={showBendDropdown}
                 onClick={() => setShowBendDropdown(!showBendDropdown)}
-                className={`h-6 px-2 border rounded-sm text-xs flex items-center justify-between cursor-pointer ${inputSurfaceClass}`}
+                className={`${fieldClass} flex items-center justify-between gap-2 text-left text-sm font-normal cursor-pointer`}
               >
-                <span className="truncate">
+                <span id="sts-Bend-value" className="truncate">
                   {/* Tampilkan penyetor_name dari detail, atau nama dari list bendahara jika sudah dipilih */}
                   {formState.idbend 
                     ? bendaharaList.find((b) => String(b.idbend) === formState.idbend)?.nama 
                     : formState.penyetor_name || "Pilih Bendahara..."}
                 </span>
                 <ChevronDown size={14} className={showBendDropdown ? "rotate-180 transition-transform" : "transition-transform"} />
-              </div>
+              </button>
               
               {showBendDropdown && (
-                <div className={`absolute z-50 w-full mt-1 border rounded-sm shadow-xl ${isDarkMode ? "bg-slate-800 border-slate-600 text-slate-100" : "bg-white border-gray-300 text-gray-700"}`}>
+                <div className={`absolute z-[100] w-full mt-1 border rounded-md shadow-xl ${isDarkMode ? "bg-slate-800 border-slate-600 text-slate-100" : "bg-white border-gray-300 text-gray-700"}`}>
                   <div className="p-1 border-b dark:border-slate-600 flex items-center px-2 bg-gray-50 dark:bg-slate-900">
                     <Search size={12} className="text-gray-400 mr-2" />
                     <input
                       autoFocus
                       placeholder="Cari Bendahara..."
+                      aria-label="Cari bendahara"
                       value={bendSearch}
                       onChange={(e) => setBendSearch(e.target.value)}
                       className="w-full h-7 bg-transparent outline-none text-[11px]"
@@ -224,7 +234,7 @@ export const FormSetoranPajakEdit = () => {
                   </div>
                   <div className="max-h-[200px] overflow-y-auto scrollbar-thin">
                     {filteredBend.map((bend) => (
-                      <div
+                        <button type="button" style={{width: "100%", textAlign: "left"}}
                         key={bend.idbend}
                         onClick={() => {
                           setFormState((p) => ({ ...p, idbend: String(bend.idbend) }));
@@ -235,7 +245,7 @@ export const FormSetoranPajakEdit = () => {
                       >
                         <div className="font-semibold">{bend.nama}</div>
                         {bend.nipbend && <div className="text-[10px] opacity-80">NIP: {bend.nipbend}</div>}
-                      </div>
+                        </button>
                     ))}
                   </div>
                 </div>
@@ -246,26 +256,28 @@ export const FormSetoranPajakEdit = () => {
 
         {/* Keterangan */}
         <div className={gridRowClass}>
-          <div className={labelCellClass}>Keterangan</div>
+          <label htmlFor="sts-note" className={labelCellClass}>Keterangan</label>
           <div className="px-2 py-1.5">
             <textarea
+              id="sts-note"
+              maxLength={100}
               value={formState.keterangan}
               onChange={(e) => setFormState((p) => ({ ...p, keterangan: e.target.value }))}
-              className={`w-full min-h-[60px] p-2 border rounded-sm text-xs outline-none focus:ring-1 focus:ring-blue-500 ${inputSurfaceClass}`}
+              className={`${fieldClass} min-h-[60px] text-sm`}
               placeholder="Masukkan keterangan..."
             />
           </div>
         </div>
 
         {/* Action Buttons */}
-        <div className={`flex justify-end items-center gap-2 px-2 py-2 border-t ${isDarkMode ? "border-slate-600" : "border-gray-300"}`}>
-          {error && <span className="text-[10px] text-rose-500 mr-auto ml-2 font-bold uppercase">{error}</span>}
+        <div className="flex flex-wrap justify-end items-center gap-3 px-4 py-3">
+          {error && <span role="alert" className="text-sm text-rose-700 dark:text-rose-300 mr-auto">{error}</span>}
           <button
             type="button"
-            onClick={() => navigate("/setoran/setoran-pajak")}
-            className={`h-7 px-4 rounded-full border text-[11px] font-bold ${isDarkMode ? "bg-slate-700 border-slate-500 text-slate-100 hover:bg-slate-600" : "bg-gray-100 border-gray-300 text-gray-700 hover:bg-gray-200"}`}
+            onClick={() => navigate("/setoran/setoran-pajak", { state: location.state })}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-bold transition-colors ${isDarkMode ? "text-slate-400 hover:text-white hover:bg-slate-800" : "text-gray-600 hover:text-blue-600 hover:bg-gray-100"}`}
           >
-            BATAL
+            <ChevronLeft size={18} /> Kembali
           </button>
           <button
             type="button"
@@ -277,12 +289,13 @@ export const FormSetoranPajakEdit = () => {
               onConfirm: doUpdate,
             })}
             disabled={loading}
-            className={`h-7 px-4 rounded-full border text-[11px] font-bold flex items-center gap-2 ${isDarkMode ? "bg-blue-700 border-blue-500 text-white" : "bg-gradient-to-b from-blue-500 to-blue-600 border-blue-700 text-white"}`}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-bold text-white bg-blue-700 hover:bg-blue-800"
           >
-            <Save size={14} /> SIMPAN PERUBAHAN
+            <Save size={16} /> Simpan perubahan
           </button>
         </div>
-      </div>
+        </div>
+      </SectionCard>
     </div>
   );
 };

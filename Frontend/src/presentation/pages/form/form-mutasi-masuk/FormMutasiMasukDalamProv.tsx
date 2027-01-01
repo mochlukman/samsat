@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Calendar, ChevronLeft, Save } from 'lucide-react'
-import { useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import type { MainLayoutOutletContext } from '../../../layouts/MainLayout'
 import type { ApiError } from '../../../../Api/http'
 import { getStoredAuth, getStoredUserId } from '../../../../Api/appuser'
 import { masterWpApi, type MasterWp } from '../../../../Api/masterwp'
-import { jnsPajakApi, type JnsPajak } from '../../../../Api/jnspajak'
-import { masterKtpApi, type MasterKtp } from '../../../../Api/masterktp'
+import { masterJnsPendapatanApi, type MasterJnsPendapatan } from '../../../../Api/masterjnspendapatan'
+import { masterMerkApi, type MasterMerk } from '../../../../Api/mastermerk'
+import { masterKtpApi, type MasterKtpDropdownItem } from '../../../../Api/masterktp'
 import { masterKecamatanApi, type MasterKecamatan } from '../../../../Api/masterkecamatan'
 import { masterKelurahanApi, type MasterKelurahan } from '../../../../Api/masterkelurahan'
 import { masterRwApi, type MasterRw } from '../../../../Api/masterrw'
 import { masterRtApi, type MasterRt } from '../../../../Api/masterrt'
-import { masterKabKotaApi, type MasterKabKota } from '../../../../Api/masterkabkota'
 import { jnsKendaraanApi, type JnsKendaraan } from '../../../../Api/jnskendaraan'
 import { jnsMilikApi, type JnsMilik } from '../../../../Api/jnsmilik'
 import { jnsGunaApi, type JnsGuna } from '../../../../Api/jnsguna'
@@ -168,7 +168,10 @@ const SearchableSelect = <T extends number | string>({
   )
 }
 
-const todayDate = () => new Date().toISOString().slice(0, 10)
+const todayDate = () => {
+  const now = new Date()
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+}
 const getAuditUserid = () => getStoredUserId() ?? 'dummy'
 const getAuthPayload = () => {
   const auth = getStoredAuth()
@@ -250,7 +253,7 @@ const toApiPayload = (draft: MasterWpDraft): Omit<MasterWp, 'idwp'> => ({
   idrt: toNullableNumber(draft.idrt),
   telepon: draft.telepon ?? '',
   fax: draft.fax ?? '',
-  namapemilik: draft.namapemilik ?? '',
+  namapemilik: draft.namapemilik || draft.namabadan || '',
   idktp: toNullableNumber(draft.idktp),
   pekerjaan: draft.pekerjaan ?? '',
   tgldaftar: typeof draft.tgldaftar === 'string' && draft.tgldaftar.trim() !== '' ? draft.tgldaftar : null,
@@ -315,13 +318,44 @@ export const FormMutasiMasukDalamProv = () => {
   const location = useLocation()
 
   const state = location.state as unknown as { masterWp?: MasterWp } | null
-  const initialMasterWp = state?.masterWp
+  const params = useParams()
+  const idwp = params.idwp ?? state?.masterWp?.idwp
+  const [draft, setDraft] = useState<MasterWpDraft | null>(null)
+  const [nopolLama, setNopolLama] = useState('')
+  const [detailError, setDetailError] = useState('')
+  const [checking, setChecking] = useState(false)
+  const [isReady, setIsReady] = useState(false)
+  const [merkItems, setMerkItems] = useState<MasterMerk[]>([])
+  const [merkSearch, setMerkSearch] = useState('')
 
-  const [draft, setDraft] = useState<MasterWpDraft | null>(initialMasterWp ? createDraftFromMasterWp(initialMasterWp) : null)
-  const [nopolLama] = useState(() => (initialMasterWp ? formatNopol(createDraftFromMasterWp(initialMasterWp)) : ''))
+  useEffect(() => {
+    if (!idwp) return
+    let current = true
+    setDraft(null)
+    setDetailError('')
+    setIsReady(false)
+    masterWpApi.incomingDetail(idwp).then((data) => {
+      if (!current) return
+      setNopolLama(data.objekbadanno)
+      setDraft(createDraftFromMasterWp({
+        ...data, nostnkb: '', daftarstnk: '', tglcetakstnk: null, tglstnk: null, sdstnk: null,
+        tglvalidpolin: todayDate(), namabadan: data.namapemilik?.trim() || data.namabadan,
+      }))
+    }).catch((error) => { if (current) setDetailError(normalizeError(error)) })
+    return () => { current = false }
+  }, [idwp])
+
+  useEffect(() => {
+    const ac = new AbortController()
+    const timer = setTimeout(() => {
+      masterMerkApi.dropdown({ page: 1, limit: LIMIT, search: merkSearch }, { signal: ac.signal })
+        .then((result) => setMerkItems(result.items))
+        .catch(() => { if (!ac.signal.aborted) setMerkItems([]) })
+    }, 250)
+    return () => { clearTimeout(timer); ac.abort() }
+  }, [merkSearch])
   const [nopolBaru, setNopolBaru] = useState('')
   const [nopolError, setNopolError] = useState<string | null>(null)
-  const [isReady, setIsReady] = useState(false)
   const [activeTab, setActiveTab] = useState<1 | 2 | 3>(1)
   const [isSaving, setIsSaving] = useState(false)
 
@@ -345,21 +379,16 @@ export const FormMutasiMasukDalamProv = () => {
   const selectedKelurahanId = useMemo(() => toNullableNumber(draft?.idkelurahan), [draft?.idkelurahan])
   const selectedRwId = useMemo(() => toNullableNumber(draft?.idrw), [draft?.idrw])
 
-  const [jnsPajakItems, setJnsPajakItems] = useState<JnsPajak[]>([])
+  const [jnsPajakItems, setJnsPajakItems] = useState<MasterJnsPendapatan[]>([])
   const [jnsPajakLoading, setJnsPajakLoading] = useState(false)
   const [jnsPajakError, setJnsPajakError] = useState<string | null>(null)
   const [jnsPajakSearch, setJnsPajakSearch] = useState('')
 
-  const [ktpItems, setKtpItems] = useState<MasterKtp[]>([])
+  const [ktpItems, setKtpItems] = useState<MasterKtpDropdownItem[]>([])
   const [ktpLoading, setKtpLoading] = useState(false)
   const [ktpError, setKtpError] = useState<string | null>(null)
   const [ktpSearch, setKtpSearch] = useState('')
 
-  const kabKotaCacheRef = useRef(new Map<number, string>())
-  const [kabKotaItems, setKabKotaItems] = useState<MasterKabKota[]>([])
-  const [kabKotaLoading, setKabKotaLoading] = useState(false)
-  const [kabKotaError, setKabKotaError] = useState<string | null>(null)
-  const [kabKotaSearch, setKabKotaSearch] = useState('')
 
   const [kecamatanItems, setKecamatanItems] = useState<MasterKecamatan[]>([])
   const [kecamatanLoading, setKecamatanLoading] = useState(false)
@@ -408,39 +437,12 @@ export const FormMutasiMasukDalamProv = () => {
         setJnsPajakLoading(true)
         setJnsPajakError(null)
         try {
-          const response = await jnsPajakApi.dropdown({ page: 1, limit: LIMIT, search: jnsPajakSearch }, { signal: ac.signal })
-          setJnsPajakItems(response.items ?? [])
+          const all = await masterJnsPendapatanApi.list({ parentid: 1, signal: ac.signal })
+          const search = jnsPajakSearch.trim().toLowerCase()
+          setJnsPajakItems(all.filter((item) => item.kdrek?.startsWith('4.1.1.01') &&
+            `${item.kdrek} ${item.nmjnspendapatan}`.toLowerCase().includes(search)))
         } catch (e) {
           if (ac.signal.aborted) return
-
-          const status = typeof e === 'object' && e !== null && 'status' in e ? (e as { status?: unknown }).status : undefined
-          const message = typeof e === 'object' && e !== null && 'message' in e ? (e as { message?: unknown }).message : undefined
-          const messageText = typeof message === 'string' ? message : String(message ?? '')
-
-          if (status === 404 || /not found/i.test(messageText)) {
-            try {
-              const all = await jnsPajakApi.list({ signal: ac.signal })
-              const search = jnsPajakSearch.trim().toLowerCase()
-              const filtered = search
-                ? all.filter((item) => {
-                    const kd = String(item.kdjnspjk ?? '').toLowerCase()
-                    const nm = String(item.nmjnspjk ?? '').toLowerCase()
-                    const ket = String(item.keterangan ?? '').toLowerCase()
-                    return kd.includes(search) || nm.includes(search) || ket.includes(search)
-                  })
-                : all
-              if (ac.signal.aborted) return
-              setJnsPajakItems(filtered.slice(0, LIMIT))
-              setJnsPajakError(null)
-              return
-            } catch (inner) {
-              if (ac.signal.aborted) return
-              setJnsPajakItems([])
-              setJnsPajakError(normalizeError(inner))
-              return
-            }
-          }
-
           setJnsPajakItems([])
           setJnsPajakError(normalizeError(e))
         } finally {
@@ -479,58 +481,6 @@ export const FormMutasiMasukDalamProv = () => {
       ac.abort()
     }
   }, [ktpSearch])
-
-  useEffect(() => {
-    const ac = new AbortController()
-    const handle = setTimeout(() => {
-      const load = async () => {
-        setKabKotaLoading(true)
-        setKabKotaError(null)
-        try {
-          const response = await masterKabKotaApi.dropdown({ page: 1, limit: LIMIT, search: kabKotaSearch }, { signal: ac.signal })
-          setKabKotaItems(response.items ?? [])
-        } catch (e) {
-          if (ac.signal.aborted) return
-          setKabKotaItems([])
-          setKabKotaError(normalizeError(e))
-        } finally {
-          if (!ac.signal.aborted) setKabKotaLoading(false)
-        }
-      }
-      void load()
-    }, 250)
-    return () => {
-      clearTimeout(handle)
-      ac.abort()
-    }
-  }, [kabKotaSearch])
-
-  useEffect(() => {
-    if (!selectedKabKotaId) return
-    if (typeof draft?.nmkabkota === 'string' && draft.nmkabkota.trim()) return
-
-    const cached = kabKotaCacheRef.current.get(selectedKabKotaId)
-    if (cached) {
-      setDraft((prev) => (prev ? { ...prev, nmkabkota: cached } : prev))
-      return
-    }
-
-    const ac = new AbortController()
-    void (async () => {
-      try {
-        const kabkota = await masterKabKotaApi.getById(selectedKabKotaId, { signal: ac.signal })
-        if (ac.signal.aborted) return
-        const name = typeof kabkota?.nmkabkota === 'string' ? kabkota.nmkabkota.trim() : ''
-        if (!name) return
-        kabKotaCacheRef.current.set(selectedKabKotaId, name)
-        setDraft((prev) => (prev ? { ...prev, nmkabkota: name } : prev))
-      } catch {
-        // ignore
-      }
-    })()
-
-    return () => ac.abort()
-  }, [draft?.nmkabkota, selectedKabKotaId])
 
   useEffect(() => {
     if (!selectedKabKotaId) {
@@ -806,27 +756,54 @@ export const FormMutasiMasukDalamProv = () => {
 
   const resolvedNopolBaru = useMemo(() => nopolBaru.trim().replace(/\s+/g, '').toUpperCase(), [nopolBaru])
 
-  const handleLanjutkan = () => {
-    if (!draft) return
+  const handleLanjutkan = async () => {
+    if (!draft || !idwp || checking) return
     const parsed = parseNopol(resolvedNopolBaru)
     if (!parsed) {
-      setNopolError('Format nomor polisi tidak valid. Contoh: DG2324QX')
+      setNopolError('Format nomor polisi tidak valid. Contoh DG2324QX')
       return
     }
-
     setNopolError(null)
-    updateDraft({
-      kodepolisi: parsed.kodepolisi,
-      objekbadanno: parsed.objekbadanno,
-      kodelokasi: parsed.kodelokasi,
-      nopollama: nopolLama,
-    })
-    setIsReady(true)
-    setActiveTab(1)
+    setChecking(true)
+    try {
+      const { data, message } = await masterWpApi.checkIncomingPlate(idwp, resolvedNopolBaru)
+      updateDraft({
+        ...parsed, nopollama: nopolLama,
+        namabadan: data.namabadan || draft.namabadan,
+        nikpemilik: data.nikpemilik || draft.nikpemilik,
+        idktp: data.nikpemilik ? data.idktp ?? null : draft.idktp,
+        alamat: data.alamat || draft.alamat,
+        idmerk: data.idmerk ?? draft.idmerk, merk: data.merk || draft.merk,
+        tipe: data.tipe || draft.tipe, tahunbuat: data.tahunbuat ?? draft.tahunbuat,
+        norangka: data.norangka || draft.norangka, nomesin: data.nomesin || draft.nomesin,
+        warna: data.warna || draft.warna, kodebbm: data.kodebbm || draft.kodebbm,
+        bbm: data.bbm || draft.bbm, cylinder: data.cylinder ?? draft.cylinder,
+        nobpkb: data.nobpkb || draft.nobpkb, nostnkb: data.nostnkb || '',
+        daftarstnk: data.daftarstnk || '', tglcetakstnk: data.tglcetakstnk ?? null,
+        tglstnk: data.tglstnk ?? null, sdstnk: data.sdstnk ?? null,
+      })
+      if (message) setDialog({ title: 'Periksa nopol baru', message, variant: 'warning' })
+      setIsReady(true)
+      setActiveTab(1)
+    } catch (error) {
+      setNopolError(normalizeError(error))
+    } finally {
+      setChecking(false)
+    }
   }
 
   const handleSave = async () => {
-    if (!draft) return
+    if (!draft || !idwp || !isReady || isSaving) return
+    if (!/^\d{16}$/.test(draft.nikpemilik ?? '') || !draft.namabadan?.trim() || !draft.idjnsd) {
+      setActiveTab(1)
+      setDialog({ title: 'Data pemilik', message: 'Lengkapi nama, NIK 16 digit dan jenis pajak.', variant: 'warning' })
+      return
+    }
+    if (!draft.nobpkb?.trim() || !draft.nostnkb?.trim() || !draft.tglstnk || !draft.sdstnk) {
+      setActiveTab(3)
+      setDialog({ title: 'Dokumen belum lengkap', message: 'Lengkapi BPKB, nomor dan masa berlaku STNK.', variant: 'warning' })
+      return
+    }
     const auth = getAuthPayload()
     if (!auth) {
       setDialog({ title: 'Belum login', message: 'Token tidak ditemukan. Silakan login ulang.', variant: 'warning' })
@@ -838,7 +815,7 @@ export const FormMutasiMasukDalamProv = () => {
         ...toApiPayloadWithAudit(draft),
         tglvalidpolin: (draft.tglvalidpolin ?? todayDate()) as string,
       }
-      await masterWpApi.createMutasi(payload, { auth })
+      await masterWpApi.acceptIncoming(idwp, payload)
       setDialog({
         title: 'Berhasil',
         message: 'Data mutasi masuk berhasil disimpan.',
@@ -853,32 +830,6 @@ export const FormMutasiMasukDalamProv = () => {
           }),
       })
     } catch (e) {
-      const status = typeof e === 'object' && e !== null && 'status' in e ? (e as { status?: unknown }).status : undefined
-      if (status === 409) {
-        try {
-          await masterWpApi.mutasiMasukValidasi(
-            { objekbadanno: formatNopol(draft), tglvalidasi: draft.tglvalidpolin ?? todayDate() },
-            { auth },
-          )
-          setDialog({
-            title: 'Berhasil',
-            message: 'Data sudah ada, berhasil divalidasi sebagai mutasi masuk.',
-            variant: 'success',
-            onConfirm: () =>
-              navigate('/kendaraan/kendaraan-mutasi-masuk', {
-                state: {
-                  created: true,
-                  objekbadanno: formatNopol(draft),
-                  message: 'Data sudah ada, berhasil divalidasi sebagai mutasi masuk.',
-                },
-              }),
-          })
-          return
-        } catch (inner) {
-          setDialog({ title: 'Gagal validasi', message: normalizeError(inner), variant: 'error' })
-          return
-        }
-      }
       setDialog({ title: 'Gagal menyimpan', message: normalizeError(e), variant: 'error' })
     } finally {
       setIsSaving(false)
@@ -903,7 +854,7 @@ export const FormMutasiMasukDalamProv = () => {
         </div>
 
         <div className={`rounded-lg border px-4 py-3 ${isDarkMode ? 'border-slate-700 bg-slate-900 text-slate-200' : 'border-gray-200 bg-white text-gray-800'}`}>
-          Data kendaraan tidak tersedia. Silakan pilih dari halaman pencarian.
+          {detailError || (idwp ? 'Memuat detail kendaraan...' : 'Silakan pilih kendaraan dari halaman pencarian.')}
         </div>
       </div>
     )
@@ -957,7 +908,9 @@ export const FormMutasiMasukDalamProv = () => {
               type="text"
               className={inputClass}
               value={nopolBaru}
-              onChange={(e) => setNopolBaru(e.target.value)}
+              disabled={checking || isSaving}
+              onChange={(e) => { setNopolBaru(e.target.value); setIsReady(false) }}
+              aria-label="Nomor polisi"
               placeholder="Contoh: DG2324QX"
               autoComplete="off"
             />
@@ -970,9 +923,10 @@ export const FormMutasiMasukDalamProv = () => {
             className={`px-5 py-2 rounded-md font-bold text-sm transition-colors ${
               isDarkMode ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-blue-600 text-white hover:bg-blue-700'
             }`}
+            disabled={checking || isReady}
             onClick={handleLanjutkan}
           >
-            Lanjutkan
+            {checking ? 'Memeriksa SIM BPKB...' : 'Lanjutkan'}
           </button>
         </div>
       </SectionCard>
@@ -1036,7 +990,7 @@ export const FormMutasiMasukDalamProv = () => {
                     searchPlaceholder="Cari jenis pajak..."
                     searchValue={jnsPajakSearch}
                     onSearchChange={setJnsPajakSearch}
-                    options={jnsPajakItems.map((item) => ({ id: item.kdjnspjk, label: `${item.kdjnspjk} - ${item.nmjnspjk}` }))}
+                    options={jnsPajakItems.map((item) => ({ id: String(item.idjnsd), label: `${item.kdrek} - ${item.nmjnspendapatan}` }))}
                     selectedFallbackLabel={typeof draft.idjnsd === 'string' && draft.idjnsd ? `Jenis Pajak (${draft.idjnsd})` : null}
                     loading={jnsPajakLoading}
                     inputClass={inputClass}
@@ -1050,8 +1004,8 @@ export const FormMutasiMasukDalamProv = () => {
                   <input
                     type="text"
                     className={inputClass}
-                    value={draft.namapemilik ?? ''}
-                    onChange={(e) => updateDraft({ namapemilik: e.target.value })}
+                    value={draft.namabadan ?? ''}
+                    onChange={(e) => updateDraft({ namabadan: e.target.value })}
                   />
                 </div>
                 <div>
@@ -1074,13 +1028,13 @@ export const FormMutasiMasukDalamProv = () => {
                       updateDraft({
                         idktp: nextId,
                         nikpemilik: picked?.nik ?? (draft.nikpemilik ?? ''),
-                        namapemilik:
-                          typeof draft.namapemilik === 'string' && draft.namapemilik.trim()
-                            ? draft.namapemilik
-                            : picked?.nama ?? (draft.namapemilik ?? ''),
+                        namabadan: picked?.nama ?? draft.namabadan,
                       })
                     }}
                   />
+                  <input className={`${inputClass} mt-2`} aria-label="NIK pemilik" inputMode="numeric" maxLength={16}
+                    placeholder="NIK pemilik (16 digit)" value={draft.nikpemilik ?? ''}
+                    onChange={(e) => updateDraft({ idktp: null, nikpemilik: e.target.value.replace(/\D/g, '') })} />
                   {ktpError ? <div className="mt-1 text-xs text-red-500">{ktpError}</div> : null}
                 </div>
                 <div>
@@ -1096,43 +1050,7 @@ export const FormMutasiMasukDalamProv = () => {
                   <label className={labelClass}>Wilayah (Kab/Kota; Kec; Kel/Desa; RW; RT)</label>
                   <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
                     <div>
-                      <SearchableSelect
-                        value={selectedKabKotaId ?? 0}
-                        emptyValue={0}
-                        emptyLabel="Pilih Kab/Kota"
-                        loadingLabel="Memuat Kab/Kota..."
-                        searchPlaceholder="Cari kab/kota..."
-                        searchValue={kabKotaSearch}
-                        onSearchChange={setKabKotaSearch}
-                        options={kabKotaItems.map((item) => ({ id: item.idkabkota, label: item.nmkabkota }))}
-                        selectedFallbackLabel={draft.nmkabkota ?? null}
-                        loading={kabKotaLoading}
-                        inputClass={inputClass}
-                        isDarkMode={isDarkMode}
-                        onSelect={(nextId) => {
-                          const picked = kabKotaItems.find((item) => item.idkabkota === nextId)
-                          if (picked?.nmkabkota) kabKotaCacheRef.current.set(nextId, picked.nmkabkota)
-                          setKecamatanItems([])
-                          setKelurahanItems([])
-                          setRwItems([])
-                          setRtItems([])
-                          setKecamatanSearch('')
-                          setKelurahanSearch('')
-                          setRwSearch('')
-                          setRtSearch('')
-                          updateDraft({
-                            idkabkokta: nextId,
-                            nmkabkota: picked?.nmkabkota ?? null,
-                            idkecamatan: null,
-                            nmkecamatan: null,
-                            idkelurahan: null,
-                            nmkelurahan: null,
-                            idrw: null,
-                            idrt: null,
-                          })
-                        }}
-                      />
-                      {kabKotaError ? <div className="mt-1 text-xs text-red-500">{kabKotaError}</div> : null}
+                      <input aria-label="Kabupaten/Kota tujuan" className={inputClass} readOnly value={draft.nmkabkota ?? ''} />
                     </div>
                     <div>
                       <SearchableSelect
@@ -1319,24 +1237,13 @@ export const FormMutasiMasukDalamProv = () => {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <SearchableSelect
-                        value={typeof draft.modelid === 'string' ? draft.modelid : ''}
-                        emptyValue=""
-                        emptyLabel="Pilih Merk"
-                        loadingLabel="Memuat merk..."
-                        searchPlaceholder="Cari merk..."
-                        searchValue={modelSearch}
-                        onSearchChange={setModelSearch}
-                        options={modelItems.map((item) => ({ id: item.modelid, label: item.model }))}
-                        selectedFallbackLabel={draft.merk ? `Merk ${draft.merk}` : null}
-                        loading={modelLoading}
-                        inputClass={inputClass}
-                        isDarkMode={isDarkMode}
-                        onSelect={(nextId) => {
-                          const picked = modelItems.find((item) => item.modelid === nextId)
-                          updateDraft({ modelid: String(nextId), merk: picked?.model ?? (draft.merk ?? '') })
-                        }}
+                        value={draft.idmerk ?? 0} emptyValue={0}
+                        emptyLabel="Pilih Merk" loadingLabel="Memuat merk..." searchPlaceholder="Cari merk..."
+                        searchValue={merkSearch} onSearchChange={setMerkSearch}
+                        options={merkItems.map((item) => ({ id: item.idmerk, label: item.nmmerk }))}
+                        selectedFallbackLabel={draft.merk} inputClass={inputClass} isDarkMode={isDarkMode}
+                        onSelect={(id) => updateDraft({ idmerk: id, merk: merkItems.find(item => item.idmerk === id)?.nmmerk ?? '' })}
                       />
-                      {modelError ? <div className="mt-1 text-xs text-red-500">{modelError}</div> : null}
                     </div>
                     <input
                       type="number"
@@ -1391,6 +1298,10 @@ export const FormMutasiMasukDalamProv = () => {
                   />
                 </div>
                 <div>
+                  <label className={labelClass}>Kode BBM</label>
+                  <input className={inputClass} value={draft.kodebbm ?? ''} onChange={(e) => updateDraft({ kodebbm: e.target.value })} />
+                </div>
+                <div>
                   <label className={labelClass}>Bahan Bakar</label>
                   <input type="text" className={inputClass} value={draft.bbm ?? ''} onChange={(e) => updateDraft({ bbm: e.target.value })} />
                 </div>
@@ -1442,7 +1353,7 @@ export const FormMutasiMasukDalamProv = () => {
                         className={`${inputClass} pl-10`}
                         style={{ colorScheme: isDarkMode ? 'dark' : 'light' }}
                         value={(draft.awalskp ?? '') as string}
-                        onChange={(e) => updateDraft({ awalskp: e.target.value })}
+                        readOnly
                       />
                     </div>
                     <div className="relative">
@@ -1452,14 +1363,14 @@ export const FormMutasiMasukDalamProv = () => {
                         className={`${inputClass} pl-10`}
                         style={{ colorScheme: isDarkMode ? 'dark' : 'light' }}
                         value={(draft.akhirskp ?? '') as string}
-                        onChange={(e) => updateDraft({ akhirskp: e.target.value })}
+                        readOnly
                       />
                     </div>
                   </div>
                 </div>
                 <div>
                   <label className={labelClass}>SKP Terakhir</label>
-                  <input type="text" className={inputClass} value={draft.lastskp ?? ''} onChange={(e) => updateDraft({ lastskp: e.target.value })} />
+                  <input type="text" className={inputClass} value={draft.lastskp ?? ''} readOnly />
                 </div>
               </div>
             </SectionCard>
@@ -1501,7 +1412,7 @@ export const FormMutasiMasukDalamProv = () => {
                 </div>
                 <div>
                   <label className={labelClass}>Kode Lokasi</label>
-                  <input type="text" className={inputClass} value={draft.kodelokasi ?? ''} onChange={(e) => updateDraft({ kodelokasi: e.target.value })} />
+                  <input type="text" className={inputClass} value={draft.kodelokasi ?? ''} disabled />
                 </div>
                 <div>
                   <label className={labelClass}>Nomor STNK</label>
@@ -1567,7 +1478,7 @@ export const FormMutasiMasukDalamProv = () => {
               }`}
             >
               <Save size={18} />
-              Simpan
+              Simpan Validasi Polisi
             </button>
           </div>
         </>

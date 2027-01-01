@@ -362,6 +362,7 @@ export const UserDaftarMenu = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(e) =>
               setSearchField(
@@ -388,6 +389,7 @@ export const UserDaftarMenu = () => {
             <input
               type="text"
               placeholder="Cari menu..."
+            aria-label="Cari menu"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className={`pl-10 pr-4 py-2 w-full border rounded-md text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -449,6 +451,7 @@ export const UserDaftarMenu = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(e) => setItemsPerPage(Number(e.target.value))}
               className={`border rounded p-1 text-xs outline-none ${
@@ -666,7 +669,7 @@ export const UserDaftarMenu = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             <button
               onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
@@ -677,7 +680,7 @@ export const UserDaftarMenu = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

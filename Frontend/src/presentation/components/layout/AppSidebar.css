@@ -1,0 +1,83 @@
+.main-sidebar {
+  --sidebar-background: #fff;
+  --sidebar-divider: #e2e8f0;
+  --sidebar-text: #475569;
+  --sidebar-heading: #0f172a;
+  --sidebar-hover: #f1f5f9;
+  --sidebar-active-background: #eff6ff;
+  --sidebar-active-text: #1d4ed8;
+  --sidebar-active-border: transparent;
+  --sidebar-scroll-thumb: rgba(100, 116, 139, 0.16);
+  --sidebar-scroll-thumb-hover: rgba(100, 116, 139, 0.55);
+  --sidebar-logout-hover: #dc2626;
+
+  background-color: var(--sidebar-background);
+  border-color: var(--sidebar-divider);
+  color: var(--sidebar-text);
+  transition: width 300ms, transform 300ms, background-color 200ms,
+    border-color 200ms, color 200ms;
+}
+
+.main-sidebar[data-theme='dark'] {
+  --sidebar-background: #0b1120;
+  --sidebar-divider: #1e293b;
+  --sidebar-text: #94a3b8;
+  --sidebar-heading: #f8fafc;
+  --sidebar-hover: rgba(255, 255, 255, 0.05);
+  --sidebar-active-background: rgba(59, 130, 246, 0.15);
+  --sidebar-active-text: #60a5fa;
+  --sidebar-active-border: rgba(59, 130, 246, 0.25);
+  --sidebar-scroll-thumb: rgba(148, 163, 184, 0.16);
+  --sidebar-scroll-thumb-hover: rgba(148, 163, 184, 0.55);
+  --sidebar-logout-hover: #f87171;
+}
+
+.main-sidebar .sidebar-divider {
+  border-color: var(--sidebar-divider);
+}
+
+.main-sidebar .sidebar-heading {
+  color: var(--sidebar-heading);
+}
+
+.main-sidebar .sidebar-item:hover {
+  background-color: var(--sidebar-hover);
+}
+
+.main-sidebar .sidebar-item.is-active {
+  background-color: var(--sidebar-active-background);
+  border-color: var(--sidebar-active-border);
+  color: var(--sidebar-active-text);
+  font-weight: 600;
+}
+
+.main-sidebar .sidebar-logout:hover {
+  color: var(--sidebar-logout-hover);
+}
+
+.main-sidebar .sidebar-scroll {
+  --sidebar-scroll-thumb-color: var(--sidebar-scroll-thumb);
+}
+
+.main-sidebar .sidebar-scroll:hover {
+  --sidebar-scroll-thumb-color: var(--sidebar-scroll-thumb-hover);
+}
+
+@supports selector(::-webkit-scrollbar) {
+  .main-sidebar .sidebar-scroll::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .main-sidebar .sidebar-scroll::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: var(--sidebar-scroll-thumb-color);
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .main-sidebar .sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sidebar-scroll-thumb-color) transparent;
+    transition: scrollbar-color 200ms;
+  }
+}

@@ -16,8 +16,11 @@ class AppUserUseCase:
         search_key: str | None = None,
         search_value: str | None = None,
         is_match: bool = False,
+        userid: str | None = None,
     ) -> list[AppUserRead]:
-        return self.repository.get_all(search_key=search_key, search_value=search_value, is_match=is_match)
+        return self.repository.get_all(
+            search_key=search_key, search_value=search_value, is_match=is_match, userid=userid,
+        )
 
     def get_by_id(self, userid: str) -> AppUserRead | None:
         return self.repository.get_by_id(userid)

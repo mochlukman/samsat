@@ -1,9 +1,14 @@
-from typing import Optional
+from typing import Literal, Annotated, Optional
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, HTTPException, Query
+
+from sqlalchemy import text
 
 from app.core.database import SessionLocal
-from app.core.session_store import APPUSER_SESSIONS
+from app.core.setoran_policy import WRITERS, editable, locked
+from app.interfaces.api.appuser import get_current_appuser
+from app.interfaces.api.regional_access import region_for
+from app.infrastructure.orm.models import AppGroupUser, TransSts
 from app.infrastructure.repositories.setoran_pajak_repository_impl import (
     SetoranPajakRepositoryImpl,
 )
@@ -15,8 +20,6 @@ from app.schemas.setoran_pajak_schema import (
 )
 from app.usecases.setoran_pajak_usecase import SetoranPajakUsecase
 
-router = APIRouter(prefix="/api/v1/setoran-pajak", tags=["Setoran Pajak"])
-
 
 def get_db():
     db = SessionLocal()
@@ -26,15 +29,59 @@ def get_db():
         db.close()
 
 
-def get_usecase(db=Depends(get_db)) -> SetoranPajakUsecase:
-    repository = SetoranPajakRepositoryImpl(db)
-    return SetoranPajakUsecase(repository)
+def require_unit(request: Request, user=Depends(get_current_appuser), db=Depends(get_db)):
+    unit = region_for(user, "idupt")
+    role = user.kdgroup.strip().lower()
+    if role == "bapenda":
+        children = db.scalars(text(
+            "SELECT DISTINCT idupt FROM vw_bend WHERE uptidkoord = :unit AND idupt IS NOT NULL"
+        ), {"unit": unit})
+        unit = tuple(sorted({unit, *children}))
+    request.state.unit = unit
+    request.state.userid = user.userid
+    request.state.role = role
+    if "idsts" in request.path_params:
+        try:
+            identifier = int(request.path_params["idsts"])
+        except ValueError:
+            raise HTTPException(422, "ID setoran tidak valid.")
+        query = db.query(TransSts).filter(TransSts.idsts == identifier)
+        if unit is not None:
+            query = query.filter(TransSts.idupt.in_(unit if isinstance(unit, tuple) else [unit]))
+        header = query.with_for_update(read=request.method == "GET").first()
+        if header is None:
+            raise HTTPException(404, "Setoran tidak ditemukan.")
+        if request.url.path.rstrip("/").endswith("/available-payments") and not editable(header):
+            raise HTTPException(409, "Setoran tidak dapat menerima pembayaran.")
+        request.state.header = header
+
+
+def _actions(request, db):
+    role = request.state.role
+    group = db.get(AppGroupUser, role)
+    return {
+        method for method, flag in (("POST", "stinsert"), ("PUT", "stupdate"), ("DELETE", "stdelete"))
+        if getattr(group, flag, None) == "Y" and role in WRITERS[method]
+    }
+
+
+router = APIRouter(prefix="/api/v1/setoran-pajak", tags=["Setoran Pajak"],
+                   dependencies=[Depends(require_unit)])
+
+
+def get_usecase(db=Depends(get_db)):
+    return SetoranPajakUsecase(SetoranPajakRepositoryImpl(db))
+
+
+def _check_header(unit, payload):
+    if unit is None:
+        return
+    if payload.idupt is not None and payload.idupt not in (unit if isinstance(unit, tuple) else (unit,)):
+        raise HTTPException(403, "UPT setoran tidak sesuai.")
 
 
 def _extract_user(http_request: Request) -> str:
-    auth_header = http_request.headers.get("authorization", "")
-    _, _, token = auth_header.partition(" ")
-    return APPUSER_SESSIONS.get_userid(token) or "sysadmin"
+    return http_request.state.userid
 
 
 # ---------------------------------------------------------------------------
@@ -43,6 +90,7 @@ def _extract_user(http_request: Request) -> str:
 
 @router.get("", response_model=dict)
 def get_setoran_pajak_list(
+    http_request: Request,
     tahun: Optional[int] = None,
     idupt: Optional[int] = None,
     nosts: Optional[str] = None,
@@ -50,20 +98,20 @@ def get_setoran_pajak_list(
     tglsts: Optional[str] = None,
     kdrek: Optional[str] = None,
     is_match: bool = False,
-    page: int = 1,
-    limit: int = 10,
+    page: Annotated[int, Query(ge=1)] = 1,
+    limit: Annotated[int, Query(ge=1, le=200)] = 10,
     sort_by: Optional[str] = None,
     sort_dir: Optional[str] = None,
-    http_request: Request = None,
     usecase: SetoranPajakUsecase = Depends(get_usecase),
 ):
     """
     Returns the paginated list of STS records for the Setoran Pajak table.
     Supports search by nosts, penyetor, tglsts, kdrek with exact/partial match.
     """
-    current_user = _extract_user(http_request) if http_request else "sysadmin"
+    current_user = _extract_user(http_request)
     result = usecase.get_list(
         tahun=tahun,
+        session_unit=http_request.state.unit,
         idupt=idupt,
         nosts=nosts,
         penyetor=penyetor,
@@ -76,13 +124,28 @@ def get_setoran_pajak_list(
         sort_dir=sort_dir,
         current_user=current_user,
     )
+    db = usecase.repository.db
+    actions = _actions(http_request, db)
+    headers = {h.idsts: h for h in db.query(TransSts).filter(
+        TransSts.idsts.in_([item.idsts for item in result.data])
+    )} if result.data else {}
+    items = []
+    for item in result.data:
+        header = headers.get(item.idsts)
+        items.append({
+            **item.model_dump(),
+            "can_edit": "PUT" in actions and header is not None and editable(header),
+            "can_delete": "DELETE" in actions and header is not None and not locked(header),
+        })
     return {
         "status": "success",
         "data": {
             "total": result.total,
             "page": result.page,
             "limit": result.limit,
-            "items": [item.dict() for item in result.data],
+            "items": items,
+            "can_create": "POST" in actions,
+            "allowed_units": http_request.state.unit,
         },
     }
 
@@ -101,6 +164,7 @@ def create_setoran_pajak(
     Creates a new STS header record. Auto-generates nosts in format YYYYMMDD/{CITY}.
     """
     current_user = _extract_user(http_request)
+    _check_header(http_request.state.unit, payload)
     result = usecase.create_sts(
         request=payload,
         current_user=current_user,
@@ -108,7 +172,7 @@ def create_setoran_pajak(
     return {
         "status": "success",
         "message": "Data STS berhasil disimpan.",
-        "data": result.dict(),
+        "data": result.model_dump(),
     }
 
 
@@ -127,6 +191,7 @@ def update_setoran_pajak(
     Updates an existing STS header record. Rejected if STS is finalized.
     """
     current_user = _extract_user(http_request)
+    _check_header(http_request.state.unit, payload)
     result = usecase.update_sts(
         idsts=idsts,
         request=payload,
@@ -135,7 +200,7 @@ def update_setoran_pajak(
     return {
         "status": "success",
         "message": "Data STS berhasil diperbarui.",
-        "data": result.dict(),
+        "data": result.model_dump(),
     }
 
 
@@ -146,13 +211,14 @@ def update_setoran_pajak(
 @router.delete("/{idsts}", response_model=dict)
 def delete_setoran_pajak(
     idsts: int,
+    http_request: Request,
     usecase: SetoranPajakUsecase = Depends(get_usecase),
 ):
     """
     Deletes an STS record and all associated detail records.
-    Rejected if STS has been settled or has NTPD issued.
+    Releases linked payments unless an NTPD has been issued.
     """
-    usecase.delete_sts(idsts=idsts)
+    usecase.delete_sts(idsts=idsts, current_user=_extract_user(http_request))
     return {
         "status": "success",
         "message": "Data STS berhasil dihapus.",
@@ -168,15 +234,10 @@ def get_bendahara_list(
     http_request: Request,
     usecase: SetoranPajakUsecase = Depends(get_usecase),
 ):
-    """
-    Returns list of bendahara from the same UPT as the current user,
-    used for populating the Bendahara dropdown in the create form.
-    """
-    current_user = _extract_user(http_request)
-    result = usecase.get_bendahara_list(current_user=current_user)
+    result = usecase.get_bendahara_list(http_request.state.unit)
     return {
         "status": "success",
-        "data": [item.dict() for item in result],
+        "data": [item.model_dump() for item in result],
     }
 
 
@@ -187,17 +248,20 @@ def get_bendahara_list(
 @router.get("/pegawai", response_model=dict)
 def get_pegawai_list(
     http_request: Request,
+    idupt: Optional[int] = Query(None, gt=0),
     usecase: SetoranPajakUsecase = Depends(get_usecase),
 ):
     """
     Returns list of pegawai from the same UPT as the current user,
     used for selecting the signer on the print output.
     """
-    current_user = _extract_user(http_request)
-    result = usecase.get_pegawai_list(current_user=current_user)
+    scope = http_request.state.unit
+    if scope is not None and idupt is not None and idupt not in (scope if isinstance(scope, tuple) else [scope]):
+        raise HTTPException(403, "UPT pegawai tidak sesuai.")
+    result = usecase.get_pegawai_list(idupt or scope)
     return {
         "status": "success",
-        "data": [item.dict() for item in result],
+        "data": [item.model_dump() for item in result],
     }
 
 
@@ -208,16 +272,23 @@ def get_pegawai_list(
 @router.get("/{idsts}/detail", response_model=dict)
 def get_setoran_pajak_detail(
     idsts: int,
+    http_request: Request,
     usecase: SetoranPajakUsecase = Depends(get_usecase),
 ):
     """
     Returns the STS header information and all associated detail records,
-    plus an aggregate summary grouped by rekening and jenis pajak.
+    with individual STS lines in rekap and payment breakdowns in details.
     """
     result = usecase.get_detail(idsts=idsts)
+    actions = _actions(http_request, usecase.repository.db)
+    allowed = editable(http_request.state.header)
     return {
         "status": "success",
-        "data": result.dict(),
+        "data": {
+            **result.model_dump(),
+            "can_add_detail": allowed and "POST" in actions,
+            "can_edit": allowed and "PUT" in actions,
+        },
     }
 
 
@@ -239,7 +310,7 @@ def get_available_payments(
     result = usecase.get_available_payments(idsts=idsts, tglbayar=tglbayar)
     return {
         "status": "success",
-        "data": [item.dict() for item in result],
+        "data": [item.model_dump() for item in result],
     }
 
 
@@ -267,7 +338,7 @@ def save_setoran_pajak_details(
     return {
         "status": "success",
         "message": "Detail setoran berhasil disimpan.",
-        "data": result.dict(),
+        "data": result.model_dump(),
     }
 
 
@@ -326,10 +397,8 @@ def delete_setoran_pajak_detail(
 @router.get("/{idsts}/cetak", response_model=dict)
 def get_cetak_data(
     idsts: int,
-    user_signature_name: str,
-    user_signature_nip: str,
-    user_signature_id: int,
-    format: Optional[str] = "sts",
+    user_signature_id: Optional[int] = Query(None, gt=0),
+    format: Literal["sts", "rekap", "rinci"] = "sts",
     is_add_an: bool = False,
     usecase: SetoranPajakUsecase = Depends(get_usecase),
 ):
@@ -339,12 +408,10 @@ def get_cetak_data(
     result = usecase.get_cetak_data(
         idsts=idsts,
         format=format,
-        user_signature_name=user_signature_name,
-        user_signature_nip=user_signature_nip,
         is_add_an=is_add_an,
         user_signature_id=user_signature_id,
     )
     return {
         "status": "success",
-        "data": result.dict(),
+        "data": result.model_dump(),
     }

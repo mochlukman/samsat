@@ -1,7 +1,6 @@
-import { Calendar, Edit, Filter, Search } from "lucide-react";
+import { Calendar, Filter, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  useNavigate,
   useOutletContext,
   useSearchParams,
 } from "react-router-dom";
@@ -19,11 +18,6 @@ import {
 import { SectionCard, SortableHeader } from "../../../shared/ui";
 import type { SortConfig } from "../../../shared/ui";
 import type { MainLayoutOutletContext } from "../../layouts/MainLayout";
-import {
-  appGroupUserApi,
-  type AppGroupUserRead,
-} from "../../../Api/appgroupuser";
-
 type TimeOrder = "newest" | "oldest";
 
 type ModuleColumn = {
@@ -53,6 +47,9 @@ type ListLike = {
   total: number | null;
   __hasMore?: boolean;
 };
+
+const isNotDeleted = (item: MasterWp) =>
+  item.tglhapus === null || item.tglhapus === undefined || item.tglhapus.trim() === "";
 
 const title = "Hapus Data";
 
@@ -189,7 +186,7 @@ const normalizeDateValue = (value: string) =>
 
 export const KendaraanHapusPage = () => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>();
-  const navigate = useNavigate();
+
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialPage = Math.max(
@@ -216,10 +213,6 @@ export const KendaraanHapusPage = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [userKabkota, setUserKabkota] = useState<string | null>(null);
   const scanRef = useRef<SearchScanState | null>(null);
-
-  // Added state for group permissions
-  const [groupPerm, setGroupPerm] = useState<AppGroupUserRead | null>(null);
-  const canEdit = groupPerm?.stupdate === "Y";
 
   const ordering = timeOrder === "oldest" ? "idwp" : "-idwp";
 
@@ -281,11 +274,6 @@ export const KendaraanHapusPage = () => {
           setUserKabkota(me.nmkabkota.trim());
         }
 
-        // === TAMBAHAN: ambil hak akses group ===
-        if (me.kdgroup) {
-          const group = await appGroupUserApi.getById(auth, me.kdgroup);
-          setGroupPerm(group); // state baru
-        }
       } catch (err) {
         console.error("Gagal load user / group permission", err);
       }
@@ -436,7 +424,7 @@ export const KendaraanHapusPage = () => {
               : dummy;
             setTotalCount(null);
             setServerHasMore(false);
-            setModuleConfig(toModuleConfig(scoped));
+            setModuleConfig(toModuleConfig(scoped.filter(isNotDeleted)));
           } catch (error) {
             console.error(
               "[Dummy Error] Terjadi kesalahan saat mengambil data dummy:",
@@ -470,6 +458,7 @@ export const KendaraanHapusPage = () => {
           limit: scanBatchSize,
           ordering,
         });
+        baseParams.tglhapus = null;
         baseParams.is_local = kendaraanLokalOnly;
 
         const runScan = async (): Promise<ListLike> => {
@@ -518,6 +507,7 @@ export const KendaraanHapusPage = () => {
 
             let newIds = 0;
             for (const item of batch.data) {
+              if (!isNotDeleted(item)) continue;
               const idKey = String(
                 item.idwp ??
                   `${item.objekbadanno ?? ""}|${item.norangka ?? ""}|${item.nopollama ?? ""}`,
@@ -578,6 +568,7 @@ export const KendaraanHapusPage = () => {
                     limit: Math.min(200, listLimit),
                     ordering,
                   }),
+                  tglhapus: null,
                   is_local: kendaraanLokalOnly,
                 },
                 { auth: authPayload, signal: controller.signal },
@@ -589,7 +580,7 @@ export const KendaraanHapusPage = () => {
 
         if (!shouldScan) scanRef.current = null;
 
-        let items = result.data;
+        let items = result.data.filter(isNotDeleted);
 
         const hasMoreFromLimit = items.length > itemsPerPage;
         items = items.slice(0, itemsPerPage);
@@ -629,7 +620,7 @@ export const KendaraanHapusPage = () => {
           : fallback;
         setTotalCount(null);
         setServerHasMore(false);
-        setModuleConfig(toModuleConfig(scoped));
+        setModuleConfig(toModuleConfig(scoped.filter(isNotDeleted)));
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -831,6 +822,7 @@ export const KendaraanHapusPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => {
               const nextField = event.target.value;
@@ -892,6 +884,7 @@ export const KendaraanHapusPage = () => {
             />
           </div>
           <button
+            aria-label="Filter"
             className={`p-2 border rounded-md ${
               isDarkMode ? "border-slate-600" : "border-gray-300"
             }`}
@@ -933,6 +926,7 @@ export const KendaraanHapusPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value));
@@ -1042,30 +1036,7 @@ export const KendaraanHapusPage = () => {
 
                   <td className="px-6 py-4 text-right">
                     <div className="flex justify-end gap-2">
-                      {canEdit ? (
-                        <button
-                          onClick={() =>
-                            navigate(
-                              `/kendaraan/hapus-data/edit/${String(item.id ?? "")}?page=${currentPage}`,
-                            )
-                          }
-                          className={`p-2 rounded-lg transition-all duration-200 group ${
-                            isDarkMode
-                              ? "text-amber-400 hover:bg-amber-400/10"
-                              : "text-black-600 hover:bg-black-50"
-                          }`}
-                          title="Hapus Data"
-                        >
-                          <Edit
-                            size={18}
-                            className="group-hover:scale-110 transition-transform"
-                          />
-                        </button>
-                      ) : (
-                        <span className="text-xs italic text-gray-400">
-                          Aksi (tidak diizinkan)
-                        </span>
-                      )}
+                      <span className="text-xs italic text-gray-400">Hanya baca</span>
                     </div>
                   </td>
                 </tr>
@@ -1097,7 +1068,7 @@ export const KendaraanHapusPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -1128,7 +1099,7 @@ export const KendaraanHapusPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

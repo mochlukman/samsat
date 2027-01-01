@@ -37,6 +37,23 @@ export type PendataanAntreanDTO = {
   diajukan: string
 }
 
+export type PendataanNopolSearchDTO = {
+  idwp: number
+  nopol: string
+  pemilik: string
+  obn: string
+  objekbadanid: number | null
+  jenis: string
+  tgldaftar: string | null
+  koderek: string | null
+  noktp: string | null
+  alamatbadan: string | null
+  kelurahan: string | null
+  kecamatan: string | null
+  wilayah: string
+  status_label: string
+}
+
 export type PendataanKendaraanDTO = {
   idwp: number
   nopol: string
@@ -135,6 +152,8 @@ export type PendataanPaginated<T> = {
 
 export type PendataanHistoryListResponse = ApiEnvelope<PendataanPaginated<PendataanHistoryDTO>>
 export type PendataanAntreanListResponse = ApiEnvelope<PendataanPaginated<PendataanAntreanDTO>>
+export type PendataanPengajuanListResponse = ApiEnvelope<PendataanPaginated<PendataanAntreanDTO>>
+export type PendataanNopolSearchResponse = ApiEnvelope<PendataanNopolSearchDTO>
 export type PendataanFlowListResponse = ApiEnvelope<PendataanFlowDTO[]>
 export type PendataanKendaraanResponse = ApiEnvelope<PendataanKendaraanDTO[]>
 export type CalculateTaxResponse = ApiEnvelope<CalculateTaxResponseData>
@@ -154,6 +173,16 @@ export type PendataanAntreanListParams = {
   luar_wilayah?: boolean
   page?: number
   limit?: number
+}
+
+export type PendataanPengajuanListParams = {
+  page?: number
+  limit?: number
+}
+
+export type PendataanNopolSearchParams = {
+  nopol: string
+  luar_wilayah?: boolean
 }
 
 const buildQueryString = (params?: Record<string, unknown>) => {
@@ -177,6 +206,8 @@ const COLLECTION_URL = PENDATAAN_API_BASE_URL
 const SAVE_URL = joinUrl(PENDATAAN_API_BASE_URL, '/')
 const FLOW_URL = joinUrl(PENDATAAN_API_BASE_URL, 'flow')
 const ANTREAN_URL = joinUrl(PENDATAAN_API_BASE_URL, 'antrean')
+const PENGAJUAN_URL = joinUrl(PENDATAAN_API_BASE_URL, 'pengajuan_pendataan')
+const SEARCH_NOPOL_URL = joinUrl(PENDATAAN_API_BASE_URL, 'search-nopol')
 const KENDARAAN_URL = joinUrl(PENDATAAN_API_BASE_URL, 'kendaraan')
 const CALCULATE_URL = joinUrl(PENDATAAN_API_BASE_URL, 'calculate')
 
@@ -207,6 +238,28 @@ export const pendataanApi = {
   ): Promise<PendataanAntreanListResponse> => {
     const url = `${ANTREAN_URL}${buildQueryString(params)}`
     return await apiFetchJson<PendataanAntreanListResponse>(url, {
+      headers: withAuthHeaders(options?.auth),
+      signal: options?.signal,
+    })
+  },
+
+  pengajuanList: async (
+    params?: PendataanPengajuanListParams,
+    options?: { auth?: PendataanAuth; signal?: AbortSignal },
+  ): Promise<PendataanPengajuanListResponse> => {
+    const url = `${PENGAJUAN_URL}${buildQueryString(params)}`
+    return await apiFetchJson<PendataanPengajuanListResponse>(url, {
+      headers: withAuthHeaders(options?.auth),
+      signal: options?.signal,
+    })
+  },
+
+  searchNopol: async (
+    params: PendataanNopolSearchParams,
+    options?: { auth?: PendataanAuth; signal?: AbortSignal },
+  ): Promise<PendataanNopolSearchResponse> => {
+    const url = `${SEARCH_NOPOL_URL}${buildQueryString(params)}`
+    return await apiFetchJson<PendataanNopolSearchResponse>(url, {
       headers: withAuthHeaders(options?.auth),
       signal: options?.signal,
     })

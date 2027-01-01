@@ -19,9 +19,11 @@ import {
   type PembayaranListItemDTO,
   type PembayaranListParams,
 } from "../../../Api/pembayaran";
+import { getErrorMessage } from "../../../shared/helpers";
 import { AppDialog, SectionCard, SortableHeader } from "../../../shared/ui";
 import type { SortConfig } from "../../../shared/ui";
 import type { MainLayoutOutletContext } from "../../layouts/MainLayout";
+import { getStoredAccess, normalizeGroupCode } from "../../../shared/auth/access";
 
 type SearchField =
   | "nopol"
@@ -114,21 +116,13 @@ const readSkpLabel = (item: PembayaranListItemDTO) => {
   return raw || "-";
 };
 
-const readBankLabel = (item: PembayaranListItemDTO) => {
-  const record = item as unknown as Record<string, unknown>;
-  const nokohir = String(item.nokohir ?? record.nokohir ?? "").trim();
-  const ntpd = String(
-    record.kodentpd ?? record.kode_ntpd ?? record.ntpd ?? item.kodentpd ?? "",
-  ).trim();
+const readBankCodes = (item: PembayaranListItemDTO) => ({
+  kodebayar: item.kodebayar?.trim(),
+  ntpd: item.ntpd?.trim() || item.kodentpd?.trim(),
+});
 
-  if (nokohir && ntpd) return `${nokohir} | ${ntpd}`;
-  return nokohir || ntpd || "-";
-};
-
-const readHitungLabel = (item: PembayaranListItemDTO) => {
-  const raw = String((item as { hitung?: unknown }).hitung ?? "").trim();
-  return raw || "-";
-};
+const readHitungLabel = (item: PembayaranListItemDTO) =>
+  item.allow_calculate ? "Hitung" : "-";
 
 export const TransaksiPembayaranPage = () => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>();
@@ -379,8 +373,10 @@ export const TransaksiPembayaranPage = () => {
           return String(item.noseri ?? "");
         case "hitung":
           return readHitungLabel(item);
-        case "bank":
-          return readBankLabel(item);
+        case "bank": {
+          const { kodebayar, ntpd } = readBankCodes(item);
+          return [kodebayar, ntpd].filter(Boolean).join("\n") || "-";
+        }
         default:
           return "";
       }
@@ -480,7 +476,7 @@ export const TransaksiPembayaranPage = () => {
       console.error("[API Error] batal pembayaran gagal:", error);
       setDialog({
         title: "Gagal membatalkan",
-        message: "Gagal membatalkan pembayaran. Coba lagi.",
+        message: getErrorMessage(error, "Gagal membatalkan pembayaran. Coba lagi."),
         variant: "error",
         onConfirm: closeDialog,
       });
@@ -505,17 +501,19 @@ export const TransaksiPembayaranPage = () => {
     });
   };
 
-  const handleValidasi = async (idpenetapan: number, mode: "jr" | "polisi") => {
+  const handleValidasi = async (idpenetapan: number, mode: "jr" | "polisi", cancel = false) => {
     if (!Number.isFinite(idpenetapan)) return;
     setActionId(idpenetapan);
     try {
       const auth = getStoredAuth() ?? undefined;
       const result =
         mode === "jr"
-          ? await pembayaranApi.validasiJr(idpenetapan, { auth })
-          : await pembayaranApi.validasiPolisi(idpenetapan, { auth });
+          ? await pembayaranApi.validasiJr(idpenetapan, { auth, cancel })
+          : await pembayaranApi.validasiPolisi(idpenetapan, { auth, cancel });
 
-      if (String(result.status ?? "").toLowerCase() !== "success") {
+      if (String(result.status ?? "").toLowerCase() !== "success" ||
+          result.data?.field !== (mode === "jr" ? "validjr" : "validpol") ||
+          result.data?.value !== (cancel ? "0" : "1")) {
         setDialog({
           title: "Validasi gagal",
           message: result.message ?? "Validasi gagal.",
@@ -527,7 +525,7 @@ export const TransaksiPembayaranPage = () => {
       setRefreshToken((v) => v + 1);
       setDialog({
         title: "Berhasil",
-        message: `Validasi ${mode === "jr" ? "JR" : "Polisi"} berhasil.`,
+        message: `Validasi ${mode === "jr" ? "JR" : "Polisi"} ${cancel ? "dibatalkan" : "berhasil"}.`,
         variant: "success",
         onConfirm: closeDialog,
       });
@@ -535,7 +533,7 @@ export const TransaksiPembayaranPage = () => {
       console.error("[API Error] validasi gagal:", error);
       setDialog({
         title: "Validasi gagal",
-        message: "Validasi gagal. Coba lagi.",
+        message: getErrorMessage(error, "Validasi gagal. Coba lagi."),
         variant: "error",
         onConfirm: closeDialog,
       });
@@ -543,6 +541,26 @@ export const TransaksiPembayaranPage = () => {
       setActionId((prev) => (prev === idpenetapan ? null : prev));
     }
   };
+
+  const confirmRevoke = (id: number, mode: "jr" | "polisi") => {
+    setDialog({
+      title: "Batalkan validasi",
+      message: "Batalkan validasi " + (mode === "jr" ? "JR" : "Polisi") + " untuk SKP ini?",
+      variant: "warning",
+      showCancel: true,
+      confirmText: "Ya, Batalkan",
+      cancelText: "Kembali",
+      onConfirm: () => {
+        closeDialog();
+        void handleValidasi(id, mode, true);
+      },
+    });
+  };
+
+  const currentRole = normalizeGroupCode(getStoredAccess()?.kdgroup);
+  const canReceivePayment = ["PENERIMAAN", "ADMINUPT", "ADMINISTRATOR"].includes(currentRole);
+  const canValidateJr = currentRole === "JR" || currentRole === "ADMINJR";
+  const canValidatePolisi = currentRole === "POLISI" || currentRole === "ADMINPOL";
 
   const subtitleContent = (
     <div className="flex flex-wrap items-center gap-3">
@@ -582,6 +600,7 @@ export const TransaksiPembayaranPage = () => {
       >
         <div className="flex gap-2 w-full sm:w-auto">
           <select
+            aria-label="Kolom pencarian"
             value={searchField}
             onChange={(event) => {
               const nextField = event.target.value as SearchField;
@@ -644,7 +663,8 @@ export const TransaksiPembayaranPage = () => {
               />
               <input
                 type={isDateSearch ? "date" : "text"}
-                placeholder={`Cari data ${title}...`}
+              aria-label={`Cari ${title}`}
+              placeholder={`Cari ${title}...`}
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 className={`pl-10 pr-4 py-2 w-full border rounded-md text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -707,6 +727,7 @@ export const TransaksiPembayaranPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value));
@@ -860,11 +881,13 @@ export const TransaksiPembayaranPage = () => {
                   const id = item.idpenetapan;
                   const statusLabel = readStatusLabel(item);
                   const skpLabel = readSkpLabel(item);
+                  const { kodebayar, ntpd } = readBankCodes(item);
                   const jtTempoLabel =
                     formatDateDisplay(item.tgljatuhtempo) || "-";
                   const isValidJr = isTruthyFlag(item.validjr);
                   const isValidPol = isTruthyFlag(item.validpol);
                   const isBusy = actionId === id;
+                  const billed = Boolean(item.kodebayar?.trim() || item.ntpd?.trim() || item.kodentpd?.trim());
 
                   return (
                     <tr
@@ -887,9 +910,7 @@ export const TransaksiPembayaranPage = () => {
                           isDarkMode ? "text-gray-300" : "text-gray-600"
                         }`}
                       >
-                        <span className="font-bold text-gray-800 dark:text-white">
                           {String(item.pemilik ?? "").trim() || "-"}
-                        </span>
                       </td>
                       <td
                         className={`px-6 py-4 text-xs ${
@@ -935,7 +956,7 @@ export const TransaksiPembayaranPage = () => {
                         <button
                           type="button"
                           onClick={() => handleBatal(id)}
-                          disabled={isBusy || isLoading}
+                          disabled={isBusy || isLoading || !canReceivePayment || !billed || Boolean(item.ntpd)}
                           className={`p-2 rounded-lg transition-all duration-200 group ${
                             isDarkMode
                               ? "text-red-400 hover:bg-red-400/10"
@@ -953,7 +974,7 @@ export const TransaksiPembayaranPage = () => {
                         <button
                           type="button"
                           onClick={() => void handleBayar(item)}
-                          disabled={isBusy || isLoading}
+                          disabled={isBusy || isLoading || !canReceivePayment || !isValidJr || !isValidPol}
                           className={`p-2 rounded-lg transition-all duration-200 group ${
                             isDarkMode
                               ? "text-blue-400 hover:bg-blue-400/10"
@@ -968,7 +989,13 @@ export const TransaksiPembayaranPage = () => {
                         </button>
                       </td>
                       <td className="px-6 py-4 text-center text-[11px] leading-tight">
-                        {isValidJr ? (
+                        {isValidJr && canValidateJr && !billed ? (
+                          <button type="button" disabled={isBusy || isLoading}
+                            className="text-green-700 underline disabled:opacity-50"
+                            onClick={() => confirmRevoke(id, "jr")}>
+                            Valid · Batalkan
+                          </button>
+                        ) : isValidJr ? (
                           <span className="px-2 py-1 rounded-full font-bold text-[11px] leading-tight bg-green-100 text-green-700">
                             Valid
                           </span>
@@ -976,13 +1003,13 @@ export const TransaksiPembayaranPage = () => {
                           <button
                             type="button"
                             onClick={() => handleValidasi(id, "jr")}
-                            disabled={isBusy || isLoading}
+                            disabled={isBusy || isLoading || billed || !canValidateJr}
+                            title={canValidateJr ? "Validasi JR" : "Hanya JR atau ADMINJR yang dapat memvalidasi"}
                             className={`p-2 rounded-lg transition-all duration-200 group ${
                               isDarkMode
                                 ? "text-blue-400 hover:bg-blue-400/10"
                                 : "text-blue-600 hover:bg-blue-50"
                             } disabled:opacity-50`}
-                            title="Validasi JR"
                           >
                             <CheckCircle2
                               size={18}
@@ -992,7 +1019,13 @@ export const TransaksiPembayaranPage = () => {
                         )}
                       </td>
                       <td className="px-6 py-4 text-center text-[11px] leading-tight">
-                        {isValidPol ? (
+                        {isValidPol && item.police_approved && canValidatePolisi && !billed ? (
+                          <button type="button" disabled={isBusy || isLoading}
+                            className="text-green-700 underline disabled:opacity-50"
+                            onClick={() => confirmRevoke(id, "polisi")}>
+                            Valid · Batalkan
+                          </button>
+                        ) : isValidPol ? (
                           <span className="px-2 py-1 rounded-full font-bold text-[11px] leading-tight bg-green-100 text-green-700">
                             Valid
                           </span>
@@ -1000,13 +1033,13 @@ export const TransaksiPembayaranPage = () => {
                           <button
                             type="button"
                             onClick={() => handleValidasi(id, "polisi")}
-                            disabled={isBusy || isLoading}
+                            disabled={isBusy || isLoading || billed || !canValidatePolisi}
                             className={`p-2 rounded-lg transition-all duration-200 group ${
                               isDarkMode
                                 ? "text-blue-400 hover:bg-blue-400/10"
                                 : "text-blue-600 hover:bg-blue-50"
                             } disabled:opacity-50`}
-                            title="Validasi Polisi"
+                            title={canValidatePolisi ? "Validasi Polisi" : "Hanya POLISI atau ADMINPOL yang dapat memvalidasi"}
                           >
                             <BadgeCheck
                               size={18}
@@ -1045,8 +1078,19 @@ export const TransaksiPembayaranPage = () => {
                           isDarkMode ? "text-gray-300" : "text-gray-600"
                         }`}
                       >
-                        <span className="font-mono text-blue-600">
-                          {readBankLabel(item)}
+                        <span className="whitespace-nowrap font-mono">
+                          {kodebayar && (
+                            <span className={isDarkMode ? "text-blue-300" : "text-blue-600"}>
+                              {kodebayar}
+                            </span>
+                          )}
+                          {kodebayar && ntpd && " | "}
+                          {ntpd && (
+                            <span className={isDarkMode ? "text-emerald-300" : "text-emerald-700"}>
+                              {ntpd}
+                            </span>
+                          )}
+                          {!kodebayar && !ntpd && "-"}
                         </span>
                       </td>
                     </tr>
@@ -1077,7 +1121,7 @@ export const TransaksiPembayaranPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -1104,7 +1148,7 @@ export const TransaksiPembayaranPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>
@@ -1122,8 +1166,9 @@ export const TransaksiPembayaranPage = () => {
         onClose={closeDialog}
         onConfirm={() => {
           const handler = dialog?.onConfirm;
-          if (handler) handler();
-          else closeDialog();
+          if (handler) {
+            handler();
+          }
         }}
       />
     </div>

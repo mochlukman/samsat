@@ -8,15 +8,14 @@ import {
   Youtube,
 } from "lucide-react";
 import { useInfoPemdaValue } from "../../../shared/hooks/useInfoPemdaValue";
-
-import esamsaLogo from "../../../assets/esamsat-logo.png";
+import { APP_LOGO, REGION_NAME } from "../../../shared/config/env";
 
 type LandingFooterProps = {
   isDarkMode: boolean;
 };
 
 export const LandingFooter = ({ isDarkMode }: LandingFooterProps) => {
-  const pemdaName = useInfoPemdaValue("nama_pemda", "Provinsi Maluku Utara");
+  const pemdaName = useInfoPemdaValue("nama_pemda", `Provinsi ${REGION_NAME}`);
 
   return (
     <footer
@@ -34,7 +33,7 @@ export const LandingFooter = ({ isDarkMode }: LandingFooterProps) => {
               isDarkMode ? "text-white" : "text-slate-900"
             }`}
           >
-            <img src={esamsaLogo} alt="e-SAMSAT Logo" className="w-8 h-8" />
+            <img src={APP_LOGO} alt="e-SAMSAT Logo" className="w-8 h-8" />
             <span className="font-bold text-xl tracking-tight">
               e-SAMSAT.35
             </span>
@@ -99,7 +98,7 @@ export const LandingFooter = ({ isDarkMode }: LandingFooterProps) => {
           >
             <li className="flex items-center gap-2">
               <MapPin size={16} /> Jl. Trans Halmahera, Gosale Puncak, Sofifi,
-              Oba Utara, Tidore Kepulauan, Maluku Utara 97852
+              Oba Utara, Tidore Kepulauan, {REGION_NAME} 97852
             </li>
             <li className="flex items-center gap-2">
               <Phone size={16} /> 0852-9884-4708
@@ -117,7 +116,7 @@ export const LandingFooter = ({ isDarkMode }: LandingFooterProps) => {
             : "border-gray-200 text-gray-500"
         }`}
       >
-        <p>© 2025 Bapenda Provinsi Maluku Utara.</p>
+        <p>© 2025 Bapenda Provinsi {REGION_NAME}.</p>
         <div className="flex gap-4 mt-4 md:mt-0">
           <Facebook size={16} className="hover:text-blue-600 cursor-pointer" />
           <Twitter size={16} className="hover:text-blue-400 cursor-pointer" />

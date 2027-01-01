@@ -1,24 +1,33 @@
 from datetime import date, datetime
-from typing import Optional
+from typing import Annotated, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator, StringConstraints
 
 
-class MasterLiburCreate(BaseModel):
+class HolidayRequest(BaseModel):
+    @field_validator("tanggal", check_fields=False)
+    @classmethod
+    def weekday_only(cls, value):
+        if value and value.weekday() >= 5:
+            raise ValueError("Sabtu dan Minggu sudah merupakan hari libur.")
+        return value
+
+
+class MasterLiburCreate(HolidayRequest):
     idkabkota: int
     level: str
     tanggal: Optional[date] = None
-    namalibur: Optional[str] = None
+    namalibur: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     keterangan: Optional[str] = None
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
 
 
-class MasterLiburUpdate(BaseModel):
+class MasterLiburUpdate(HolidayRequest):
     idkabkota: Optional[int] = None
     level: Optional[str] = None
     tanggal: Optional[date] = None
-    namalibur: Optional[str] = None
+    namalibur: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     keterangan: Optional[str] = None
     updated_by: Optional[str] = None
 

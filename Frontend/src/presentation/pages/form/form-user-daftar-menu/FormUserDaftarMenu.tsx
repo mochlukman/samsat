@@ -274,8 +274,9 @@ export const FormUserDaftarMenu = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className={headerClass}>Role ID</label>
+            <label htmlFor="menu-roleid" className={headerClass}>Role ID</label>
             <input
+              id="menu-roleid"
               value={formState.roleid}
               onChange={(e) => {
                 const value = e.target.value
@@ -294,8 +295,9 @@ export const FormUserDaftarMenu = () => {
           </div>
 
           <div>
-            <label className={headerClass}>ID App</label>
+            <label htmlFor="menu-app" className={headerClass}>ID App</label>
             <input
+              id="menu-app"
               value={DEFAULT_IDAPP}
               disabled
               className={`${inputClass} disabled:opacity-60`}
@@ -303,8 +305,9 @@ export const FormUserDaftarMenu = () => {
           </div>
 
           <div className="md:col-span-2">
-            <label className={headerClass}>Nama Menu (role)</label>
+            <label htmlFor="menu-name" className={headerClass}>Nama Menu (role)</label>
             <input
+              id="menu-name"
               value={formState.role}
               onChange={(e) => {
                 const value = e.target.value
@@ -322,8 +325,9 @@ export const FormUserDaftarMenu = () => {
           </div>
 
           <div>
-            <label className={headerClass}>Role Type</label>
+            <label htmlFor="menu-type" className={headerClass}>Role Type</label>
             <select
+              id="menu-type"
               value={formState.role_type}
               onChange={(e) => setFormState((p) => ({ ...p, role_type: e.target.value }))}
               className={inputClass}
@@ -334,8 +338,9 @@ export const FormUserDaftarMenu = () => {
           </div>
 
           <div>
-            <label className={headerClass}>Menu ID</label>
+            <label htmlFor="menu-id" className={headerClass}>Menu ID</label>
             <input
+              id="menu-id"
               value={formState.menuid}
               onChange={(e) => setFormState((p) => ({ ...p, menuid: e.target.value }))}
               className={inputClass}
@@ -344,8 +349,9 @@ export const FormUserDaftarMenu = () => {
           </div>
 
           <div>
-            <label className={headerClass}>Parent ID</label>
+            <label htmlFor="menu-parent" className={headerClass}>Parent ID</label>
             <select
+              id="menu-parent"
               value={formState.parentid}
               onChange={(e) => setFormState((p) => ({ ...p, parentid: e.target.value }))}
               className={inputClass}
@@ -361,8 +367,9 @@ export const FormUserDaftarMenu = () => {
           </div>
 
           <div>
-            <label className={headerClass}>KD Level</label>
+            <label htmlFor="menu-level" className={headerClass}>KD Level</label>
             <input
+              id="menu-level"
               type="number"
               value={formState.kdlevel}
               onChange={(e) => setFormState((p) => ({ ...p, kdlevel: e.target.value }))}
@@ -372,8 +379,9 @@ export const FormUserDaftarMenu = () => {
           </div>
 
           <div className="md:col-span-2">
-            <label className={headerClass}>Bantuan</label>
+            <label htmlFor="menu-help" className={headerClass}>Bantuan</label>
             <input
+              id="menu-help"
               value={formState.bantuan}
               onChange={(e) => setFormState((p) => ({ ...p, bantuan: e.target.value }))}
               className={inputClass}
@@ -381,8 +389,9 @@ export const FormUserDaftarMenu = () => {
           </div>
 
           <div className="md:col-span-2">
-            <label className={headerClass}>Link</label>
+            <label htmlFor="menu-link" className={headerClass}>Link</label>
             <input
+              id="menu-link"
               value={formState.link}
               onChange={(e) => setFormState((p) => ({ ...p, link: e.target.value }))}
               className={inputClass}
@@ -391,8 +400,9 @@ export const FormUserDaftarMenu = () => {
           </div>
 
           <div>
-            <label className={headerClass}>Icon</label>
+            <label htmlFor="menu-icon" className={headerClass}>Icon</label>
             <LucideIconPicker
+              id="menu-icon"
               value={formState.icon}
               onChange={(value) => setFormState((p) => ({ ...p, icon: value }))}
               isDarkMode={isDarkMode}
@@ -402,8 +412,9 @@ export const FormUserDaftarMenu = () => {
           </div>
 
           <div>
-            <label className={headerClass}>Is Show (0/1)</label>
+            <label htmlFor="menu-show" className={headerClass}>Is Show (0/1)</label>
             <select
+              id="menu-show"
               value={formState.is_show}
               onChange={(e) => setFormState((p) => ({ ...p, is_show: e.target.value }))}
               className={inputClass}

@@ -1,19 +1,18 @@
+import { appUserMe, getStoredAuth } from '../../../Api/appuser'
 import { Pencil } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { apiFetchJson, joinUrl } from '../../../Api/http'
-import { getStoredAuth } from '../../../Api/appuser'
-import { masterKabKotaApi, type MasterKabKota } from '../../../Api/masterkabkota'
-import type { MasterKecamatan } from '../../../Api/masterkecamatan'
-import type { MasterKelurahan } from '../../../Api/masterkelurahan'
-import type { MasterRt } from '../../../Api/masterrt'
-import type { MasterRw } from '../../../Api/masterrw'
+import { apiFetchJson } from '../../../Api/http'
+import { apiV1Url } from '../../../Api/api'
+import { masterWilayahApi, type MasterKabKota, type MasterKecamatan, type MasterKelurahan, type MasterRw, type MasterRt } from '../../../Api/masterwilayah'
 import { SectionCard, SortableHeader } from '../../../shared/ui'
 import type { SortConfig } from '../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
 
 type InfoPemdaItem = {
   propid?: number | string | null
+  paramvalue?: string | null
+  paramnumvalue?: number | string | null
 }
 
 type KabKotaApiItem = MasterKabKota & {
@@ -35,6 +34,7 @@ type WilayahRow = {
 }
 
 type FormStateRw = {
+  alamat: string
   idkelurahan: string
   kdrw: string
   status: string
@@ -53,12 +53,7 @@ type ColumnDef = {
 }
 
 const title = 'Wilayah (Prov s.d RT)'
-const infoPemdaApiUrl = '/api/v1/infopemda/propid'
-const kecamatanApiUrl = '/api/v1/masterkecamatan/'
-const kelurahanApiUrl = '/api/v1/masterkelurahan/'
-const rwApiUrl = '/api/v1/masterrw/'
-const rtApiUrl = '/api/v1/masterrt/'
-const pageLimit = 200
+const infoPemdaApiUrl = apiV1Url('infopemda/propid')
 
 const rwColumns: ColumnDef[] = [
   { key: 'kabkota', label: 'Kab/Kota' },
@@ -135,57 +130,9 @@ const formatRtDisplay = (value: string) => {
   return `RT.${normalized}`
 }
 
-const buildRwItemUrl = (id: string) => joinUrl(rwApiUrl, `${encodeURIComponent(id)}/`)
-const buildRtItemUrl = (id: string) => joinUrl(rtApiUrl, `${encodeURIComponent(id)}/`)
-
 const toNumberOrNull = (value: string) => {
   const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : null
-}
-
-const getAuthHeaders = () => {
-  const auth = getStoredAuth()
-  if (!auth) return undefined
-  return { Authorization: `${auth.tokenType || 'bearer'} ${auth.token}` }
-}
-
-const fetchAllPages = async <T,>(
-  fetchPage: (page: number, limit: number) => Promise<{ total: number; items: T[] }>,
-  limit = pageLimit,
-): Promise<T[]> => {
-  const items: T[] = []
-  let page = 1
-  while (true) {
-    const response = await fetchPage(page, limit)
-    const batch = Array.isArray(response.items) ? response.items : []
-    items.push(...batch)
-    if (batch.length === 0) break
-    if (typeof response.total === 'number' && items.length >= response.total) break
-    page += 1
-    if (page > 1000) break
-  }
-  return items
-}
-
-const buildQueryUrl = (baseUrl: string, params: Record<string, string | number | undefined>) => {
-  const query = new URLSearchParams()
-  Object.entries(params).forEach(([key, value]) => {
-    if (value === undefined || value === null || value === '') return
-    query.set(key, String(value))
-  })
-  return query.size ? `${baseUrl}?${query.toString()}` : baseUrl
-}
-
-const unwrapList = <T,>(payload: unknown): T[] => {
-  if (Array.isArray(payload)) return payload as T[]
-  if (payload && typeof payload === 'object') {
-    const keys = ['data', 'results', 'items', 'value', 'payload'] as const
-    for (const key of keys) {
-      const value = (payload as Record<string, unknown>)[key]
-      if (Array.isArray(value)) return value as T[]
-    }
-  }
-  return []
+  return value.trim() && Number.isInteger(parsed) && parsed > 0 ? parsed : null
 }
 
 export const SetupWilayahPage = () => {
@@ -215,6 +162,7 @@ export const SetupWilayahPage = () => {
   const [selectedRt, setSelectedRt] = useState('')
   const [rwFormState, setRwFormState] = useState<FormStateRw>({
     idkelurahan: '',
+    alamat: '',
     kdrw: '',
     status: '1',
   })
@@ -241,23 +189,22 @@ export const SetupWilayahPage = () => {
 
     const load = async () => {
       try {
-        const headers = getAuthHeaders()
-        const [pemdaData, kabData] = await Promise.all([
-          apiFetchJson<InfoPemdaItem | InfoPemdaItem[]>(infoPemdaApiUrl, { headers }),
-          fetchAllPages<MasterKabKota>((page, limit) =>
-            masterKabKotaApi.dropdown({ page, limit }),
-          ),
+        const auth = getStoredAuth()
+        if (!auth) return
+        const [me, pemdaData, kabData, provinces] = await Promise.all([
+          appUserMe({ token: auth.token, tokenType: auth.tokenType }),
+          apiFetchJson<InfoPemdaItem | InfoPemdaItem[]>(infoPemdaApiUrl),
+          masterWilayahApi.kabkota.list(),
+          apiFetchJson<Array<{ idprovinsi: number; kdprovinsi: string }>>(`${apiV1Url('masterprovinsi')}/`),
         ])
 
         if (!isMounted) return
         const pemdaItem = Array.isArray(pemdaData) ? pemdaData[0] ?? null : pemdaData
-        const nextPropid =
-          pemdaItem?.propid !== undefined && pemdaItem?.propid !== null
-            ? String(pemdaItem.propid)
-            : ''
-
-        setPropid(nextPropid)
-        setAllKabKotaList(Array.isArray(kabData) ? kabData : [])
+        const code = String(pemdaItem?.propid ?? pemdaItem?.paramvalue ?? pemdaItem?.paramnumvalue ?? '').trim()
+        const province = provinces.find(item => item.kdprovinsi.trim() === code)
+        setPropid(province ? String(province.idprovinsi) : code)
+        const unrestricted = ['administrator', 'adminpol'].includes(me.kdgroup?.trim().toLowerCase() ?? '')
+        setAllKabKotaList(kabData.filter(item => unrestricted || (me.idkabkota && item.idkabkota === me.idkabkota)))
         setKecamatanList([])
         setKelurahanList([])
         setRwList([])
@@ -289,11 +236,9 @@ export const SetupWilayahPage = () => {
         return
       }
       try {
-        const headers = getAuthHeaders()
-        const url = buildQueryUrl(kecamatanApiUrl, { idkabkota: selectedKabKota })
-        const data = await apiFetchJson<unknown>(url, { headers, signal: controller.signal })
+        const data = await masterWilayahApi.kecamatan.listByKabKota(Number(selectedKabKota), { signal: controller.signal })
         if (!isMounted) return
-        setKecamatanList(unwrapList<MasterKecamatan>(data))
+        setKecamatanList(data)
       } catch {
         if (!isMounted) return
         setKecamatanList([])
@@ -317,11 +262,9 @@ export const SetupWilayahPage = () => {
         return
       }
       try {
-        const headers = getAuthHeaders()
-        const url = buildQueryUrl(kelurahanApiUrl, { idkecamatan: selectedKecamatan })
-        const data = await apiFetchJson<unknown>(url, { headers, signal: controller.signal })
+        const data = await masterWilayahApi.kelurahan.listByKecamatan(Number(selectedKecamatan), { signal: controller.signal })
         if (!isMounted) return
-        setKelurahanList(unwrapList<MasterKelurahan>(data))
+        setKelurahanList(data)
       } catch {
         if (!isMounted) return
         setKelurahanList([])
@@ -345,11 +288,9 @@ export const SetupWilayahPage = () => {
         return
       }
       try {
-        const headers = getAuthHeaders()
-        const url = buildQueryUrl(rwApiUrl, { idkelurahan: selectedKelurahan })
-        const data = await apiFetchJson<unknown>(url, { headers, signal: controller.signal })
+        const data = await masterWilayahApi.rw.listByKelurahan(Number(selectedKelurahan), { signal: controller.signal })
         if (!isMounted) return
-        setRwList(unwrapList<MasterRw>(data))
+        setRwList(data)
       } catch {
         if (!isMounted) return
         setRwList([])
@@ -373,11 +314,9 @@ export const SetupWilayahPage = () => {
         return
       }
       try {
-        const headers = getAuthHeaders()
-        const url = buildQueryUrl(rtApiUrl, { idrw: selectedRw })
-        const data = await apiFetchJson<unknown>(url, { headers, signal: controller.signal })
+        const data = await masterWilayahApi.rt.listByRw(Number(selectedRw), { signal: controller.signal })
         if (!isMounted) return
-        setRtList(unwrapList<MasterRt>(data))
+        setRtList(data)
       } catch {
         if (!isMounted) return
         setRtList([])
@@ -629,7 +568,7 @@ export const SetupWilayahPage = () => {
         setSubmitError('Pilih Kab/Kota, Kecamatan, dan Kelurahan terlebih dahulu.')
         return
       }
-      setRwFormState({ idkelurahan: selectedKelurahan, kdrw: '', status: '1' })
+      setRwFormState({ idkelurahan: selectedKelurahan, alamat: '', kdrw: '', status: '1' })
     } else {
       if (!selectedRw) {
         setSubmitError('Pilih Kab/Kota, Kecamatan, Kelurahan, dan RW terlebih dahulu.')
@@ -649,6 +588,7 @@ export const SetupWilayahPage = () => {
       setRwFormState({
         idkelurahan: String(item.idkelurahan ?? selectedKelurahan),
         kdrw: getRwLabel(item),
+        alamat: item.alamat ?? '',
         status: item.status !== undefined && item.status !== null ? String(item.status) : '1',
       })
     } else {
@@ -676,17 +616,11 @@ export const SetupWilayahPage = () => {
           setIsSubmitting(false)
           return
         }
-        const payload = { idkelurahan, kdrw, status: rwFormState.status }
+        const payload = { idkelurahan, alamat: rwFormState.alamat.trim(), kdrw, status: rwFormState.status }
         if (editingId) {
-          await apiFetchJson<void>(buildRwItemUrl(editingId), {
-            method: 'PUT',
-            body: JSON.stringify(payload),
-          })
+          await masterWilayahApi.rw.update(Number(editingId), payload)
         } else {
-          await apiFetchJson<void>(rwApiUrl, {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          })
+          await masterWilayahApi.rw.create(payload)
         }
       } else {
         const idrw = toNumberOrNull(rtFormState.idrw)
@@ -698,15 +632,9 @@ export const SetupWilayahPage = () => {
         }
         const payload = { idrw, kdrt, status: rtFormState.status }
         if (editingId) {
-          await apiFetchJson<void>(buildRtItemUrl(editingId), {
-            method: 'PUT',
-            body: JSON.stringify(payload),
-          })
+          await masterWilayahApi.rt.update(Number(editingId), payload)
         } else {
-          await apiFetchJson<void>(rtApiUrl, {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          })
+          await masterWilayahApi.rt.create(payload)
         }
       }
 
@@ -736,6 +664,13 @@ export const SetupWilayahPage = () => {
           isDarkMode={isDarkMode}
         >
           <form onSubmit={handleSubmit} className="space-y-5">
+            {activeTab === 'rw' ? (
+              <label className="block text-sm">
+                Alamat RW
+                <input value={rwFormState.alamat} onChange={event => setRwFormState(prev => ({ ...prev, alamat: event.target.value }))}
+                  className={`mt-1 w-full rounded-md border p-2 ${isDarkMode ? 'bg-slate-700 border-slate-600' : 'bg-white border-gray-300'}`} />
+              </label>
+            ) : null}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label
@@ -767,6 +702,7 @@ export const SetupWilayahPage = () => {
                 </label>
                 <input
                   type="text"
+                  required maxLength={3}
                   value={activeTab === 'rw' ? rwFormState.kdrw : rtFormState.kdrt}
                   onChange={(event) => {
                     if (activeTab === 'rw') {
@@ -880,6 +816,8 @@ export const SetupWilayahPage = () => {
       >
         <div className="flex flex-wrap gap-2 w-full sm:w-auto items-center">
           <select
+            aria-label="Kabupaten atau kota"
+            disabled={kabKotaOptions.length <= 1}
             value={selectedKabKota}
             onChange={(event) => {
               setSelectedKabKota(event.target.value)
@@ -907,6 +845,7 @@ export const SetupWilayahPage = () => {
             ))}
           </select>
           <select
+            aria-label="Kecamatan"
             value={selectedKecamatan}
             onChange={(event) => {
               setSelectedKecamatan(event.target.value)
@@ -932,6 +871,7 @@ export const SetupWilayahPage = () => {
             ))}
           </select>
           <select
+            aria-label="Kelurahan"
             value={selectedKelurahan}
             onChange={(event) => {
               setSelectedKelurahan(event.target.value)
@@ -955,6 +895,7 @@ export const SetupWilayahPage = () => {
             ))}
           </select>
           <select
+            aria-label="RW"
             value={selectedRw}
             onChange={(event) => {
               setSelectedRw(event.target.value)
@@ -977,6 +918,7 @@ export const SetupWilayahPage = () => {
           </select>
           {activeTab === 'rt' ? (
             <select
+            aria-label="RT"
               value={selectedRt}
               onChange={(event) => {
                 setSelectedRt(event.target.value)
@@ -1019,6 +961,7 @@ export const SetupWilayahPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value))
@@ -1034,7 +977,7 @@ export const SetupWilayahPage = () => {
               <option value={10}>10</option>
               <option value={20}>20</option>
               <option value={50}>50</option>
-              <option value={0}>All</option>
+              <option value={0}>Semua</option>
             </select>
             <span>entri</span>
           </div>
@@ -1149,7 +1092,7 @@ export const SetupWilayahPage = () => {
                       : 'border-gray-300 text-gray-600'
                   } disabled:opacity-50`}
                 >
-                  Prev
+              Sebelumnya
                 </button>
                 {visiblePages.map((page) => (
                   <button
@@ -1175,7 +1118,7 @@ export const SetupWilayahPage = () => {
                       : 'border-gray-300 text-gray-600'
                   } disabled:opacity-50`}
                 >
-                  Next
+              Berikutnya
                 </button>
               </>
             )}

@@ -1,6 +1,8 @@
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.infrastructure.repositories.master_checks import check_area_status, check_district, merged
+from app.infrastructure.orm.models import MasterKelurahan
 from app.domain.entities.masterkecamatan import MasterKecamatan
 from app.domain.repositories.masterkecamatan_repository import MasterKecamatanRepository
 from app.infrastructure.orm.models import MasterKecamatan as MasterKecamatanModel
@@ -51,6 +53,8 @@ class MasterKecamatanRepositoryImpl(MasterKecamatanRepository):
         )
 
     def create(self, master_kecamatan: MasterKecamatan):
+        check_district(self.db, master_kecamatan)
+
         db_master_kecamatan = MasterKecamatanModel(**master_kecamatan.__dict__)
         self.db.add(db_master_kecamatan)
         self.db.commit()
@@ -61,6 +65,10 @@ class MasterKecamatanRepositoryImpl(MasterKecamatanRepository):
         db_master_kecamatan = self.get_by_id(idkecamatan)
         if not db_master_kecamatan:
             return None
+
+        check_area_status(self.db, db_master_kecamatan, master_kecamatan.status, idkecamatan, MasterKelurahan.idkecamatan)
+        if master_kecamatan.kdkecamatan is not None or master_kecamatan.idkabkota is not None:
+            check_district(self.db, merged(db_master_kecamatan, master_kecamatan))
 
         for key, value in master_kecamatan.__dict__.items():
             if key == "idkecamatan":
@@ -79,3 +87,10 @@ class MasterKecamatanRepositoryImpl(MasterKecamatanRepository):
         self.db.delete(db_master_kecamatan)
         self.db.commit()
         return True
+
+    def get_by_nmkecamatan(self, nmkecamatan: str):
+        return (
+            self.db.query(MasterKecamatanModel)
+            .filter(MasterKecamatanModel.nmkecamatan.ilike(f"{nmkecamatan}"))
+            .first()
+        )

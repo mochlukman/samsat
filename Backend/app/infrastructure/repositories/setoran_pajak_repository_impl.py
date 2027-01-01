@@ -3,22 +3,20 @@ from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import HTTPException, status
-from sqlalchemy import extract, func, and_, cast, Integer, or_
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy import String, case, cast, extract, func, or_, select
+from sqlalchemy.orm import Session
 
+from app.core.setoran_policy import editable, locked
 from app.domain.repositories.setoran_pajak_repository import SetoranPajakRepository
 from app.infrastructure.orm.models import (
-    AppUser,
-    JnsKendaraan,
     MasterBendahara,
     MasterJnsPendapatan,
+    MasterHistory,
     MasterKabKota,
     MasterPegawai,
     MasterRekd,
     MasterUpt,
-    MasterWp,
     MasterWpData,
-    TransDataKohir,
     TransPembayaran,
     TransPenetapan,
     TransSts,
@@ -26,13 +24,15 @@ from app.infrastructure.orm.models import (
     TransStsHistory,
     InfoPemda,
 )
+from app.infrastructure.repositories.penetapan_omzet_view import PENETAPAN_OMZET
+from app.infrastructure.repositories.setoran_available_payments import AVAILABLE_PAYMENTS, SELECTED_PAYMENTS
+from app.infrastructure.repositories.setoran_upt_view import SETORAN_UPT
 from app.schemas.setoran_pajak_schema import (
     AvailablePaymentDTO,
     BendaharaDTO,
     CetakDTO,
     PaginatedResponse,
     PegawaiDTO,
-    SaveDetailItem,
     SaveDetailRequest,
     SaveDetailResponse,
     SetoranPajakCreateRequest,
@@ -61,11 +61,6 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
     # Helpers
     # ------------------------------------------------------------------
 
-    def _resolve_user_idupt(self, userid: str) -> Optional[int]:
-        """Resolve the user's idupt from appuser."""
-        user = self.db.query(AppUser).filter(AppUser.userid == userid).first()
-        return user.idupt if user else None
-
     def _resolve_akronim(self, idupt: int) -> str:
         """Resolve city akronim: idupt -> masterupt.idkabkota -> masterkabkota.akronim."""
         row = (
@@ -86,24 +81,6 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
         akronim = self._resolve_akronim(idupt)
         date_part = tglsts.strftime("%Y%m%d")
         return f"{date_part}/{akronim}"
-
-    def _resolve_penyetor_name(self, idbend: int) -> Optional[str]:
-        """Resolve penyetor name: idbend -> masterbendahara.idpegawai -> masterpegawai.nama."""
-        if not idbend:
-            return None
-        row = (
-            self.db.query(MasterPegawai.nama)
-            .join(MasterBendahara, MasterBendahara.idpegawai == MasterPegawai.idpegawai)
-            .filter(MasterBendahara.idbend == idbend)
-            .first()
-        )
-        return row[0] if row else None
-
-    def _resolve_upt_name(self, idupt: int) -> Optional[str]:
-        """Resolve UPT name from masterupt."""
-        row = self.db.query(MasterUpt.nmupt).filter(MasterUpt.idupt == idupt).first()
-        return row[0] if row else None
-
 
     def _next_idsts(self) -> int:
         """Generate the next idsts value via MAX(idsts) + 1."""
@@ -172,7 +149,7 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
     def get_list(
         self,
         tahun: Optional[int] = None,
-        idupt: Optional[int] = None,
+        idupt: int | tuple[int, ...] | None = None,
         nosts: Optional[str] = None,
         penyetor: Optional[str] = None,
         tglsts: Optional[str] = None,
@@ -184,43 +161,39 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
         sort_dir: Optional[str] = None,
         current_user: str = "sysadmin",
     ) -> PaginatedResponse[SetoranPajakListItemDTO]:
-        # Sub-query for sum of nilaists per idsts
-        sum_subq = (
-            self.db.query(
-                TransStsDet.idsts,
-                func.coalesce(func.sum(TransStsDet.nilaists), 0).label("jumlah"),
-            )
-            .group_by(TransStsDet.idsts)
-            .subquery()
-        )
-
+        v = SETORAN_UPT.c
+        # The API exposes the employee name, while the view's penyetor is a category.
         query = (
             self.db.query(
-                TransSts,
-                MasterUpt.nmupt,
-                MasterPegawai.nama,
-                sum_subq.c.jumlah,
+                v.headerid.label("idsts"),
+                v.nosts,
+                v.upt.label("uptd_penyetor"),
+                MasterPegawai.nama.label("penyetor"),
+                v.tglsetoran.label("tglsts"),
+                v.jmlsetoran.label("jumlah"),
+                v.kodesb.label("statbayar"),
             )
-            .outerjoin(MasterUpt, MasterUpt.idupt == TransSts.idupt)
-            .outerjoin(MasterBendahara, MasterBendahara.idbend == TransSts.idbend)
+            .select_from(SETORAN_UPT)
+            .outerjoin(MasterBendahara, MasterBendahara.idbend == v.bendaharaid)
             .outerjoin(MasterPegawai, MasterPegawai.idpegawai == MasterBendahara.idpegawai)
-            .outerjoin(sum_subq, sum_subq.c.idsts == TransSts.idsts)
         )
 
         # Filter by tahun (year of tglsts)
         if tahun:
-            query = query.filter(extract("year", TransSts.tglsts) == tahun)
+            query = query.filter(extract("year", v.tglsetoran) == tahun)
 
         # Filter by UPTD
-        if idupt:
-            query = query.filter(TransSts.idupt == idupt)
+        if isinstance(idupt, tuple):
+            query = query.filter(v.uptid.in_(idupt))
+        elif idupt is not None:
+            query = query.filter(v.uptid == idupt)
 
         # Search by nosts
         if nosts:
             if is_match:
-                query = query.filter(TransSts.nosts == nosts)
+                query = query.filter(v.nosts == nosts)
             else:
-                query = query.filter(TransSts.nosts.ilike(f"%{nosts}%"))
+                query = query.filter(v.nosts.ilike(f"%{nosts}%"))
 
         # Search by penyetor
         if penyetor:
@@ -231,7 +204,7 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
 
         # Filter by tglsts
         if tglsts:
-            query = query.filter(TransSts.tglsts == tglsts)
+            query = query.filter(v.tglsetoran == tglsts)
 
         # Filter by kdrek (join transstsdet -> masterrekd)
         if kdrek:
@@ -243,37 +216,26 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
                 .distinct()
                 .subquery()
             )
-            query = query.filter(TransSts.idsts.in_(self.db.query(det_subq.c.idsts)))
+            query = query.filter(v.headerid.in_(self.db.query(det_subq.c.idsts)))
 
         total = query.count()
 
-        # Sorting
-        sort_column = TransSts.tglsts
+        # Legacy order, with a stable tie-breaker across pages.
+        ascending = sort_dir and sort_dir.lower() == "asc"
         if sort_by == "nosts":
-            sort_column = TransSts.nosts
+            query = query.order_by(v.nosts.asc() if ascending else v.nosts.desc())
         elif sort_by == "idsts":
-            sort_column = TransSts.idsts
-
-        if sort_dir and sort_dir.lower() == "asc":
-            query = query.order_by(sort_column.asc(), TransSts.nosts.asc())
+            query = query.order_by(v.headerid.asc() if ascending else v.headerid.desc())
         else:
-            query = query.order_by(sort_column.desc(), TransSts.nosts.desc())
+            query = query.order_by(
+                v.tglsetoran.asc() if ascending else v.tglsetoran.desc(),
+                v.nosts.asc(),
+            )
+        if sort_by != "idsts":
+            query = query.order_by(v.headerid.asc())
 
         results = query.offset((page - 1) * limit).limit(limit).all()
-
-        items = []
-        for sts, nmupt, penyetor_name, jumlah in results:
-            items.append(
-                SetoranPajakListItemDTO(
-                    idsts=sts.idsts,
-                    nosts=sts.nosts,
-                    uptd_penyetor=nmupt,
-                    penyetor=penyetor_name,
-                    tglsts=sts.tglsts,
-                    jumlah=jumlah or Decimal("0"),
-                    statbayar=sts.statbayar,
-                )
-            )
+        items = [SetoranPajakListItemDTO(**row._mapping) for row in results]
 
         return PaginatedResponse(total=total, page=page, limit=limit, data=items)
 
@@ -281,44 +243,57 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
     # CREATE STS
     # ------------------------------------------------------------------
 
+    def _serialize_ids(self, key: int):
+        # The legacy tables allocate MAX(id) + 1. Serialize writers until commit.
+        if self.db.get_bind().dialect.name == "postgresql":
+            self.db.execute(select(func.pg_advisory_xact_lock(535453, key)))
+
+    def _validate_bendahara(self, idbend, unit):
+        valid = self.db.query(MasterBendahara.idbend).join(
+            MasterPegawai, MasterPegawai.idpegawai == MasterBendahara.idpegawai
+        ).filter(
+            MasterBendahara.idbend == idbend, MasterPegawai.idupt == unit,
+            MasterPegawai.status == "1", MasterBendahara.status == "1",
+        ).first()
+        if not valid:
+            raise HTTPException(422, "Bendahara harus aktif dan sesuai UPT setoran.")
+
+    @staticmethod
+    def _validate_date(value):
+        if value is None or value > date.today():
+            raise HTTPException(422, "Tanggal setoran tidak boleh melewati hari ini.")
+
+    def _editable_header(self, idsts):
+        header = self.db.get(TransSts, idsts, with_for_update=True)
+        if header is None:
+            raise HTTPException(404, "Setoran tidak ditemukan.")
+        if not editable(header):
+            raise HTTPException(409, "Hanya STS SKPD yang belum final dan tanpa NTPD dapat diubah.")
+        return header
+
     def create_sts(
         self,
         request: SetoranPajakCreateRequest,
         current_user: str,
     ) -> SetoranPajakCreateResponse:
-        # Resolve idupt for nosts generation from current_user
-        user_idupt = self._resolve_user_idupt(current_user)
-        if not user_idupt:
-            user_idupt = request.idupt
-
-        # Generate nosts
-        nosts = self._generate_nosts(request.tglsts, user_idupt)
+        self._validate_date(request.tglsts)
+        self._validate_bendahara(request.idbend, request.idupt)
+        nosts = self._generate_nosts(request.tglsts, request.idupt)
+        self._serialize_ids(1)
 
         # Uniqueness check
         existing = (
             self.db.query(TransSts)
-            .filter(TransSts.nosts == nosts)
+            .filter(
+                TransSts.nosts == nosts,
+                TransSts.idupt == request.idupt,
+            )
             .first()
         )
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="nosts already exist",
-            )
-
-        # Validate references
-        upt = self.db.query(MasterUpt).filter(MasterUpt.idupt == request.idupt).first()
-        if not upt:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=f"Invalid idupt: {request.idupt}",
-            )
-
-        bend = self.db.query(MasterBendahara).filter(MasterBendahara.idbend == request.idbend).first()
-        if not bend:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=f"Invalid idbend: {request.idbend}",
             )
 
         now = datetime.now()
@@ -330,7 +305,7 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
             nosts=nosts,
             tglsts=request.tglsts,
             keterangan=request.keterangan,
-            statbayar="0",  # default — belum setor (DB constraint: '0' or '1')
+            statbayar="3",  # Legacy SetoranUPTHdr marks SKPD deposits with code 3.
             setorandari=None,
             created_by=current_user,
             created_at=now,
@@ -362,42 +337,25 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
         request: SetoranPajakUpdateRequest,
         current_user: str,
     ) -> SetoranPajakUpdateResponse:
-        sts = self.db.query(TransSts).filter(TransSts.idsts == idsts).first()
-        if not sts:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="STS record not found.",
-            )
-
-        # Check if finalized
-        if sts.statsts and sts.statsts != 0:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Cannot edit: STS is already finalized.",
-            )
-
-        now = datetime.now()
-        if request.tglsts is not None:
+        sts = self._editable_header(idsts)
+        if request.idupt is not None and request.idupt != sts.idupt:
+            raise HTTPException(403, "UPT setoran tidak dapat diubah.")
+        if request.idbend is not None and request.idbend != sts.idbend:
+            self._validate_bendahara(request.idbend, sts.idupt)
+            sts.idbend = request.idbend
+        self._validate_date(request.tglsts or sts.tglsts)
+        if request.tglsts is not None and request.tglsts != sts.tglsts:
+            hist = TransStsHistory
+            if self.db.query(hist.nokohir).filter(
+                or_(hist.sts == idsts, hist.stsdenda == idsts),
+                or_(hist.tglbayar > request.tglsts, hist.tglbayar.is_(None)),
+            ).first():
+                raise HTTPException(409, "Tanggal setoran mendahului pembayaran terkait.")
+            # Preserve the issued NoSTS even when correcting the date.
             sts.tglsts = request.tglsts
         if request.keterangan is not None:
             sts.keterangan = request.keterangan
-        if request.idupt is not None:
-            upt = self.db.query(MasterUpt).filter(MasterUpt.idupt == request.idupt).first()
-            if not upt:
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail=f"Invalid idupt: {request.idupt}",
-                )
-            sts.idupt = request.idupt
-        if request.idbend is not None:
-            bend = self.db.query(MasterBendahara).filter(MasterBendahara.idbend == request.idbend).first()
-            if not bend:
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail=f"Invalid idbend: {request.idbend}",
-                )
-            sts.idbend = request.idbend
-
+        now = datetime.now()
         sts.updated_by = current_user
         sts.updated_at = now
 
@@ -415,149 +373,144 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
     # DELETE STS
     # ------------------------------------------------------------------
 
-    def delete_sts(self, idsts: int) -> None:
-        sts = self.db.query(TransSts).filter(TransSts.idsts == idsts).first()
-        if not sts:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="STS record not found.",
-            )
+    def delete_sts(self, idsts: int, current_user: str) -> None:
+        try:
+            sts = self.db.get(TransSts, idsts, with_for_update=True)
+            if sts is None:
+                raise HTTPException(status_code=404, detail="STS record not found.")
+            if locked(sts):
+                raise HTTPException(409, "STS final atau memiliki NTPD tidak dapat dihapus.")
 
-        # Business guard: reject if settled or NTPD issued
-        if sts.statbayar and sts.statbayar != "0":
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Cannot delete: STS has been settled.",
-            )
-        if sts.ntpd:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Cannot delete: STS has an NTPD issued.",
-            )
+            # Pokok and Denda on one row may belong to different headers.
+            hist = TransStsHistory
+            self.db.query(hist).filter(
+                or_(hist.sts == idsts, hist.stsdenda == idsts)
+            ).update({
+                hist.sts: func.nullif(hist.sts, idsts),
+                hist.stsdenda: func.nullif(hist.stsdenda, idsts),
+                hist.userupd: current_user,
+                hist.dateupd: func.current_date(),
+                hist.updated_by: current_user,
+                hist.updated_at: func.now(),
+            }, synchronize_session=False)
 
-        # Clear payment assignment flags for this STS
-        nosts = sts.nosts
-        self.db.query(TransPembayaran).filter(
-            TransPembayaran.sts == nosts
-        ).update({TransPembayaran.sts: None}, synchronize_session="fetch")
-        self.db.query(TransPembayaran).filter(
-            TransPembayaran.stsdenda == nosts
-        ).update({TransPembayaran.stsdenda: None}, synchronize_session="fetch")
+            # save_details stores the header ID as text in transpembayaran.
+            payment = TransPembayaran
+            reference = str(idsts)
+            self.db.query(payment).filter(
+                or_(payment.sts == reference, payment.stsdenda == reference)
+            ).update({
+                payment.sts: func.nullif(payment.sts, reference),
+                payment.stsdenda: func.nullif(payment.stsdenda, reference),
+                payment.updated_by: current_user,
+                payment.updated_at: func.now(),
+            }, synchronize_session=False)
 
-        # Delete all detail records first
-        self.db.query(TransStsDet).filter(TransStsDet.idsts == idsts).delete()
-        # Delete the header
-        self.db.delete(sts)
-        self.db.commit()
+            self.db.query(TransStsDet).filter(TransStsDet.idsts == idsts).delete()
+            self.db.delete(sts)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
 
     # ------------------------------------------------------------------
     # GET DETAIL
     # ------------------------------------------------------------------
 
     def get_detail(self, idsts: int) -> SetoranPajakDetailDTO:
-        sts = self.db.query(TransSts).filter(TransSts.idsts == idsts).first()
-        if not sts:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="STS record not found.",
+        h = SETORAN_UPT.c
+        header = self.db.execute(
+            select(h.headerid, h.uptid, h.nosts, h.tglsetoran, h.singkatupt,
+                   h.penyetor, h.keterangan, h.kodesb, h.jmlsetoran)
+            .where(h.headerid == idsts)
+        ).one_or_none()
+        if header is None:
+            raise HTTPException(status_code=404, detail="STS record not found.")
+
+        # Keep separate lines even when multiple revenue types share a prefix.
+        code = func.substr(MasterJnsPendapatan.kdrek, 1, 11)
+        lines = self.db.execute(
+            select(
+                TransStsDet.idstsdet,
+                code.label("kdrek"),
+                MasterJnsPendapatan.nmjnspendapatan.label("jenis_pajak"),
+                TransStsDet.nilaists.label("jumlah"),
             )
-
-        uptd_name = self._resolve_upt_name(sts.idupt)
-        penyetor_name = self._resolve_penyetor_name(sts.idbend)
-
-        # Get setoran history
-        history_rows = (
-            self.db.query(
-                TransStsHistory,
-                TransPembayaran,
-                TransDataKohir,
-                MasterWpData,
-                MasterJnsPendapatan,
-                MasterWp,
-                TransPenetapan,
-            )
-            .outerjoin(TransPembayaran, TransPembayaran.nokohir == TransStsHistory.nokohir)
-            .join(TransPenetapan, TransPenetapan.nokohir == TransStsHistory.nokohir)
-            .outerjoin(TransDataKohir, TransDataKohir.idkohir == TransPembayaran.idkohir)
-            .outerjoin(MasterWpData, MasterWpData.idwpdata == TransPenetapan.idwpdata)
-            .outerjoin(MasterJnsPendapatan, MasterJnsPendapatan.idjnsd == MasterWpData.idjnsd)
-            .outerjoin(MasterWp, MasterWp.idwp == MasterWpData.idwp)
-            .filter(TransStsHistory.sts == idsts)
-            .order_by(TransStsHistory.nokohir.asc())
-            .all()
-        )
-
-        # Build details list — simplified: use transstsdet data directly
-        details_list = []
-        for hist_row in history_rows:
-            hist = hist_row[0]  # TransStsHistory
-            bayar = hist_row[1]  # TransPembayaran
-            kohir = hist_row[2]   # TransDataKohir
-            wpdata = hist_row[3]    # MasterWpData (may be None)
-            jnspd = hist_row[4]  # MasterJnsPendapatan (may be None)
-            wp = hist_row[5]
-            pen = hist_row[6]
-
-            details_list.append(
-                StsDetailItemDTO(
-                    idstsdet=None,
-                    skp=f"{kohir.idkohir}",
-                    noseri=hist.keterangan,
-                    masa_stnk=(
-                        f"{kohir.masaawal} s/d {kohir.masaakhir}"
-                        if kohir and kohir.masaawal and kohir.masaakhir
-                        else None
-                    ),
-                    jenis_kendaraan=jnspd.nmjnspendapatan if jnspd else None,
-                    nopol=wp.objekbadanno if wp else None,
-                    nama_pemilik=(wp.namabadan or wp.namapemilik) if wp else None,
-                    tarif_pajak=pen.opsprov,
-                    denda=pen.dendaopsprov
-                )
-            )
-
-        # Build rekap — aggregate by kdrek
-        rekap_rows = (
-            self.db.query(
-                MasterRekd.kdrek,
-                MasterRekd.nmrek,
-                func.sum(TransStsDet.nilaists).label("jumlah"),
-            )
-            .join(MasterJnsPendapatan, MasterJnsPendapatan.idjnsd == TransStsDet.idjnsd)
-            .join(MasterRekd, MasterRekd.kdrek == MasterJnsPendapatan.kdrek)
-            .filter(TransStsDet.idsts == idsts)
-            .group_by(MasterRekd.kdrek, MasterRekd.nmrek)
-            .all()
-        )
-
-        rekap_list = [
-            StsRekapItemDTO(
-                kdrek=r.kdrek,
-                jenis_pajak=r.nmrek,
-                jumlah=r.jumlah or Decimal("0"),
-            )
-            for r in rekap_rows
-        ]
-
-        # Total setoran
-        total_setoran = (
-            self.db.query(func.coalesce(func.sum(TransStsDet.nilaists), 0))
-            .filter(TransStsDet.idsts == idsts)
-            .scalar()
-        )
+            .select_from(TransStsDet)
+            .outerjoin(MasterJnsPendapatan, MasterJnsPendapatan.idjnsd == TransStsDet.idjnsd)
+            .where(TransStsDet.idsts == idsts)
+            .order_by(code.asc().nulls_first(), TransStsDet.idstsdet)
+        ).mappings().all()
 
         return SetoranPajakDetailDTO(
-            idsts=sts.idsts,
-            nosts=sts.nosts,
-            tglsts=sts.tglsts,
-            keterangan=sts.keterangan,
-            uptd_penyetor=uptd_name,
-            penyetor=penyetor_name,
-            statbayar=sts.statbayar,
-            details=details_list,
-            rekap=rekap_list,
-            total_setoran=total_setoran,
+            idsts=header.headerid,
+            idupt=header.uptid,
+            nosts=header.nosts,
+            tglsts=header.tglsetoran,
+            keterangan=header.keterangan,
+            uptd_penyetor=header.singkatupt,
+            penyetor=header.penyetor,
+            statbayar=header.kodesb,
+            details=self._get_setoran_rinci(idsts),
+            rekap=[StsRekapItemDTO(**line, penyetor=header.penyetor) for line in lines],
+            total_setoran=header.jmlsetoran,
         )
+
+    def _get_setoran_rinci(self, idsts: int) -> List[StsDetailItemDTO]:
+        v = PENETAPAN_OMZET.c
+        hist = TransStsHistory
+        matching = select(hist.nokohir).where(or_(hist.sts == idsts, hist.stsdenda == idsts))
+        # vw_header exposes the parameter label on migrated databases.
+        jr_prefix = select(InfoPemda.paramvalue).where(
+            InfoPemda.pemdaid == "jasaraharja"
+        ).scalar_subquery()
+        old_plate = (
+            select(MasterHistory.objekbadanno + "<br />nopol lama")
+            .where(MasterHistory.idwp == v.wpid)
+            .order_by(MasterHistory.dateupdhist.desc().nulls_last(), MasterHistory.idhistory.desc())
+            .limit(1)
+            .correlate(PENETAPAN_OMZET)
+            .scalar_subquery()
+        )
+        rows = self.db.execute(
+            select(
+                v.namabadan.label("nama_pemilik"),
+                case(
+                    (v.obn == cast(v.wpid, String), func.coalesce(old_plate, "")),
+                    else_=v.obn,
+                ).label("nopol"),
+                v.jenis.label("jenis_kendaraan"),
+                v.nokohir,
+                v.masaawal,
+                cast(v.idkohir, String).label("skp"),
+                case(
+                    (v.vwopsprov + v.vwopskota == 0, hist.jmlbayar),
+                    else_=v.vwopsprov,
+                ).label("tarif_pajak"),
+                case(
+                    (v.vwdendaopsprov + v.vwdendaopskota == 0, hist.jmlbayardenda),
+                    else_=v.vwdendaopsprov,
+                ).label("denda"),
+                hist.keterangan.label("noseri"),
+            )
+            .select_from(PENETAPAN_OMZET)
+            .outerjoin(hist, hist.nokohir == v.nokohir)
+            .where(v.koderek.not_like(jr_prefix + "%"), v.nokohir.in_(matching))
+            .order_by(v.idkohir.asc().nulls_first(), v.nokohir)
+        ).mappings()
+
+        months = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nop", "Des")
+        items = []
+        for row in rows:
+            fields = dict(row)
+            start = fields.pop("masaawal")
+            items.append(StsDetailItemDTO(
+                **fields,
+                idstsdet=None,  # History is keyed by NoKohir, not a single STS line.
+                masa_stnk=f"{months[start.month - 1]} {start.year}" if start else None,
+                urutmp=start.strftime("%Y%m") if start else None,
+            ))
+        return items
 
     # ------------------------------------------------------------------
     # AVAILABLE PAYMENTS
@@ -571,95 +524,33 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
                 detail="STS record not found.",
             )
 
-        # Parse tglbayar filter date; fall back to sts.tglsts
-        if tglbayar:
-            from datetime import date as date_type
-            if isinstance(tglbayar, str):
-                filter_date = date_type.fromisoformat(tglbayar)
-            else:
-                filter_date = tglbayar
-        else:
-            filter_date = sts.tglsts
-
-        # Build date range: start_of_day <= tglbayar < next_day
-        # This ensures all times on the selected date are included
-        from datetime import timedelta
-        day_start = datetime.combine(filter_date, datetime.min.time())
-        day_end = day_start + timedelta(days=1)
-
-        # Query payment records matching date range and same UPT
-        MasterJnsPendapatanPokok = aliased(MasterJnsPendapatan)
-        MasterJnsPendapatanDenda = aliased(MasterJnsPendapatan)
-
-        rows = (
-            self.db.query(
-                TransPembayaran,      # 0
-                TransPenetapan,       # 1
-                TransDataKohir,       # 2
-                MasterWp,             # 3
-                JnsKendaraan,         # 4
-                MasterJnsPendapatanPokok,  # 5
-                MasterJnsPendapatanDenda,  # 6
+        try:
+            filter_date = tglbayar or sts.tglsts
+            if isinstance(filter_date, str):
+                filter_date = date.fromisoformat(filter_date)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Expected tglbayar in YYYY-MM-DD format.") from exc
+        if filter_date is None or filter_date > date.today():
+            raise HTTPException(status_code=422, detail="Tanggal bayar wajib diisi dan tidak boleh melewati hari ini.")
+        if sts.tglsts is not None and filter_date > sts.tglsts:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Cek data Tanggal STS dan Tanggal Bayar",
             )
-            .join(TransPenetapan, TransPenetapan.nokohir == TransPembayaran.nokohir)
-            .join(TransDataKohir, TransDataKohir.idkohir == TransPembayaran.idkohir)
-            .join(MasterWpData, MasterWpData.idwpdata == TransPenetapan.idwpdata)
-            .join(MasterWp, MasterWp.idwp == MasterWpData.idwp)
-            .outerjoin(JnsKendaraan, JnsKendaraan.jnskendid == MasterWp.jnskendid)
-            .outerjoin(MasterJnsPendapatanPokok, MasterJnsPendapatanPokok.idjnsd == MasterWpData.idjnsd)
-            .outerjoin(MasterJnsPendapatanDenda, MasterJnsPendapatanDenda.idjnsd == cast(MasterJnsPendapatanPokok.rekeningdenda, Integer))
-            .filter(
-                TransPembayaran.tglbayar >= day_start,
-                TransPembayaran.tglbayar < day_end,
-                TransDataKohir.idupt == sts.idupt,
-                MasterJnsPendapatanPokok.stjnsd == 'P',
-            )
-            .all()
-        )
 
+        rows = self.db.execute(
+            AVAILABLE_PAYMENTS, {"idupt": sts.idupt, "tglbayar": filter_date}
+        ).mappings()
         result = []
-        for bayar, pen, kohir, wp, jnskend, jnspdpokok, jnspddenda in rows:
-            # Add pokok row — only if NOT already assigned to any STS
-            if pen.tarifpajak and pen.tarifpajak > 0:
-                if not bayar.sts:
-                    result.append(
-                        AvailablePaymentDTO(
-                            idbayar=bayar.idbayar,
-                            noseri=bayar.keterangan if bayar else None,
-                            skp=f"{kohir.idkohir}",
-                            masa_stnk=f"{pen.masaakhir}",
-                            nopol=wp.objekbadanno or "-",
-                            pemilik=wp.namabadan or wp.namapemilik or "-",
-                            kdrek=jnspdpokok.kdrek if jnspdpokok else (jnspdpokok.kdrek if jnspdpokok else None),
-                            # idrekd=rekd.idrekd if rekd else None,
-                            idjnsd=jnspdpokok.idjnsd if jnspdpokok else None,
-                            jenis_kendaraan=jnskend.jnskend if jnskend else None,
-                            jenis_tarif="pokok",
-                            jumlah=pen.opsprov,
-                            nokohir=bayar.nokohir,
-                        )
-                    )
-            # Add denda row — only if NOT already assigned to any STS
-            if pen.denda and pen.denda > 0:
-                if not bayar.stsdenda:
-                    result.append(
-                        AvailablePaymentDTO(
-                            idbayar=bayar.idbayar,
-                            noseri=bayar.keterangan if bayar else None,
-                            skp=f"{kohir.idkohir}",
-                            masa_stnk=f"{pen.masaakhir}",
-                            nopol=wp.objekbadanno or "-",
-                            pemilik=wp.namabadan or wp.namapemilik or "-",
-                            kdrek=jnspddenda.kdrek if jnspddenda else (jnspddenda.kdrek if jnspddenda else None),
-                            # idrekd=rekd.idrekd if rekd else None,
-                            idjnsd=jnspddenda.idjnsd if jnspddenda else None,
-                            jenis_kendaraan=jnskend.jnskend if jnskend else None,
-                            jenis_tarif="denda",
-                            jumlah=pen.dendaopsprov,
-                            nokohir=bayar.nokohir,
-                        )
-                    )
-
+        for row in rows:
+            fields = dict(row)
+            start = fields.pop("masaawal")
+            kohir = fields.pop("idkohir")
+            result.append(AvailablePaymentDTO(
+                **fields,
+                skp=str(kohir),
+                masa_stnk=start.isoformat() if start else None,
+            ))
         return result
 
     # ------------------------------------------------------------------
@@ -672,57 +563,75 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
         request: SaveDetailRequest,
         current_user: str,
     ) -> SaveDetailResponse:
-        sts = self.db.query(TransSts).filter(TransSts.idsts == idsts).first()
-        if not sts:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="STS record not found.",
-            )
+        sts = self._editable_header(idsts)
+        self._validate_date(sts.tglsts)
 
-        nokohirlist = [item.nokohir for item in request.items]
+        # A single NoKohir can be deposited as Pokok and Denda independently.
+        selected = {}
+        for item in request.items:
+            if item.tipe not in ("pokok", "denda"):
+                raise HTTPException(status_code=422, detail="Expected tipe pokok or denda.")
+            parts = selected.setdefault(item.nokohir, set())
+            if item.tipe in parts:
+                raise HTTPException(status_code=409, detail="Duplicate payment component.")
+            parts.add(item.tipe)
 
-        datakohirlist = (
-            self.db.query(
-                TransDataKohir,
-                TransPembayaran)
-            .join(TransPembayaran, TransPembayaran.idkohir == TransDataKohir.idkohir)
-            .filter(TransPembayaran.nokohir.in_(nokohirlist))
-            .distinct(TransPembayaran.nokohir)
-            .all()
-        )
+        # Lock in the same order as serial updates and cancellations.
+        payments = {}
+        for payment in self.db.query(TransPembayaran).filter(
+            TransPembayaran.nokohir.in_(selected)
+        ).order_by(TransPembayaran.nokohir).with_for_update().all():
+            if payment.nokohir in payments:
+                raise HTTPException(409, "Ambiguous payment for NoKohir.")
+            payments[payment.nokohir] = payment
 
-        # Check finalized
-        if sts.statsts and sts.statsts != 0:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Cannot add details: STS is already finalized.",
-            )
-
-        # # Validate max 15
-        # existing_count = self._count_existing_details(idsts)
-        # new_count = len(request.items)
-        # if existing_count + new_count > 15:
-        #     raise HTTPException(
-        #         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        #         detail=f"Maximum 15 detail records per STS. Currently {existing_count}, trying to add {new_count}.",
-        #     )
-
-        now = datetime.now()
-        inserted = 0
+        histories = {}
+        for hist in self.db.query(TransStsHistory).filter(
+            TransStsHistory.nokohir.in_(selected)
+        ).order_by(TransStsHistory.nokohir).with_for_update().all():
+            if hist.nokohir in histories:
+                raise HTTPException(409, "Ambiguous history for NoKohir.")
+            histories[hist.nokohir] = hist
 
         for item in request.items:
-            # # Validate nilaists > 0
-            # if item.nilaists <= 0:
-            #     raise HTTPException(
-            #         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            #         detail="nilaists must be greater than 0.",
-            #     )
+            payment = payments.get(item.nokohir)
+            hist = histories.get(item.nokohir)
+            if item.idbayar is not None and (not payment or payment.idbayar != item.idbayar):
+                raise HTTPException(422, "Payment does not match NoKohir.")
+            if payment and hist and (payment.idkohir, payment.nourut) != (hist.idkohir, hist.nourut):
+                raise HTTPException(409, "Payment does not match STS history.")
+            if not payment and not hist:
+                raise HTTPException(404, "Payment not found.")
+            field = "sts" if item.tipe == "pokok" else "stsdenda"
+            if any(getattr(row, field) is not None for row in (payment, hist) if row):
+                raise HTTPException(409, "Payment already assigned to an STS.")
 
+        # Recompute eligibility for all selected payment dates after acquiring locks.
+        eligible = {}
+        for row in self.db.execute(SELECTED_PAYMENTS, {
+            "idupt": sts.idupt, "tglsts": sts.tglsts, "keys": list(selected),
+        }).mappings():
+            key = (row.nokohir, row.jenis_tarif)
+            if key in eligible:
+                raise HTTPException(409, "Komponen pembayaran tidak unik.")
+            eligible[key] = row
+        for item in request.items:
+            source = eligible.get((item.nokohir, item.tipe))
+            if source is None or item.nokohir not in histories:
+                raise HTTPException(409, "Pembayaran tidak tersedia untuk STS ini.")
+            if (source.idjnsd, source.jumlah) != (item.idjnsd, item.nilaists):
+                raise HTTPException(422, "Rekening atau nominal tidak sesuai pembayaran.")
+
+        self._serialize_ids(2)
+        now = datetime.now()
+        inserted = 0
+        for item in request.items:
+            source = eligible[item.nokohir, item.tipe]
             det = TransStsDet(
                 idstsdet=self._next_idstsdet(),
                 idsts=idsts,
-                idjnsd=item.idjnsd,
-                nilaists=item.nilaists,
+                idjnsd=source.idjnsd,
+                nilaists=source.jumlah,
                 jenis="N",
                 created_by=current_user,
                 created_at=now,
@@ -733,65 +642,20 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
             self.db.flush()  # flush to get next id correctly
             inserted += 1
 
-            # Mark payment as assigned to this STS
-            if item.idbayar:
-                bayar = (
-                    self.db.query(TransPembayaran)
-                    .filter(TransPembayaran.idbayar == item.idbayar)
-                    .first()
-                )
-                if bayar:
-                    if item.tipe == 'pokok':
-                        bayar.sts = str(sts.idsts)
-                    elif item.tipe == 'denda':
-                        bayar.stsdenda = str(sts.idsts)
-
-        for datakohir, datapembayaran in datakohirlist:
-
-            hist_db = (
-                self.db.query(TransStsHistory)
-                .filter(TransStsHistory.nokohir == datapembayaran.nokohir)
-                .first()
-            )
-
-            if hist_db:
-                hist_db.tglbayar=datapembayaran.tglbayar
-                hist_db.jmlbayar=datapembayaran.jmlbayar
-                hist_db.jmlbayardenda=datapembayaran.jmlbayardenda
-                hist_db.transaksi=datapembayaran.transaksi
-                hist_db.nosspd=datapembayaran.nosspd
-                hist_db.namapenyetor=datapembayaran.namapenyetor
-                hist_db.sts=idsts
-                hist_db.stsdenda=idsts if datapembayaran.jmlbayardenda is not None and datapembayaran.jmlbayardenda > 0 else None
-                hist_db.keterangan=datapembayaran.keterangan
-                hist_db.bendaharaid=datapembayaran.idbend
-                hist_db.userupd=current_user
-                hist_db.dateupd=now
-                hist_db.updated_at=now
-                hist_db.updated_by=current_user
-
-            else:
-                hist = TransStsHistory(
-                    nokohir=datapembayaran.nokohir,
-                    nourut=1,
-                    idkohir=datakohir.idkohir,
-                    tglbayar=datapembayaran.tglbayar,
-                    jmlbayar=datapembayaran.jmlbayar,
-                    jmlbayardenda=datapembayaran.jmlbayardenda,
-                    transaksi=datapembayaran.transaksi,
-                    nosspd=datapembayaran.nosspd,
-                    namapenyetor=datapembayaran.namapenyetor,
-                    sts=idsts,
-                    stsdenda=idsts if datapembayaran.jmlbayardenda is not None and datapembayaran.jmlbayardenda > 0 else None,
-                    keterangan=datapembayaran.keterangan,
-                    bendaharaid=datapembayaran.idbend,
-                    userupd=current_user,
-                    dateupd=now,
-                    created_at=now,
-                    created_by=current_user
-                )
-
-                self.db.add(hist)
+        for nokohir, parts in selected.items():
+            payment = payments.get(nokohir)
+            hist = histories[nokohir]
+            if "pokok" in parts:
+                hist.sts = idsts
+                if payment:
+                    payment.sts = str(idsts)
+            if "denda" in parts:
+                hist.stsdenda = idsts
+                if payment:
+                    payment.stsdenda = str(idsts)
+            hist.userupd = hist.updated_by = current_user
+            hist.dateupd = now.date()
+            hist.updated_at = now
 
         self.db.commit()
 
@@ -814,105 +678,29 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
         request: UpdateDetailRequest,
         current_user: str,
     ) -> None:
-        det = (
-            self.db.query(TransStsDet)
-            .filter(TransStsDet.idsts == idsts, TransStsDet.idstsdet == idstsdet)
-            .first()
-        )
-        if not det:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="STS detail record not found.",
-            )
-
-        now = datetime.now()
-        if request.idjnsd is not None:
-            det.idjnsd = request.idjnsd
-        if request.nilaists is not None:
-            if request.nilaists <= 0:
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail="nilaists must be greater than 0.",
-                )
-            det.nilaists = request.nilaists
-
-        det.updated_by = current_user
-        det.updated_at = now
-
-        self.db.commit()
-
-    # ------------------------------------------------------------------
-    # DELETE DETAIL
-    # ------------------------------------------------------------------
+        raise HTTPException(403, "Detail pembayaran STS tidak dapat diedit langsung.")
 
     def delete_detail(self, idsts: int, idstsdet: int) -> None:
-        det = (
-            self.db.query(TransStsDet)
-            .filter(TransStsDet.idsts == idsts, TransStsDet.idstsdet == idstsdet)
-            .first()
-        )
-        if not det:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="STS detail record not found.",
-            )
+        raise HTTPException(403, "Detail pembayaran STS tidak dapat dihapus langsung.")
 
-        # Clear payment assignment flag for the removed detail
-        sts = self.db.query(TransSts).filter(TransSts.idsts == idsts).first()
-        if sts:
-            nosts = sts.nosts
-            if det.jenis == "pokok":
-                # Find payment with matching sts nosts and amount
-                bayar = (
-                    self.db.query(TransPembayaran)
-                    .join(TransPenetapan, TransPenetapan.idkohir == TransPembayaran.idkohir)
-                    .filter(
-                        TransPembayaran.sts == nosts,
-                        TransPenetapan.tarifpajak == det.nilaists,
-                    )
-                    .first()
-                )
-                if bayar:
-                    bayar.sts = None
-            elif det.jenis == "denda":
-                bayar = (
-                    self.db.query(TransPembayaran)
-                    .join(TransPenetapan, TransPenetapan.idkohir == TransPembayaran.idkohir)
-                    .filter(
-                        TransPembayaran.stsdenda == nosts,
-                        TransPenetapan.denda == det.nilaists,
-                    )
-                    .first()
-                )
-                if bayar:
-                    bayar.stsdenda = None
-
-        self.db.delete(det)
-        self.db.commit()
-
-    # ------------------------------------------------------------------
-    # BENDAHARA LIST
-    # ------------------------------------------------------------------
-
-    def get_bendahara_list(self, current_user: str) -> List[BendaharaDTO]:
-        user_idupt = self._resolve_user_idupt(current_user)
-
+    def get_bendahara_list(self, unit: int | tuple[int, ...] | None) -> List[BendaharaDTO]:
         query = (
             self.db.query(
                 MasterBendahara.idbend,
+                MasterPegawai.idupt,
                 MasterPegawai.nama,
                 MasterBendahara.jabatan,
             )
             .join(MasterPegawai, MasterPegawai.idpegawai == MasterBendahara.idpegawai)
         )
 
-        # If user has an idupt, filter pegawai by same UPT
-        if user_idupt:
-            query = query.filter(MasterPegawai.idupt == user_idupt)
+        query = query.filter(MasterBendahara.status == "1", MasterPegawai.status == "1")
+        if unit is not None:
+            query = query.filter(MasterPegawai.idupt.in_(unit if isinstance(unit, tuple) else [unit]))
 
         rows = query.all()
         return [
-            BendaharaDTO(idbend=r[0], nama=r[1], jabatan=r[2])
+            BendaharaDTO(idbend=r.idbend, idupt=r.idupt, nama=r.nama, jabatan=r.jabatan)
             for r in rows
         ]
 
@@ -920,16 +708,21 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
     # PEGAWAI LIST
     # ------------------------------------------------------------------
 
-    def get_pegawai_list(self, current_user: str) -> List[PegawaiDTO]:
-        user_idupt = self._resolve_user_idupt(current_user)
+    def get_pegawai_list(self, unit: int | tuple[int, ...] | None) -> List[PegawaiDTO]:
+        query = self.db.query(
+            MasterPegawai.idpegawai,
+            MasterPegawai.nama,
+            MasterPegawai.nip,
+        )
 
-        query = self.db.query(MasterPegawai.nama, MasterPegawai.nip)
-
-        if user_idupt:
-            query = query.filter(MasterPegawai.idupt == user_idupt)
-
+        query = query.filter(MasterPegawai.status == "1")
+        if unit is not None:
+            query = query.filter(MasterPegawai.idupt.in_(unit if isinstance(unit, tuple) else [unit]))
         rows = query.all()
-        return [PegawaiDTO(nama=r[0], nip=r[1]) for r in rows]
+        return [
+            PegawaiDTO(idpegawai=r[0], nama=r[1], nip=r[2])
+            for r in rows
+        ]
 
     # ------------------------------------------------------------------
     # CETAK DATA
@@ -939,22 +732,18 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
         self,
         idsts: int,
         format: str,
-        user_signature_name: str,
-        user_signature_nip: str,
         is_add_an: bool,
-        user_signature_id: int,
+        user_signature_id: Optional[int],
     ) -> CetakDTO:
-        sts, nama_upt = (
+        record = (
             self.db.query(TransSts, MasterUpt.nmupt)
             .join(MasterUpt, MasterUpt.idupt == TransSts.idupt)
             .filter(TransSts.idsts == idsts)
             .first()
         )
-        if not sts:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="STS record not found.",
-            )
+        if not record:
+            raise HTTPException(404, "Setoran tidak ditemukan.")
+        sts, nama_upt = record
 
         sts_details = (
             self.db.query(
@@ -978,7 +767,7 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
         total_pkb = sum(
             (det.nilaists or Decimal("0"))
             for det, jns in sts_details
-            if jns.nmjnspendapatan and "PKB" in jns.nmjnspendapatan.upper()
+            if jns.nmjnspendapatan and jns.nmjnspendapatan.upper().startswith("PKB")
         )
 
         total_denda_pkb = sum(
@@ -990,7 +779,7 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
         total_bbnkb = sum(
             (det.nilaists or Decimal("0"))
             for det, jns in sts_details
-            if jns.nmjnspendapatan and "BBN" in jns.nmjnspendapatan.upper()
+            if jns.nmjnspendapatan and jns.nmjnspendapatan.upper().startswith("BBN")
         )
 
         total_denda_bbnkb = sum(
@@ -1015,23 +804,19 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
         # Terbilang
         terbilang = self._number_to_terbilang(int(total_nominal))
 
-        user_signature_pangkat=""
-        user_signature_jabatan=""
-        if user_signature_id:
-            user_signature_row = (
-                self.db.query(MasterPegawai.pangkat, MasterPegawai.jabatan)
-                .filter(MasterPegawai.idpegawai == user_signature_id)
-                .first()
-            )
-
-            if not user_signature_row:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Pegawai record not found.",
-                )
-
-            user_signature_pangkat = user_signature_row[0]
-            user_signature_jabatan = user_signature_row[1]
+        user_signature_name = user_signature_nip = None
+        user_signature_pangkat = user_signature_jabatan = None
+        if format == "sts" and not user_signature_id:
+            raise HTTPException(422, "Pilih penandatangan STS.")
+        if user_signature_id is not None:
+            signer = self.db.query(MasterPegawai).filter(
+                MasterPegawai.idpegawai == user_signature_id,
+                MasterPegawai.idupt == sts.idupt, MasterPegawai.status == "1",
+            ).first()
+            if signer is None:
+                raise HTTPException(404, "Pegawai aktif tidak ditemukan di UPT setoran.")
+            user_signature_name, user_signature_nip = signer.nama, signer.nip
+            user_signature_pangkat, user_signature_jabatan = signer.pangkat, signer.jabatan
 
         kode_rekening_rows = (
             self.db.query(MasterRekd.nmrek, MasterRekd.kdrek)
@@ -1041,9 +826,11 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
 
         kode_rekening_dict = dict(kode_rekening_rows)
 
+        nama_pemda = self.db.query(InfoPemda.paramvalue).where(InfoPemda.pemdaid == 'nama_pemda').first()
+
         cetak_dto = CetakDTO(
             nosts=sts.nosts,
-            header="PEMERINTAH PROVINSI MALUKU UTARA",
+            header=f"PEMERINTAH {str(nama_pemda).upper()}" if nama_pemda is not None else "PEMERINTAH DAERAH",
             total_nominal=total_nominal,
             terbilang=terbilang,
             tglsetor=sts.tglsts,
@@ -1066,7 +853,7 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
             bbnkb_rekap_details = []
             denda_bbnkb_rekap_details = []
             for det, jns in sts_details:
-                if jns.nmjnspendapatan and "PKB" in jns.nmjnspendapatan.upper():
+                if jns.nmjnspendapatan and jns.nmjnspendapatan.upper().startswith("PKB"):
                     pkb_rekap_details.append(
                         CetakDetailRekapDTO(
                             kode_rekening=self._split_kdrek(jns.kdrek),
@@ -1082,7 +869,7 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
                             nilai=det.nilaists,
                         )
                     )
-                elif jns.nmjnspendapatan and "BBN" in jns.nmjnspendapatan.upper():
+                elif jns.nmjnspendapatan and jns.nmjnspendapatan.upper().startswith("BBN"):
                     bbnkb_rekap_details.append(
                         CetakDetailRekapDTO(
                             kode_rekening=self._split_kdrek(jns.kdrek),
@@ -1142,9 +929,9 @@ class SetoranPajakRepositoryImpl(SetoranPajakRepository):
                     denda=denda,
                     jumlah=pokok + denda
                 )
-                if nmjnspendapatan and "PKB" in nmjnspendapatan.upper():
+                if nmjnspendapatan and nmjnspendapatan.upper().startswith("PKB"):
                     pkb_rinci_details.append(rinci)
-                elif nmjnspendapatan and "BBN" in nmjnspendapatan.upper():
+                elif nmjnspendapatan and nmjnspendapatan.upper().startswith("BBN"):
                     bbnkb_rinci_details.append(rinci)
 
             info_pemda = (

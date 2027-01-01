@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.infrastructure.repositories.master_checks import check_parent, merged
 from app.domain.entities.masterrekd import MasterRekd
 from app.domain.repositories.masterrekd_repository import MasterRekdRepository
 from app.infrastructure.orm.models import MasterRekd as MasterRekdModel
@@ -17,6 +18,8 @@ class MasterRekdRepositoryImpl(MasterRekdRepository):
         return self.db.query(MasterRekdModel).filter(MasterRekdModel.idrekd == idrekd).first()
 
     def create(self, master_rekd: MasterRekd):
+        check_parent(self.db, MasterRekdModel, master_rekd.idparent)
+
         db_master_rekd = MasterRekdModel(**master_rekd.__dict__)
         self.db.add(db_master_rekd)
         self.db.commit()
@@ -27,6 +30,8 @@ class MasterRekdRepositoryImpl(MasterRekdRepository):
         db_master_rekd = self.get_by_id(idrekd)
         if not db_master_rekd:
             return None
+
+        check_parent(self.db, MasterRekdModel, merged(db_master_rekd, master_rekd).idparent)
 
         for key, value in master_rekd.__dict__.items():
             if key == "idrekd":

@@ -1,9 +1,10 @@
-import { ChevronLeft, Save } from "lucide-react";
+import { ChevronLeft, Save, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { getStoredAuth } from "../../../../Api/appuser";
 import {
   penetapanApi,
+  type DeletePendataanRequest,
   type PenetapanDetailDTO,
   type PenetapanPendingDTO,
   type ProcessPenetapanResponseData,
@@ -121,10 +122,16 @@ export const FormPenetapan = () => {
   }, [navState.idpendataan, navState.penetapan?.idpendataan]);
 
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [operation, setOperation] = useState<"process" | "delete" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [detail, setDetail] = useState<PenetapanDetailDTO | null>(null);
+  const [loadedDetail, setLoadedDetail] = useState<{
+    requestedId: number;
+    data: PenetapanDetailDTO;
+  } | null>(null);
+  const detail =
+    loadedDetail?.requestedId === idpendataan ? loadedDetail.data : null;
+  const [dueDate, setDueDate] = useState("");
   const [tglPenetapan, setTglPenetapan] = useState(todayIso());
 
   const [dialog, setDialog] = useState<null | {
@@ -135,13 +142,15 @@ export const FormPenetapan = () => {
     confirmText?: string;
     cancelText?: string;
     onConfirm?: (() => void) | null;
+    onClose?: () => void;
   }>(null);
 
   const closeDialog = () => setDialog(null);
 
   useEffect(() => {
     if (!idpendataan) {
-      setDetail(null);
+      setLoading(false);
+      setLoadedDetail(null);
       setError(
         "Data penetapan belum dipilih. Silakan kembali ke daftar penetapan dan klik Proses.",
       );
@@ -153,7 +162,7 @@ export const FormPenetapan = () => {
 
     setLoading(true);
     setError(null);
-    setDetail(null);
+    setLoadedDetail(null);
 
     penetapanApi
       .detail(idpendataan, {
@@ -161,17 +170,21 @@ export const FormPenetapan = () => {
         signal: controller.signal,
       })
       .then((res) => {
+        if (controller.signal.aborted) return;
         const data = res.data;
-        setDetail(data);
+        setLoadedDetail({ requestedId: idpendataan, data });
+        setDueDate(normalizeIsoDate(data?.pendataan?.jatuhtempo));
         const pendataanDate = normalizeIsoDate(data?.pendataan?.tglpendataan);
         setTglPenetapan((prev) => (prev ? prev : pendataanDate || todayIso()));
       })
       .catch((err: unknown) => {
-        if (isAbortError(err)) return;
-        setDetail(null);
+        if (controller.signal.aborted || isAbortError(err)) return;
+        setLoadedDetail(null);
         setError(getErrorMessage(err));
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
     return () => controller.abort();
   }, [idpendataan]);
@@ -181,7 +194,7 @@ export const FormPenetapan = () => {
   const pajakProvinsi = detail?.pajakprovinsi ?? null;
 
   const handleProses = async () => {
-    if (!detail) return;
+    if (!detail || operation) return;
 
     const pendataanDetail = detail.pendataan;
     if (!pendataanDetail) {
@@ -206,18 +219,18 @@ export const FormPenetapan = () => {
     }
 
     const normalizedPenetapan = normalizeIsoDate(tglPenetapan) || todayIso();
-    const normalizedJatuhTempo = normalizeIsoDate(pendataanDetail.jatuhtempo);
-    if (!normalizedJatuhTempo) {
+    const normalizedJatuhTempo = dueDate;
+    if (!normalizedJatuhTempo || normalizedPenetapan > todayIso() || normalizedJatuhTempo < normalizedPenetapan) {
       setDialog({
         title: "Data belum lengkap",
-        message: "Tanggal jatuh tempo tidak valid.",
+        message: "Tanggal penetapan tidak boleh setelah hari ini atau jatuh tempo.",
         variant: "warning",
         onConfirm: closeDialog,
       });
       return;
     }
 
-    setSaving(true);
+    setOperation("process");
     setError(null);
 
     const auth = getStoredAuth();
@@ -254,16 +267,72 @@ export const FormPenetapan = () => {
         onConfirm: closeDialog,
       });
     } finally {
-      setSaving(false);
+      setOperation(null);
     }
   };
+
+  const handleDeletePendataan = async (payload: DeletePendataanRequest) => {
+    setOperation("delete");
+    setError(null);
+
+    try {
+      const auth = getStoredAuth();
+      const res = await penetapanApi.deletePendataan(payload, {
+        auth: auth ?? undefined,
+      });
+      setLoadedDetail(null);
+      setDialog({
+        title: "Data pendataan dihapus",
+        message: res.message ?? "Data pendataan berhasil dihapus.",
+        variant: "success",
+        confirmText: "Kembali",
+        onClose: () => {
+          closeDialog();
+          navigate(-1);
+        },
+      });
+    } catch (err: unknown) {
+      setDialog({
+        title: "Gagal menghapus data pendataan",
+        message: getErrorMessage(err),
+        variant: "error",
+      });
+    } finally {
+      setOperation(null);
+    }
+  };
+
+  const confirmDeletePendataan = () => {
+    if (!detail || operation) return;
+
+    const { nopol, idpendataan } = detail;
+    setDialog({
+      title: "Hapus data pendataan?",
+      message: `Semua SPT yang masih menunggu penetapan pada transaksi ${nopol} ini akan dihapus.`,
+      variant: "warning",
+      showCancel: true,
+      confirmText: "Hapus",
+      onConfirm: () => {
+        closeDialog();
+        void handleDeletePendataan({ nopol, idpendataan });
+      },
+    });
+  };
+
+  const dismissDialog = dialog?.onClose ?? closeDialog;
+  const transactionActionsDisabled =
+    !detail || loading || operation !== null || dialog !== null;
 
   return (
     <div className="space-y-6">
       <SavingOverlay
-        open={saving}
+        open={operation !== null}
         isDarkMode={isDarkMode}
-        label="Memproses penetapan..."
+        label={
+          operation === "delete"
+            ? "Menghapus data pendataan..."
+            : "Memproses penetapan..."
+        }
       />
 
       <AppDialog
@@ -275,19 +344,16 @@ export const FormPenetapan = () => {
         confirmText={dialog?.confirmText}
         cancelText={dialog?.cancelText}
         showCancel={dialog?.showCancel}
-        onClose={closeDialog}
-        onConfirm={() => {
-          const handler = dialog?.onConfirm;
-          if (handler) handler();
-          else closeDialog();
-        }}
+        onClose={dismissDialog}
+        onConfirm={dialog?.onConfirm ?? dismissDialog}
       />
 
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-bold transition-colors ${
+          disabled={operation !== null || dialog !== null}
+          className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-bold transition-colors disabled:opacity-60 ${
             isDarkMode
               ? "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
               : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
@@ -562,6 +628,7 @@ export const FormPenetapan = () => {
                 <input
                   style={{ colorScheme: isDarkMode ? "dark" : "light" }}
                   type="date"
+                  aria-label="Tanggal penetapan" max={todayIso()}
                   value={normalizeIsoDate(tglPenetapan) || todayIso()}
                   onChange={(e) => setTglPenetapan(e.target.value)}
                   className={`w-44 rounded-md border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -580,14 +647,29 @@ export const FormPenetapan = () => {
                 <span
                   className={isDarkMode ? "text-slate-100" : "text-slate-900"}
                 >
-                  {formatDateDisplay(pendataan?.jatuhtempo)}
+                  <input type="date" aria-label="Tanggal jatuh tempo"
+                    className="w-44 rounded-md border bg-transparent px-3 py-2 text-sm"
+                    min={tglPenetapan} value={dueDate}
+                    onChange={(event) => setDueDate(event.target.value)} />
                 </span>
               </div>
 
-              <div className={`mt-4 pt-4 border-t ${isDarkMode ? 'border-slate-700' : 'border-gray-100'} flex justify-end`}>
+              <div className={`mt-4 pt-4 border-t ${isDarkMode ? 'border-slate-700' : 'border-gray-100'} flex flex-wrap justify-end gap-2`}>
                 <button
                   type="button"
-                  disabled={!detail || loading || saving}
+                  disabled={transactionActionsDisabled}
+                  onClick={confirmDeletePendataan}
+                  className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-bold disabled:opacity-60 ${
+                    isDarkMode
+                      ? "border-rose-700 text-rose-400 hover:bg-rose-950"
+                      : "border-rose-200 text-rose-700 hover:bg-rose-50"
+                  }`}
+                >
+                  <Trash2 size={16} /> Hapus Data
+                </button>
+                <button
+                  type="button"
+                  disabled={transactionActionsDisabled}
                   onClick={() =>
                     setDialog({
                       title: "Konfirmasi",

@@ -1,4 +1,5 @@
 import { ExternalLink, FileText } from 'lucide-react'
+import { REGION_NAME } from '../../../shared/config/env'
 
 type LandingPanduanProps = {
   isDarkMode: boolean
@@ -13,7 +14,7 @@ type PanduanDoc = {
 const docs: PanduanDoc[] = [
   {
     name: 'Panduan Penggunaan e-Samsat (Dummy)',
-    description: 'Dokumen contoh panduan penggunaan layanan e-Samsat Maluku Utara.',
+    description: `Dokumen contoh panduan penggunaan layanan e-Samsat ${REGION_NAME}.`,
     href: '/panduan-penggunaan-dummy-samsat.pdf',
   },
   {
@@ -37,7 +38,7 @@ export const LandingPanduan = ({ isDarkMode }: LandingPanduanProps) => {
       }`}
     >
       <div className="max-w-7xl mx-auto px-6">
-        <div className="text-center mb-12">
+        <div className="mb-7">
           <h2
             className={`text-2xl font-bold mb-2 ${
               isDarkMode ? 'text-white' : 'text-slate-900'
@@ -46,7 +47,7 @@ export const LandingPanduan = ({ isDarkMode }: LandingPanduanProps) => {
             Panduan Penggunaan
           </h2>
           <p className={isDarkMode ? 'text-slate-400' : 'text-gray-500'}>
-            Pelajari cara penggunaan fitur e-Samsat Maluku Utara melalui dokumen panduan resmi kami.
+            Contoh panduan layanan e-SAMSAT {REGION_NAME}.
           </p>
         </div>
 

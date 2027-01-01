@@ -44,7 +44,7 @@ export type ApiContractPair = {
   supportsExport: boolean
 }
 
-const apiContractRequestModules = import.meta.glob(
+const apiContractRequestModules = import.meta.env.PROD ? {} as Record<string, ApiContractRequest> : import.meta.glob(
   '../../../docs/api-contracts/requests/*.json',
   {
     eager: true,
@@ -52,7 +52,7 @@ const apiContractRequestModules = import.meta.glob(
   },
 ) as Record<string, ApiContractRequest>
 
-const apiContractResponseModules = import.meta.glob(
+const apiContractResponseModules = import.meta.env.PROD ? {} as Record<string, ApiContractResponse> : import.meta.glob(
   '../../../docs/api-contracts/responses/*.json',
   {
     eager: true,
@@ -98,7 +98,7 @@ export const fetchEndpointData = async <T>(
     if (auth) headers.set('Authorization', buildAuthorizationHeaderValue(auth))
   }
 
-  const response = await fetch(url, { ...options, headers })
+  const response = await fetch(url, { ...options, credentials: 'include', headers })
 
   if (!response.ok) {
     throw new Error(`Failed to fetch data from ${url}`)

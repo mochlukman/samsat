@@ -80,3 +80,5 @@ class MasterHistory:
     created_by: Optional[str] = None
     updated_at: Optional[datetime] = None
     updated_by: Optional[str] = None
+    userupdhist: Optional[str] = None
+    dateupdhist: Optional[datetime] = None

@@ -120,6 +120,15 @@ class MasterKtpResponse(BaseModel):
         from_attributes = True
 
 
+class MasterKtpDropdownItem(BaseModel):
+    idktp: int
+    nik: str
+    nama: str
+
+    class Config:
+        from_attributes = True
+
+
 class MasterKtpPaginatedResponse(BaseModel):
     total: int
-    items: List[MasterKtpResponse]
+    items: List[MasterKtpDropdownItem]

@@ -2,7 +2,7 @@ import { ChevronLeft, Printer, RefreshCcw, Save } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { jsPDF } from "jspdf";
-import { getStoredAuth } from "../../../../Api/appuser";
+import { appUserMe, getStoredAuth } from "../../../../Api/appuser";
 import {
   masterBendaharaApi,
   type MasterBendaharaRead,
@@ -13,6 +13,7 @@ import {
 } from "../../../../Api/pembayaran";
 import { AppDialog, SavingOverlay, SectionCard } from "../../../../shared/ui";
 import type { MainLayoutOutletContext } from "../../../layouts/MainLayout";
+import { REGION_NAME } from "../../../../shared/config";
 
 const isAbortError = (error: unknown) => {
   if (!error) return false;
@@ -140,16 +141,9 @@ type BendaharaSelectProps = {
   inputClass: string;
 };
 
-const toNumberOrNull = (value: string) => {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const num = Number(trimmed);
-  return Number.isFinite(num) ? num : null;
-};
-
 const toBendaharaLabel = (bendahara: MasterBendaharaRead) => {
   const id = bendahara.idbend;
-  const name = asText(bendahara.namarek);
+  const name = asText(bendahara.pegawai_nama) || asText(bendahara.namarek);
   const norek = asText(bendahara.norek);
   const uid = asText(bendahara.uid);
   const suffixParts = [norek, uid].filter(Boolean);
@@ -166,16 +160,12 @@ const BendaharaSelect = ({
 }: BendaharaSelectProps) => {
   const [open, setOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
-  const [page, setPage] = useState(1);
   const [items, setItems] = useState<MasterBendaharaRead[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
 
   const mergedInputClass = useMemo(
     () => `${inputClass} flex items-center justify-between gap-2 text-left`,
@@ -210,87 +200,62 @@ const BendaharaSelect = ({
   }, [open]);
 
   useEffect(() => {
-    const auth = getStoredAuth();
-    const id = toNumberOrNull(value);
-    if (!auth || id === null) {
-      setSelectedLabel(null);
-      return;
-    }
-
-    const controller = new AbortController();
-    void masterBendaharaApi
-      .getById(auth, id, { signal: controller.signal })
-      .then((bendahara) => setSelectedLabel(toBendaharaLabel(bendahara)))
-      .catch(() => setSelectedLabel(`Bendahara (${id})`));
-
-    return () => controller.abort();
-  }, [value]);
-
-  const fetchPage = async (nextPage: number, mode: "replace" | "append") => {
-    const auth = getStoredAuth();
-    if (!auth) {
-      setItems([]);
-      setHasMore(false);
-      return;
-    }
-
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setLoading(true);
-    setError(null);
-    try {
-      const limit = 20;
-      const list = await masterBendaharaApi.list(
-        auth,
-        { page: nextPage, limit, search: searchValue.trim() || null },
-        { signal: controller.signal },
-      );
-
-      setHasMore(list.length === limit);
-      setPage(nextPage);
-      setItems((prev) => {
-        const next = mode === "append" ? [...prev, ...list] : [...list];
-        const uniq = new Map<number, MasterBendaharaRead>();
-        next.forEach((item) => uniq.set(item.idbend, item));
-        return Array.from(uniq.values());
-      });
-    } catch (e) {
-      if (isAbortError(e)) return;
-      setItems(mode === "append" ? items : []);
-      setHasMore(false);
-      setError(e instanceof Error ? e.message : "Gagal memuat data bendahara.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
     if (!open) return;
-    const handle = window.setTimeout(() => {
-      void fetchPage(1, "replace");
-    }, 300);
-    return () => window.clearTimeout(handle);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, searchValue]);
+    const controller = new AbortController();
+    const { signal } = controller;
 
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const auth = getStoredAuth();
+        if (!auth) throw new Error("Sesi berakhir. Silakan masuk kembali.");
+        const me = await appUserMe({ token: auth.token, tokenType: auth.tokenType });
+        if (signal.aborted) return;
+        const idupt = Number(me.idupt);
+        if (!Number.isSafeInteger(idupt) || idupt < 1) {
+          throw new Error("UPT akun belum terdaftar. Hubungi administrator.");
+        }
+        const rows = await masterBendaharaApi.listByIdupt(auth, { idupt }, { signal });
+        if (!signal.aborted) {
+          const allowed = rows.filter((row) => Number(row.idupt) === idupt);
+          setItems(allowed);
+          if (value && !allowed.some((row) => String(row.idbend) === value)) {
+            onSelect("");
+          }
+        }
+      } catch (err) {
+        if (signal.aborted) return;
+        setItems([]);
+        onSelect("");
+        setError(err instanceof Error ? err.message : "Gagal memuat data bendahara.");
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
     };
-  }, []);
+    void load();
+    return () => controller.abort();
+  }, [open, onSelect, value]);
 
-  const selectedText =
-    selectedLabel ??
-    (value.trim() ? `Bendahara (${value.trim()})` : "Pilih Bendahara");
+  const query = searchValue.trim().toLowerCase();
+  const filteredItems = items.filter((row) =>
+    [toBendaharaLabel(row), row.namarek, row.idbend].some((field) =>
+      asText(field).toLowerCase().includes(query),
+    ),
+  );
+  const selected = items.find((row) => String(row.idbend) === value);
+  const selectedText = selected ? toBendaharaLabel(selected) : "Pilih Bendahara";
 
   return (
     <div ref={rootRef} className="relative">
       <button
         type="button"
         className={mergedInputClass}
-        onClick={() => setOpen((p) => !p)}
+        onClick={() => {
+          setSearchValue("");
+          if (!open) setLoading(true);
+          setOpen((p) => !p);
+        }}
         disabled={disabled}
       >
         <span className={value.trim() ? "" : "text-gray-400"}>
@@ -325,10 +290,7 @@ const BendaharaSelect = ({
               className={inputClass}
               placeholder="Cari bendahara..."
               value={searchValue}
-              onChange={(e) => {
-                setSearchValue(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => setSearchValue(e.target.value)}
             />
           </div>
 
@@ -342,14 +304,13 @@ const BendaharaSelect = ({
               }`}
               onClick={() => {
                 onSelect("");
-                setSelectedLabel(null);
                 setOpen(false);
               }}
             >
               (Kosongkan)
             </button>
 
-            {items.map((bendahara) => (
+            {!loading && filteredItems.map((bendahara) => (
               <button
                 key={bendahara.idbend}
                 type="button"
@@ -364,7 +325,6 @@ const BendaharaSelect = ({
                 }`}
                 onClick={() => {
                   onSelect(String(bendahara.idbend));
-                  setSelectedLabel(toBendaharaLabel(bendahara));
                   setOpen(false);
                 }}
               >
@@ -382,31 +342,15 @@ const BendaharaSelect = ({
             {error ? (
               <div className="px-3 py-2 text-xs text-rose-500">{error}</div>
             ) : null}
-            {!loading && items.length === 0 ? (
+            {!loading && !error && filteredItems.length === 0 ? (
               <div
                 className={`px-3 py-2 text-xs ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}
               >
-                Tidak ada data.
+                {query ? "Bendahara tidak ditemukan." : "Belum ada bendahara di UPT Anda."}
               </div>
             ) : null}
           </div>
 
-          <div
-            className={`border-t p-2 ${isDarkMode ? "border-slate-700" : "border-gray-200"}`}
-          >
-            <button
-              type="button"
-              className={`w-full px-3 py-2 rounded-md text-xs font-bold ${
-                isDarkMode
-                  ? "bg-slate-800 text-slate-200 hover:bg-slate-700"
-                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-              } disabled:opacity-50`}
-              disabled={loading || !hasMore}
-              onClick={() => void fetchPage(page + 1, "append")}
-            >
-              {hasMore ? "Muat lagi" : "Sudah semua"}
-            </button>
-          </div>
         </div>
       ) : null}
     </div>
@@ -981,7 +925,7 @@ export const FormPembayaran = () => {
       };
 
       drawLogos();
-      writeCentered("Kantor Bersama SAMSAT Maluku Utara", 8.5, true);
+      writeCentered(`Kantor Bersama SAMSAT ${REGION_NAME}`, 8.5, true);
       y += 1;
       writeCentered("Kode Bayar", 8, true);
       writeCentered(kode, 9.5, true);
@@ -1027,7 +971,7 @@ export const FormPembayaran = () => {
 
       writeCentered("PEMBAYARAN TAGIHAN", 7.5, true);
       const footerLines = doc.splitTextToSize(
-        "KE BANK MALUKU-MALUKU UTARA MENGGUNAKAN KODE BAYAR INI YANG HANYA BERLAKU PADA TANGGAL",
+        `KE BANK ${REGION_NAME} MENGGUNAKAN KODE BAYAR INI YANG HANYA BERLAKU PADA TANGGAL`,
         contentW,
       ) as string[];
       for (const line of footerLines) {
@@ -1129,6 +1073,16 @@ export const FormPembayaran = () => {
     const normalizedTglBayar = normalizeIsoDate(tglBayar) || todayIso();
     const jmlbayar = jumlahPokok + jumlahDenda;
     const normalizedNoSeri = nomorSeri.trim();
+    if (normalizedNoSeri && (!/^[0-9]{10}$/.test(normalizedNoSeri) ||
+        normalizedNoSeri.endsWith("00000000") || !normalizedNoSeri.startsWith(normalizedTglBayar.slice(2, 4)))) {
+      setDialog({
+        title: "Nomor seri tidak valid",
+        message: "Masukkan dua digit tahun bayar dan delapan digit nomor seri atau kosongkan.",
+        variant: "warning",
+        onConfirm: closeDialog,
+      });
+      return;
+    }
     const parsedBendaharaId = Number.parseInt(bendaharaId.trim(), 10);
     const normalizedBendaharaId = Number.isFinite(parsedBendaharaId)
       ? parsedBendaharaId
@@ -1137,6 +1091,26 @@ export const FormPembayaran = () => {
       setDialog({
         title: "Data belum lengkap",
         message: "Jumlah bayar tidak valid (JUMLAH POKOK + JUMLAH DENDA).",
+        variant: "warning",
+        onConfirm: closeDialog,
+      });
+      return;
+    }
+
+    const assessmentDate = normalizeIsoDate(detail.tglpenetapan ?? "");
+    if (assessmentDate && normalizedTglBayar < assessmentDate) {
+      setDialog({
+        title: "Tanggal tidak valid",
+        message: "Tanggal bayar tidak boleh sebelum tanggal penetapan.",
+        variant: "warning",
+        onConfirm: closeDialog,
+      });
+      return;
+    }
+    if (normalizedTglBayar > todayIso()) {
+      setDialog({
+        title: "Tanggal tidak valid",
+        message: "Tanggal bayar tidak boleh setelah hari ini.",
         variant: "warning",
         onConfirm: closeDialog,
       });
@@ -1264,7 +1238,7 @@ export const FormPembayaran = () => {
       // -- HEADER --
       doc.setFontSize(11);
       doc.setFont("helvetica", "bold");
-      doc.text("PEMERINTAH PROVINSI MALUKU UTARA", 105, 15, {
+      doc.text(`PEMERINTAH PROVINSI ${REGION_NAME}`, 105, 15, {
         align: "center",
       });
       doc.text("UPTD PENGELOLAAN PENDAPATAN DAERAH KOTA TERNATE", 105, 21, {
@@ -1811,6 +1785,8 @@ export const FormPembayaran = () => {
                   <input
                     style={{ colorScheme: isDarkMode ? "dark" : "light" }}
                     type="date"
+                    min={normalizeIsoDate(detail?.tglpenetapan ?? "") || undefined}
+                    max={todayIso()}
                     value={normalizeIsoDate(tglBayar) || todayIso()}
                     onChange={(e) => setTglBayar(e.target.value)}
                     className={`w-44 rounded-md border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -1917,7 +1893,7 @@ export const FormPembayaran = () => {
               </div>
 
               <div
-                className={`mt-4 pt-4 border-t ${isDarkMode ? "border-slate-700" : "border-gray-100"} flex justify-end`}
+                className={`mt-4 pt-4 border-t ${ isDarkMode ? "border-slate-700" : "border-gray-100"} flex justify-end`}
               >
                 <label
                   className={`mr-auto inline-flex items-center gap-2 text-xs font-semibold select-none ${

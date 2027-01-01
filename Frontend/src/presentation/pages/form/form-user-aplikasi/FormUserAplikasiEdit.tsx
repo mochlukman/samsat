@@ -1,10 +1,11 @@
+import { clearStoredAccess, getStoredAccess, isAppUserSuperadmin } from '../../../../shared/auth/access'
 import { Eye, EyeOff, Save } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import type { AppGroupUserRead } from '../../../../Api/appgroupuser'
 import { appGroupUserApi } from '../../../../Api/appgroupuser'
 import type { AppUserRead, AppUserUpdateRequest } from '../../../../Api/appuser'
-import { appUserApi, getStoredAuth, getStoredUserId } from '../../../../Api/appuser'
+import { appUserApi, clearStoredAuth, getStoredAuth, getStoredUserId } from '../../../../Api/appuser'
 import { getErrorMessage } from '../../../../shared/helpers'
 import { AppDialog, SavingOverlay, SectionCard } from '../../../../shared/ui'
 import type { MainLayoutOutletContext } from '../../../layouts/MainLayout'
@@ -101,6 +102,7 @@ const buildFormState = (user?: AppUserRead | null): FormState => ({
 export const FormUserAplikasiEdit = () => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>()
   const navigate = useNavigate()
+  const superadmin = isAppUserSuperadmin(getStoredAccess()?.kdgroup)
   const params = useParams()
   const userid = toString(params.userid)
 
@@ -130,7 +132,7 @@ export const FormUserAplikasiEdit = () => {
 
   useEffect(() => {
     const auth = getStoredAuth()
-    if (!auth) return
+    if (!auth || !superadmin) return
     const loadGroups = async () => {
       try {
         const data = await appGroupUserApi.list(auth)
@@ -140,7 +142,7 @@ export const FormUserAplikasiEdit = () => {
       }
     }
     void loadGroups()
-  }, [])
+  }, [superadmin])
 
   useEffect(() => {
     const auth = getStoredAuth()
@@ -185,7 +187,10 @@ export const FormUserAplikasiEdit = () => {
     const next: Partial<Record<'kdgroup' | 'nama' | 'pwdConfirm', string>> = {}
     if (!formState.kdgroup.trim()) next.kdgroup = 'Group User wajib dipilih.'
     if (!formState.nama.trim()) next.nama = 'Nama User Aplikasi wajib diisi.'
-    if (formState.pwd.trim() !== formState.pwdConfirm.trim()) {
+    const password = formState.pwd.trim()
+    if (password && Array.from(password).length < 12) {
+      next.pwdConfirm = 'Gunakan minimal 12 karakter untuk password.'
+    } else if (formState.pwd.trim() !== formState.pwdConfirm.trim()) {
       next.pwdConfirm = 'Password dan Konfirmasi Password tidak sama.'
     }
     return next
@@ -218,13 +223,15 @@ export const FormUserAplikasiEdit = () => {
     const audit = getStoredUserId() ?? null
     const status = formState.statusActive ? '1' : '0'
     const payload: AppUserUpdateRequest = {
-      kdtahap: status,
-      kdgroup: formState.kdgroup.trim(),
-      idupt: toNullableNumber(formState.idupt),
-      masaaktif: toIsoDateTimeOrNull(formState.masaaktif),
-      status,
+      ...(superadmin && {
+        kdtahap: status,
+        kdgroup: formState.kdgroup.trim(),
+        idupt: toNullableNumber(formState.idupt),
+        masaaktif: toIsoDateTimeOrNull(formState.masaaktif),
+        status,
+        idpeg: toNullableNumber(formState.idpeg),
+      }),
       pwd: formState.pwd.trim() || null,
-      idpeg: toNullableNumber(formState.idpeg),
       nama: formState.nama.trim() || null,
       updated_by: formState.updated_by.trim() || audit,
     }
@@ -233,6 +240,14 @@ export const FormUserAplikasiEdit = () => {
     setError(null)
     try {
       await appUserApi.update(auth, userid, payload)
+      if (userid === audit) {
+        showSuccess('Berhasil', 'Perubahan disimpan. Silakan login kembali.', () => {
+          clearStoredAuth()
+          clearStoredAccess()
+          navigate('/login', { replace: true })
+        })
+        return
+      }
       showSuccess('Berhasil', 'Perubahan user berhasil disimpan.', () => {
         closeDialog()
         navigate('/manajemen-user/daftar-user', { replace: true })
@@ -281,40 +296,44 @@ export const FormUserAplikasiEdit = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className={headerClass}>User ID</label>
-            <input value={formState.userid} disabled className={`${inputClass} disabled:opacity-60`} />
+            <label htmlFor="account-userid" className={headerClass}>User ID</label>
+            <input id="account-userid" value={formState.userid} disabled className={`${inputClass} disabled:opacity-60`} />
           </div>
 
-          <div>
-            <label className={headerClass}>Group User</label>
-            <select
-              value={formState.kdgroup}
-              onChange={(e) => {
-                const value = e.target.value
-                setFormState((p) => ({ ...p, kdgroup: value }))
-                if (error) setError(null)
-              }}
-              onBlur={() => setTouched((p) => ({ ...p, kdgroup: true }))}
-              className={inputClass}
-              disabled={loading}
-            >
-              <option value="">Pilih Group</option>
-              {groups.map((g) => (
-                <option key={toString(g.kdgroup)} value={toString(g.kdgroup)}>
-                  {toString(g.kdgroup)} - {toString(g.nmgroup)}
-                </option>
-              ))}
-            </select>
-            {showFieldError('kdgroup') ? (
-              <div className={`mt-1 text-xs ${isDarkMode ? 'text-rose-300' : 'text-rose-600'}`}>
-                {showFieldError('kdgroup')}
-              </div>
-            ) : null}
-          </div>
+          {superadmin && (
+            <div>
+              <label htmlFor="account-kdgroup" className={headerClass}>Group User</label>
+              <select
+                id="account-kdgroup"
+                value={formState.kdgroup}
+                onChange={(e) => {
+                  const value = e.target.value
+                  setFormState((p) => ({ ...p, kdgroup: value }))
+                  if (error) setError(null)
+                }}
+                onBlur={() => setTouched((p) => ({ ...p, kdgroup: true }))}
+                className={inputClass}
+                disabled={loading}
+              >
+                <option value="">Pilih Group</option>
+                {groups.map((g) => (
+                  <option key={toString(g.kdgroup)} value={toString(g.kdgroup)}>
+                    {toString(g.kdgroup)} - {toString(g.nmgroup)}
+                  </option>
+                ))}
+              </select>
+              {showFieldError('kdgroup') ? (
+                <div className={`mt-1 text-xs ${isDarkMode ? 'text-rose-300' : 'text-rose-600'}`}>
+                  {showFieldError('kdgroup')}
+                </div>
+              ) : null}
+            </div>
+          )}
 
           <div className="md:col-span-2">
-            <label className={headerClass}>Nama User Aplikasi</label>
+            <label htmlFor="account-nama" className={headerClass}>Nama User Aplikasi</label>
             <input
+              id="account-nama"
               value={formState.nama}
               onChange={(e) => {
                 const value = e.target.value
@@ -332,73 +351,80 @@ export const FormUserAplikasiEdit = () => {
             ) : null}
           </div>
 
-          <div>
-            <label className={headerClass}>Pegawai</label>
-            <PegawaiSelect
-              value={formState.idpeg}
-              onSelect={(next) => setFormState((p) => ({ ...p, idpeg: next }))}
-              inputClass={inputClass}
-              isDarkMode={isDarkMode}
-              disabled={loading}
-            />
-          </div>
-
-          <div>
-            <label className={headerClass}>SKPD/UPT (ID)</label>
-            <UptSelect
-              value={formState.idupt}
-              onSelect={(next) => setFormState((p) => ({ ...p, idupt: next }))}
-              inputClass={inputClass}
-              isDarkMode={isDarkMode}
-              disabled={loading}
-            />
-          </div>
-
-          <div>
-            <label className={headerClass}>Berlaku s.d tanggal</label>
-            <input
-              type="date"
-              value={formState.masaaktif}
-              onChange={(e) => setFormState((p) => ({ ...p, masaaktif: e.target.value }))}
-              className={inputClass}
-              style={{ colorScheme: isDarkMode ? 'dark' : 'light' }}
-              disabled={loading}
-            />
-          </div>
-
-          <div>
-            <label className={headerClass}>Status</label>
-            <div className="flex gap-4 items-center">
-              <label className={`text-xs font-bold ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                <input
-                  type="radio"
-                  name="statusActiveEdit"
-                  checked={formState.statusActive}
-                  onChange={() => setFormState((p) => ({ ...p, statusActive: true }))}
-                  className="mr-2"
+          {superadmin && (
+            <>
+              <div>
+                <label className={headerClass}>Pegawai</label>
+                <PegawaiSelect
+                  value={formState.idpeg}
+                  onSelect={(next) => setFormState((p) => ({ ...p, idpeg: next }))}
+                  inputClass={inputClass}
+                  isDarkMode={isDarkMode}
                   disabled={loading}
                 />
-                Aktif
-              </label>
-              <label className={`text-xs font-bold ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                <input
-                  type="radio"
-                  name="statusActiveEdit"
-                  checked={!formState.statusActive}
-                  onChange={() => setFormState((p) => ({ ...p, statusActive: false }))}
-                  className="mr-2"
+              </div>
+
+              <div>
+                <label className={headerClass}>SKPD/UPT (ID)</label>
+                <UptSelect
+                  value={formState.idupt}
+                  onSelect={(next) => setFormState((p) => ({ ...p, idupt: next }))}
+                  inputClass={inputClass}
+                  isDarkMode={isDarkMode}
                   disabled={loading}
                 />
-                Tidak Aktif
-              </label>
-            </div>
-          </div>
+              </div>
+
+              <div>
+                <label htmlFor="account-masaaktif" className={headerClass}>Berlaku s.d tanggal</label>
+                <input
+                  type="date"
+                  id="account-masaaktif"
+                  value={formState.masaaktif}
+                  onChange={(e) => setFormState((p) => ({ ...p, masaaktif: e.target.value }))}
+                  className={inputClass}
+                  style={{ colorScheme: isDarkMode ? 'dark' : 'light' }}
+                  disabled={loading}
+                />
+              </div>
+
+              <div>
+                <label className={headerClass}>Status</label>
+                <div className="flex gap-4 items-center">
+                  <label className={`text-xs font-bold ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                    <input
+                      type="radio"
+                      name="statusActiveEdit"
+                      checked={formState.statusActive}
+                      onChange={() => setFormState((p) => ({ ...p, statusActive: true }))}
+                      className="mr-2"
+                      disabled={loading}
+                    />
+                    Aktif
+                  </label>
+                  <label className={`text-xs font-bold ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                    <input
+                      type="radio"
+                      name="statusActiveEdit"
+                      checked={!formState.statusActive}
+                      onChange={() => setFormState((p) => ({ ...p, statusActive: false }))}
+                      className="mr-2"
+                      disabled={loading}
+                    />
+                    Tidak Aktif
+                  </label>
+                </div>
+              </div>
+            </>
+          )}
 
           <div>
-            <label className={headerClass}>Password (opsional)</label>
+            <label htmlFor="account-pwd" className={headerClass}>Password (opsional, minimal 12 karakter)</label>
             <div className="relative">
               <input
                 type={showPwd ? 'text' : 'password'}
+                minLength={12}
+                maxLength={256}
                 value={formState.pwd}
                 onChange={(e) => {
                   const value = e.target.value
@@ -425,10 +451,12 @@ export const FormUserAplikasiEdit = () => {
           </div>
 
           <div>
-            <label className={headerClass}>Konfirmasi Password</label>
+            <label htmlFor="account-pwdConfirm" className={headerClass}>Konfirmasi Password</label>
             <div className="relative">
               <input
                 type={showPwdConfirm ? 'text' : 'password'}
+                minLength={12}
+                maxLength={256}
                 value={formState.pwdConfirm}
                 onChange={(e) => {
                   const value = e.target.value

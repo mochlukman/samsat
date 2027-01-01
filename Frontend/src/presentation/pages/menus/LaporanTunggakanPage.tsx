@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import { CalendarDays } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import { appUserMe, getStoredAuth } from '../../../Api/appuser'
 import { masterBendaharaApi } from '../../../Api/masterbendahara'
@@ -10,6 +11,8 @@ import { masterUptApi } from '../../../Api/masterupt'
 import { reportApi } from '../../../Api/report'
 import type { MasterUptRead } from '../../../Api/masterupt'
 import type { MainLayoutOutletContext } from '../../layouts/MainLayout'
+import { REGION_NAME } from '../../../shared/config/env'
+import { AppDialog, SavingOverlay, SectionCard } from '../../../shared/ui'
 
 type SelectOption = {
   value: string
@@ -177,15 +180,17 @@ export const LaporanTunggakanPage = () => {
   const [paperSize, setPaperSize] = useState('A4')
   const [reportFormat, setReportFormat] = useState('pdf')
   const [reportLoading, setReportLoading] = useState(false)
+  const [reportError, setReportError] = useState('')
 
-  const inputSurfaceClass = isDarkMode
-    ? 'bg-slate-900 border-slate-500 text-slate-100'
-    : 'bg-white border-gray-300 text-gray-800'
-  const sideLabelClass = isDarkMode
-    ? 'border-slate-600 bg-slate-700 text-slate-100'
-    : 'border-gray-300 bg-gray-100 text-gray-800'
-  const panelClass = isDarkMode ? 'border-slate-600 bg-slate-800' : 'border-gray-300 bg-white'
-  const titleClass = isDarkMode ? 'bg-slate-700 text-slate-100' : 'bg-[#9dbbe8] text-black'
+  const borderClass = isDarkMode ? 'border-slate-700' : 'border-gray-200'
+  const cellClass = 'px-3 py-2.5 text-left align-middle sm:px-4'
+  const labelClass = `${cellClass} w-32 text-xs font-semibold sm:w-[15%] ${
+    isDarkMode ? 'bg-slate-900/30 text-gray-400' : 'bg-gray-50 text-gray-500'
+  }`
+  const fieldClass = `min-w-0 rounded border outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+    isDarkMode ? 'border-slate-700 bg-slate-900 text-white' : 'border-gray-300 bg-white text-black'
+  }`
+  const selectClass = `${fieldClass} w-full p-2`
 
   const selectedUptLabel = useMemo(
     () => uptOptions.find((item) => String(item.idupt) === selectedUptId)?.nmupt ?? '',
@@ -243,7 +248,7 @@ export const LaporanTunggakanPage = () => {
           return
         }
 
-        const response = await masterPegawaiApi.list(auth, { idupt: selectedUptId }, { signal: controller.signal })
+        const response = await masterPegawaiApi.dropdown(auth, { idupt: selectedUptId }, { signal: controller.signal })
         const mapped = rowsFromResponse(response)
           .map((row): SelectOption | null => {
             const value = getFirstValue(row, ['idpegawai', 'pegawai_id', 'id_pegawai'])
@@ -322,11 +327,11 @@ export const LaporanTunggakanPage = () => {
 
   const handleCetakData = async () => {
     if (!mengetahui) {
-      window.alert('Mengetahui wajib dipilih.')
+      setReportError('Mengetahui wajib dipilih.')
       return
     }
     if (!bendahara) {
-      window.alert('Bendahara wajib dipilih.')
+      setReportError('Bendahara wajib dipilih.')
       return
     }
 
@@ -334,7 +339,7 @@ export const LaporanTunggakanPage = () => {
     try {
       const auth = getStoredAuth()
       if (!auth) {
-        window.alert('Belum login (token tidak ditemukan).')
+        setReportError('Belum login (token tidak ditemukan).')
         return
       }
 
@@ -342,7 +347,7 @@ export const LaporanTunggakanPage = () => {
         p_idtahu: `${jenisPenerimaan}${mengetahui}`,
         p_idpegawai: bendahara,
         p_badan: selectedUptLabel || 'UPTD Pengelolaan Pendapatan Daerah Halmahera Barat',
-        p_pemda: 'Provinsi Maluku Utara',
+        p_pemda: `Provinsi ${REGION_NAME}`,
         p_alamat: '',
         p_telepon: '',
         p_kota: 'Sofifi',
@@ -385,7 +390,7 @@ export const LaporanTunggakanPage = () => {
       const drawMainHeader = () => {
         doc.setFont('helvetica', 'bold')
         doc.setFontSize(7.8)
-        doc.text('PEMERINTAH PROVINSI MALUKU UTARA', pageWidth / 2, 28, { align: 'center' })
+        doc.text(`PEMERINTAH PROVINSI ${REGION_NAME}`, pageWidth / 2, 28, { align: 'center' })
         doc.text('BUKU REKAPITULASI PENERIMAAN TUNGGAKAN', pageWidth / 2, 40, { align: 'center' })
         doc.text(reportTitle, pageWidth / 2, 64, { align: 'center' })
 
@@ -568,157 +573,167 @@ export const LaporanTunggakanPage = () => {
       window.open(doc.output('bloburl'), '_blank')
     } catch (error) {
       console.error('Gagal mengambil laporan tunggakan', error)
-      window.alert('Gagal membuat laporan tunggakan.')
+      setReportError('Gagal membuat laporan tunggakan.')
     } finally {
       setReportLoading(false)
     }
   }
 
+  const closeReportError = () => setReportError('')
+
   return (
-    <div className="w-full overflow-x-auto">
-      <div className={`min-w-[980px] border rounded-md ${panelClass}`}>
-        <div className={`px-3 py-1 text-center text-[13px] font-bold rounded-t-md ${titleClass}`}>
-          Penerimaan Tunggakan
-        </div>
+    <div className={`-mb-6 -mt-3 flex min-h-0 flex-col gap-3 text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+      <SavingOverlay open={reportLoading} isDarkMode={isDarkMode} label="Memproses cetak..." />
 
-        <div className={`px-2 py-1.5 text-center border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <select
-            value={jenisPenerimaan}
-            onChange={(event) => setJenisPenerimaan(event.target.value)}
-            className={`h-6 min-w-[170px] px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
-          >
-            <option value="S">Provinsi dan Opsen</option>
-            <option value="P">Penerimaan Provinsi</option>
-            <option value="K">Penerimaan Opsen</option>
-          </select>
-        </div>
+      <section aria-label="Penerimaan Tunggakan" className="[&>div]:mb-0">
+        <SectionCard title="Penerimaan Tunggakan" subtitle="Filter laporan dan pilihan format cetak" isDarkMode={isDarkMode} noPadding>
+          <table className="w-full table-fixed border-collapse">
+            <tbody>
+              <tr className={`border-b ${borderClass}`}>
+                <th scope="row" className={labelClass}>Jenis penerimaan</th>
+                <td className={cellClass}>
+                  <select
+                    aria-label="Jenis penerimaan"
+                    value={jenisPenerimaan}
+                    onChange={(event) => setJenisPenerimaan(event.target.value)}
+                    className={`${selectClass} max-w-xs`}
+                  >
+                    <option value="S">Provinsi dan Opsen</option>
+                    <option value="P">Penerimaan Provinsi</option>
+                    <option value="K">Penerimaan Opsen</option>
+                  </select>
+                </td>
+              </tr>
+              <tr className={`border-b ${borderClass}`}>
+                <th scope="row" className={labelClass}>Periode</th>
+                <td className={cellClass}>
+                  <div className="relative w-full max-w-[10rem]">
+                    <input
+                      type="text"
+                      aria-label="Periode"
+                      readOnly
+                      value={formatPeriodeDisplay(periode)}
+                      className={`${fieldClass} w-full py-2 pl-2 pr-10`}
+                    />
+                    <input
+                      ref={periodeInputRef}
+                      type="date"
+                      value={periode}
+                      onChange={(event) => setPeriode(event.target.value)}
+                      className="pointer-events-none absolute bottom-0 left-0 h-0 w-0 opacity-0"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => periodeInputRef.current?.showPicker?.()}
+                      className={`absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r border-l focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${borderClass} ${
+                        isDarkMode ? 'hover:bg-slate-800' : 'hover:bg-gray-100'
+                      }`}
+                      aria-label="Pilih tanggal"
+                    >
+                      <CalendarDays size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr className={`border-b ${borderClass}`}>
+                <th scope="row" className={labelClass}>Wilayah</th>
+                <td className={cellClass}>
+                  <select
+                    aria-label="Wilayah"
+                    value={selectedUptId}
+                    onChange={(event) => setSelectedUptId(event.target.value)}
+                    className={`${selectClass} max-w-md`}
+                    title={selectedUptLabel}
+                  >
+                    <option value="">UPTD Pengelolaan Pendapatan Daerah Halmahera Barat</option>
+                    {uptOptions.map((item) => (
+                      <option key={String(item.idupt)} value={String(item.idupt)}>
+                        {item.nmupt ?? item.kdupt ?? String(item.idupt)}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+              <tr className={`border-b ${borderClass}`}>
+                <th scope="row" className={labelClass}>Mengetahui</th>
+                <td className={cellClass}>
+                  <select
+                    aria-label="Mengetahui"
+                    value={mengetahui}
+                    onChange={(event) => setMengetahui(event.target.value)}
+                    className={`${selectClass} max-w-[18rem]`}
+                  >
+                    {mengetahuiOptions.map((item) => (
+                      <option key={item.value || 'empty'} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" className={labelClass}>Bendahara</th>
+                <td className={cellClass}>
+                  <select
+                    aria-label="Bendahara"
+                    value={bendahara}
+                    onChange={(event) => setBendahara(event.target.value)}
+                    className={`${selectClass} max-w-[18rem]`}
+                  >
+                    {bendaharaOptions.map((item) => (
+                      <option key={item.value || 'empty'} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            </tbody>
+          </table>
 
-        <div className={`grid grid-cols-[200px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${sideLabelClass}`}>Periode</div>
-          <div className="px-2 py-1.5">
-            <div className="relative inline-flex items-center">
-              <input
-                type="text"
-                readOnly
-                value={formatPeriodeDisplay(periode)}
-                className={`h-6 w-[100px] px-2 pr-7 border rounded-none text-xs ${inputSurfaceClass}`}
-              />
-              <input
-                ref={periodeInputRef}
-                type="date"
-                value={periode}
-                onChange={(event) => setPeriode(event.target.value)}
-                className="pointer-events-none absolute right-0 top-0 h-0 w-0 opacity-0"
-                tabIndex={-1}
-                aria-hidden="true"
-              />
-              <button
-                type="button"
-                onClick={() => periodeInputRef.current?.showPicker?.()}
-                className={`absolute right-0 top-0 flex h-6 w-6 items-center justify-center border rounded-none ${
-                  isDarkMode
-                    ? 'border-slate-500 bg-slate-700 text-slate-100'
-                    : 'border-gray-300 bg-gray-100 text-gray-700'
-                }`}
-                aria-label="Pilih tanggal"
-              >
-                <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 fill-none stroke-current" aria-hidden="true">
-                  <rect x="2" y="3" width="12" height="11" rx="1" strokeWidth="1.2" />
-                  <path d="M5 2v3M11 2v3M2 6.5h12" strokeWidth="1.2" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className={`grid grid-cols-[200px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${sideLabelClass}`}>Wilayah</div>
-          <div className="px-2 py-1.5">
+          <div className={`flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3 ${borderClass}`}>
             <select
-              value={selectedUptId}
-              onChange={(event) => setSelectedUptId(event.target.value)}
-              className={`h-6 min-w-[450px] px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
-              title={selectedUptLabel}
+              aria-label="Ukuran kertas"
+              value={paperSize}
+              onChange={(event) => setPaperSize(event.target.value)}
+              className={`${fieldClass} w-20 px-2 py-1 text-xs`}
             >
-              <option value="">UPTD Pengelolaan Pendapatan Daerah Halmahera Barat</option>
-              {uptOptions.map((item) => (
-                <option key={String(item.idupt)} value={String(item.idupt)}>
-                  {item.nmupt ?? item.kdupt ?? String(item.idupt)}
-                </option>
-              ))}
+              <option value="A4">A4</option>
+              <option value="Letter">Letter</option>
+              <option value="Legal">Legal</option>
             </select>
-          </div>
-        </div>
-
-        <div className={`grid grid-cols-[200px_1fr] text-xs border-t ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${sideLabelClass}`}>Mengetahui</div>
-          <div className="px-2 py-1.5">
             <select
-              value={mengetahui}
-              onChange={(event) => setMengetahui(event.target.value)}
-              className={`h-6 min-w-[288px] px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
+              aria-label="Format cetak"
+              value={reportFormat}
+              onChange={(event) => setReportFormat(event.target.value)}
+              className={`${fieldClass} w-28 px-2 py-1 text-xs`}
             >
-              {mengetahuiOptions.map((item) => (
-                <option key={`mengetahui-${item.value || 'empty'}`} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
+              <option value="pdf">PDF</option>
+              <option value="xlsx">Excel (.xlsx)</option>
             </select>
-          </div>
-        </div>
-
-        <div className={`grid grid-cols-[200px_1fr] text-xs border-y ${isDarkMode ? 'border-slate-600' : 'border-gray-300'}`}>
-          <div className={`px-3 py-2 border-r ${sideLabelClass}`}>Bendahara</div>
-          <div className="px-2 py-1.5">
-            <select
-              value={bendahara}
-              onChange={(event) => setBendahara(event.target.value)}
-              className={`h-6 min-w-[172px] px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
+            <button
+              type="button"
+              onClick={() => void handleCetakData()}
+              disabled={reportLoading}
+              className="rounded-md bg-green-600 px-10 py-2 text-xs font-bold tracking-widest text-white shadow-lg transition hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 disabled:cursor-wait disabled:opacity-60"
             >
-              {bendaharaOptions.map((item) => (
-                <option key={`bendahara-${item.value || 'empty'}`} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+              CETAK DATA
+            </button>
           </div>
-        </div>
+        </SectionCard>
+      </section>
 
-        <div className="flex justify-end items-center gap-2 px-2 py-2">
-          <select
-            value={paperSize}
-            onChange={(event) => setPaperSize(event.target.value)}
-            className={`h-6 w-[66px] px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
-          >
-            <option value="A4">A4</option>
-            <option value="Letter">Letter</option>
-            <option value="Legal">Legal</option>
-          </select>
-          <select
-            value={reportFormat}
-            onChange={(event) => setReportFormat(event.target.value)}
-            className={`h-6 w-[56px] px-1 border rounded-sm text-xs ${inputSurfaceClass}`}
-          >
-            <option value="pdf">pdf</option>
-            <option value="xlsx">xlsx</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => void handleCetakData()}
-            disabled={reportLoading}
-            className={`inline-flex h-6 min-w-[116px] items-center justify-center gap-2 px-3 rounded-md border text-[11px] font-bold tracking-[0.16em] ${
-              isDarkMode
-                ? 'bg-slate-700 border-slate-500 text-slate-100'
-                : 'bg-gradient-to-b from-white to-gray-200 border-gray-400 text-gray-700'
-            } ${reportLoading ? 'cursor-wait opacity-75' : ''}`}
-          >
-            {reportLoading && (
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-            )}
-            <span>{reportLoading ? 'MEMPROSES...' : 'CETAK DATA'}</span>
-          </button>
-        </div>
-      </div>
+      <AppDialog
+        open={Boolean(reportError)}
+        isDarkMode={isDarkMode}
+        title="Gagal"
+        message={reportError}
+        variant="error"
+        onConfirm={closeReportError}
+        onClose={closeReportError}
+      />
     </div>
   )
 }

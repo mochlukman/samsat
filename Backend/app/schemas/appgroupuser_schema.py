@@ -1,13 +1,20 @@
 from datetime import datetime
-from typing import Optional
-from pydantic import BaseModel, field_validator
+from typing import Annotated, Optional
+from pydantic import BaseModel, StringConstraints, field_validator
 from app.core.normalization import normalize_kdgroup
+
+KdgroupValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^(?:.{1,10}|administrator|pendaftaran)$"),
+]
+NmgroupValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30),
+]
 
 
 class AppGroupUserCreate(BaseModel):
-    kdgroup: str
-    nmgroup: str
-    ket: Optional[str] = None
+    kdgroup: KdgroupValue
+    nmgroup: NmgroupValue
+    ket: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     stinsert: Optional[str] = None
     stupdate: Optional[str] = None
     stdelete: Optional[str] = None
@@ -15,15 +22,15 @@ class AppGroupUserCreate(BaseModel):
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
 
-    @field_validator("kdgroup")
+    @field_validator("kdgroup", mode="before")
     @classmethod
     def _normalize_kdgroup(cls, value: str) -> str:
-        return normalize_kdgroup(value)
+        return normalize_kdgroup(value) if isinstance(value, str) else value
 
 
 class AppGroupUserUpdate(BaseModel):
-    nmgroup: Optional[str] = None
-    ket: Optional[str] = None
+    nmgroup: NmgroupValue | None = None
+    ket: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     stinsert: Optional[str] = None
     stupdate: Optional[str] = None
     stdelete: Optional[str] = None

@@ -13,6 +13,7 @@ import {
   type KetetapanListItemDTO,
   type KetetapanListParams,
 } from "../../../Api/ketetapan";
+import { getErrorMessage } from "../../../shared/helpers";
 import { AppDialog, SectionCard, SortableHeader } from "../../../shared/ui";
 import type { SortConfig } from "../../../shared/ui";
 import type { MainLayoutOutletContext } from "../../layouts/MainLayout";
@@ -48,7 +49,7 @@ const title = "Ketetapan";
 const columns: ModuleColumn[] = [
   { key: "nopol", label: "Nopol", font: "mono" },
   { key: "tnk", label: "TNK", align: "center" },
-  { key: "pemilik", label: "Pemilik", font: "bold" },
+  { key: "pemilik", label: "Pemilik", align: "center" },
   { key: "jenis", label: "Jenis" },
   { key: "penetapan", label: "Penetapan", align: "center" },
   { key: "idkohir", label: "SKP", align: "center", font: "mono" },
@@ -162,10 +163,19 @@ export const TransaksiKetetapanPage = () => {
 
   const closeDialog = () => setDialog(null);
 
-  // Added state for group permissions
   const [groupPerm, setGroupPerm] = useState<AppGroupUserRead | null>(null);
-  const canEdit = groupPerm?.stupdate === "Y";
-  const canDelete = groupPerm?.stdelete === "Y";
+  const [permissionToken, setPermissionToken] = useState<string | null>(null);
+
+
+  const getPermissionAuth = () => {
+    const auth = getStoredAuth();
+    return auth && auth.token === permissionToken ? auth : null;
+  };
+  const role = getPermissionAuth() ? groupPerm?.kdgroup?.trim().toLowerCase() : undefined;
+  const canPrint = role === "adminupt" || role === "administrator";
+  const canManage = canPrint || role === "penetapan";
+  const canEdit = canManage && groupPerm?.stupdate === "Y";
+  const canDelete = canManage && groupPerm?.stdelete === "Y";
 
   const searchFieldOptions = useMemo(
     () => [
@@ -211,10 +221,13 @@ export const TransaksiKetetapanPage = () => {
           signal: controller.signal,
         });
 
-        // === TAMBAHAN: ambil hak akses group ===
+        if (controller.signal.aborted) return;
         if (me.kdgroup) {
           const group = await appGroupUserApi.getById(auth, me.kdgroup);
-          setGroupPerm(group); // state baru
+          if (!controller.signal.aborted) {
+            setGroupPerm(group);
+            setPermissionToken(auth.token);
+          }
         }
       } catch (err) {
         console.error("Gagal load user / group permission", err);
@@ -441,6 +454,8 @@ export const TransaksiKetetapanPage = () => {
   };
 
   const handlePrintRow = (row: Record<string, string | number | boolean>) => {
+    if (!canPrint || !getPermissionAuth()) return;
+
     const doc = new jsPDF();
     doc.text("Ketetapan", 14, 15);
 
@@ -461,14 +476,13 @@ export const TransaksiKetetapanPage = () => {
   };
 
   const doDelete = async (idpenetapan: number) => {
+    const auth = getPermissionAuth();
+    if (!auth || !canDelete) return;
+
     try {
       setDeletingId(idpenetapan);
-      const auth = getStoredAuth() ?? undefined;
-      const authPayload = auth
-        ? { token: auth.token, tokenType: auth.tokenType }
-        : undefined;
 
-      await ketetapanApi.delete(idpenetapan, { auth: authPayload });
+      await ketetapanApi.delete(idpenetapan, { auth });
       setSelectedIds((prev) => {
         const next = new Set(prev);
         next.delete(idpenetapan);
@@ -479,7 +493,7 @@ export const TransaksiKetetapanPage = () => {
       console.error("[API Error] Gagal hapus ketetapan:", error);
       setDialog({
         title: "Gagal menghapus",
-        message: "Gagal menghapus data ketetapan. Coba lagi.",
+        message: getErrorMessage(error, "Gagal menghapus data ketetapan. Coba lagi."),
         variant: "error",
         onConfirm: closeDialog,
       });
@@ -489,7 +503,7 @@ export const TransaksiKetetapanPage = () => {
   };
 
   const handleDelete = (idpenetapan: number) => {
-    if (!Number.isFinite(idpenetapan)) return;
+    if (!canDelete || !Number.isFinite(idpenetapan)) return;
     setDialog({
       title: "Konfirmasi",
       message: "Hapus data ketetapan ini?",
@@ -524,8 +538,9 @@ export const TransaksiKetetapanPage = () => {
             : "bg-white border-gray-200"
         }`}
       >
-        <div className="flex gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-3 min-w-0 w-full">
           <select
+            aria-label="Kolom pencarian ketetapan"
             value={searchField}
             onChange={(event) => {
               const nextField = event.target.value as SearchField;
@@ -552,7 +567,7 @@ export const TransaksiKetetapanPage = () => {
           </select>
 
           {isRangeSearch ? (
-            <div className="flex gap-2 w-full sm:w-[28rem]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full sm:w-[28rem] max-w-full">
               <div className="relative w-full">
                 <Calendar
                   className={`absolute left-3 top-1/2 -translate-y-1/2 ${
@@ -685,6 +700,7 @@ export const TransaksiKetetapanPage = () => {
           >
             <span>Tampilkan</span>
             <select
+              aria-label="Jumlah baris per halaman"
               value={itemsPerPage}
               onChange={(event) => {
                 setItemsPerPage(Number(event.target.value));
@@ -831,7 +847,7 @@ export const TransaksiKetetapanPage = () => {
                               className="group-hover:scale-110 transition-transform"
                             />
                           </button>
-                        ) : (
+                        ) : !canPrint && !canDelete && (
                           <span className="text-xs italic text-gray-400">
                             Aksi (Tidak Diizinkan)
                           </span>
@@ -855,21 +871,23 @@ export const TransaksiKetetapanPage = () => {
                           </button>
                         )}
 
-                        <button
-                          onClick={() => handlePrintRow(item)}
-                          disabled={!Number.isFinite(id)}
-                          className={`p-2 rounded-lg transition-all duration-200 group ${
-                            isDarkMode
-                              ? "text-blue-400 hover:bg-blue-400/10"
-                              : "text-blue-600 hover:bg-blue-50"
-                          } disabled:opacity-50`}
-                          title="Cetak"
-                        >
-                          <Printer
-                            size={18}
-                            className="group-hover:scale-110 transition-transform"
-                          />
-                        </button>
+                        {canPrint && (
+                          <button
+                            onClick={() => handlePrintRow(item)}
+                            disabled={!Number.isFinite(id)}
+                            className={`p-2 rounded-lg transition-all duration-200 group ${
+                              isDarkMode
+                                ? "text-blue-400 hover:bg-blue-400/10"
+                                : "text-blue-600 hover:bg-blue-50"
+                            } disabled:opacity-50`}
+                            title="Cetak"
+                          >
+                            <Printer
+                              size={18}
+                              className="group-hover:scale-110 transition-transform"
+                            />
+                          </button>
+                        )}
                       </div>
                     </td>
 
@@ -914,7 +932,7 @@ export const TransaksiKetetapanPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Prev
+              Sebelumnya
             </button>
             {visiblePages.map((page) => (
               <button
@@ -941,7 +959,7 @@ export const TransaksiKetetapanPage = () => {
                   : "border-gray-300 text-gray-600"
               } disabled:opacity-50`}
             >
-              Next
+              Berikutnya
             </button>
           </div>
         </div>

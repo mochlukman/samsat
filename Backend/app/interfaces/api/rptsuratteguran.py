@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from app.core.database import SessionLocal
+from app.interfaces.api.appuser import get_current_appuser
+from app.interfaces.api.regional_access import report_area
 
 router = APIRouter(
     prefix="/api/v1/report/suratteguran",
@@ -24,8 +26,10 @@ def get_suratteguran_report(
     roda: int | None = Query(None, description="Filter jumlah roda (Roda 2 atau Roda 4)"),
     idkabkota: int | None = Query(None, description="Filter wilayah"),
     limit: int | None = Query(None, description="Filter Data yang ditampilkan"),
+    user=Depends(get_current_appuser),
     db: Session = Depends(get_db)
 ):
+    idkabkota = report_area(user, idkabkota, induk=True)
     try:
         query = """
         SELECT

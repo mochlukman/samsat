@@ -11,6 +11,7 @@ Defaults match the local databases used during the report reconciliation:
   PostgreSQL: localhost:5431 / V@LIDSAMSAT / postgres / 1234
 
 Run:
+  python -m pip install -r requirements-sqlserver.txt
   python scripts/migrate_sqlserver_report_data.py --apply
 
 Optional:
@@ -75,14 +76,15 @@ EXPORTS: tuple[ExportSpec, ...] = (
             "idwp", "objekbadanno", "namabadan", "idgroupusaha",
             "idklasifikasi", "idlokasi", "alamat", "kotabadan",
             "kecamatanbadan", "kelurahanbadan", "rwbadan", "rtbadan",
-            "telepon", "fax", "namapemilik", "pekerjaan", "tgldaftar",
+            "telepon", "fax", "namapemilik", "noktp", "pekerjaan", "tgldaftar",
             "tglsah", "keteblokir", "tglhapus", "groupblokir",
             "insidentil", "nopollama", "lastskp", "jnskendid", "idmerk",
             "merk", "tipe", "tahunbuat", "kodebbm", "bbm", "cylinder",
             "norangka", "nomesin", "nobpkb", "kdmilik", "kdguna",
             "kendke", "warna", "kdplat", "nostnkb", "daftarstnk",
             "tglcetakstnk", "tglstnk", "sdstnk", "tglskp", "awalskp",
-            "akhirskp", "tglmutasi", "tgljualbeli", "nodaftar", "nosah1",
+            "akhirskp", "tglmutasi", "tgljualbeli", "kodelokasi", "nodaftar",
+            "modelid", "kdrw", "kdrt", "nosah1",
             "tglsah1", "nosah2", "tglsah2", "nosah3", "tglsah3",
             "nosah4", "tglsah4", "laporjual", "nikpemilik",
             "notelppemilik", "putih", "userupd", "dateupd",
@@ -91,7 +93,7 @@ EXPORTS: tuple[ExportSpec, ...] = (
         SELECT
           WPID, ObyekBadanNo, NamaBadan, GrupUsahaID, KlasifikasiID,
           LokasiID, AlamatBadan, KotaBadan, KecamatanBadan, KelurahanBadan,
-          RWBadan, RTBadan, NoTelpBadan, NoFaxBadan, NamaPemilik, Pekerjaan,
+          w.RWBadan, w.RTBadan, NoTelpBadan, NoFaxBadan, NamaPemilik, NoKTP, Pekerjaan,
           CONVERT(varchar(23), TglPendaftaran, 121),
           CONVERT(varchar(23), TglPengesahan, 121),
           KeteranganBlokir,
@@ -107,13 +109,16 @@ EXPORTS: tuple[ExportSpec, ...] = (
           CONVERT(varchar(23), AkhirSKP, 121),
           CONVERT(varchar(23), TglMutasi, 121),
           CONVERT(varchar(23), TglJualBeli, 121),
-          NomorDaftar, NoSah1, CONVERT(varchar(23), TglSah1, 121),
+          KodeLokasi, NomorDaftar, ModelID, rw.RW, rt.RT,
+          NoSah1, CONVERT(varchar(23), TglSah1, 121),
           NoSah2, CONVERT(varchar(23), TglSah2, 121),
           NoSah3, CONVERT(varchar(23), TglSah3, 121),
           NoSah4, CONVERT(varchar(23), TglSah4, 121),
           CONVERT(varchar(23), LaporJual, 121), NIKPemilik, NoTelpPemilik,
-          Putih, UserUpd, CONVERT(varchar(23), DateUpd, 121)
-        FROM dbo.MsWPData
+          Putih, w.UserUpd, CONVERT(varchar(23), w.DateUpd, 121)
+        FROM dbo.MsWPData w
+        LEFT JOIN dbo.MsRW rw ON rw.RWID = w.RWBadan
+        LEFT JOIN dbo.MsRT rt ON rt.RTID = w.RTBadan
         """,
     ),
     ExportSpec(
@@ -187,19 +192,21 @@ EXPORTS: tuple[ExportSpec, ...] = (
         "legacy_migration.stg_nomorkohir",
         (
             "idkohir", "masaawal", "masaakhir", "tglpenetapan", "penagih",
-            "idwp", "tglkurangbayar", "kohirinfo", "skrupt", "validjr",
+            "idwp", "owner_kdupt", "tglkurangbayar", "kohirinfo", "skrupt", "validjr",
             "validpol", "userupd", "dateupd", "ntpd", "tglntpd", "idbank",
         ),
         """
         SELECT
-          KohirID, CONVERT(varchar(23), MasaAwal, 121),
-          CONVERT(varchar(23), MasaAkhir, 121),
-          CONVERT(varchar(23), TglPenetapan, 121),
-          Penagih, WPID, CONVERT(varchar(23), TglKurangBayar, 121),
-          KohirKet, SKRUPT, ValidJR, ValidPol, UserUpd,
-          CONVERT(varchar(23), DateUpd, 121), NTPD,
-          CONVERT(varchar(23), TglNTPD, 121), KodeBank
-        FROM dbo.NomorKohir
+          n.KohirID, CONVERT(varchar(23), n.MasaAwal, 121),
+          CONVERT(varchar(23), n.MasaAkhir, 121),
+          CONVERT(varchar(23), n.TglPenetapan, 121),
+          n.Penagih, n.WPID, u.KodeUPT,
+          CONVERT(varchar(23), n.TglKurangBayar, 121),
+          n.KohirKet, n.SKRUPT, n.ValidJR, n.ValidPol, n.UserUpd,
+          CONVERT(varchar(23), n.DateUpd, 121), n.NTPD,
+          CONVERT(varchar(23), n.TglNTPD, 121), n.KodeBank
+        FROM dbo.NomorKohir n
+        LEFT JOIN dbo.MsUPT u ON CONVERT(varchar(20), u.UPTID) = n.Owner
         """,
     ),
     ExportSpec(
@@ -343,6 +350,41 @@ TRANSFORM_SQL = r"""
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 
+-- SQL Server MsWPData.KodeLokasi is varchar(30). Rebuild dependent views
+-- transactionally so legacy values are preserved without truncation.
+DO $widen_kodelokasi$
+DECLARE
+  d_ms text;
+  d_ob text;
+  d_cek text;
+  d_omzet text;
+BEGIN
+  IF (
+    SELECT character_maximum_length < 30
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'masterwp'
+      AND column_name = 'kodelokasi'
+  ) THEN
+    SELECT pg_get_viewdef('public.vw_msobyekbadan'::regclass, true) INTO d_ms;
+    SELECT pg_get_viewdef('public.vw_obyekbadan'::regclass, true) INTO d_ob;
+    SELECT pg_get_viewdef('public.vw_cekprogresif'::regclass, true) INTO d_cek;
+    SELECT pg_get_viewdef('public.vw_penetapanomzet'::regclass, true) INTO d_omzet;
+
+    DROP VIEW public.vw_cekprogresif;
+    DROP VIEW public.vw_penetapanomzet;
+    DROP VIEW public.vw_obyekbadan;
+    DROP VIEW public.vw_msobyekbadan;
+    ALTER TABLE public.masterwp ALTER COLUMN kodelokasi TYPE varchar(30);
+
+    EXECUTE 'CREATE VIEW public.vw_msobyekbadan AS ' || d_ms;
+    EXECUTE 'CREATE VIEW public.vw_obyekbadan AS ' || d_ob;
+    EXECUTE 'CREATE VIEW public.vw_cekprogresif AS ' || d_cek;
+    EXECUTE 'CREATE VIEW public.vw_penetapanomzet AS ' || d_omzet;
+  END IF;
+END
+$widen_kodelokasi$;
+
 CREATE TABLE IF NOT EXISTS legacy_migration.migration_report (
   step text PRIMARY KEY,
   value bigint,
@@ -352,7 +394,7 @@ CREATE TABLE IF NOT EXISTS legacy_migration.migration_report (
 
 DROP TABLE IF EXISTS legacy_migration.bendahara_map;
 CREATE TABLE legacy_migration.bendahara_map AS
-SELECT
+SELECT DISTINCT ON (s.bendaharaid)
   s.bendaharaid AS sql_bendaharaid,
   b.idbend AS pg_idbend,
   s.nama,
@@ -361,7 +403,23 @@ FROM legacy_migration.stg_bendahara s
 JOIN masterpegawai p
   ON regexp_replace(coalesce(p.nip, ''), '\s+', '', 'g')
    = regexp_replace(coalesce(s.nip, ''), '\s+', '', 'g')
-JOIN masterbendahara b ON b.idpegawai = p.idpegawai;
+JOIN masterbendahara b ON b.idpegawai = p.idpegawai
+ORDER BY s.bendaharaid, b.idbend;
+CREATE UNIQUE INDEX ON legacy_migration.bendahara_map (sql_bendaharaid);
+
+DO $preflight$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM legacy_migration.stg_setoran) THEN
+    RAISE EXCEPTION 'stg_setoran is empty; refusing to truncate target tables';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM legacy_migration.stg_nomorkohir) THEN
+    RAISE EXCEPTION 'stg_nomorkohir is empty; refusing to truncate target tables';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM legacy_migration.stg_penetapan) THEN
+    RAISE EXCEPTION 'stg_penetapan is empty; refusing to truncate target tables';
+  END IF;
+END
+$preflight$;
 
 TRUNCATE TABLE
   transpendataandet,
@@ -374,14 +432,25 @@ TRUNCATE TABLE
   masterwp
 RESTART IDENTITY CASCADE;
 
+WITH rw_map AS (
+  SELECT idkelurahan, btrim(kdrw) AS kdrw, min(idrw) AS idrw
+  FROM masterrw
+  GROUP BY idkelurahan, btrim(kdrw)
+), rt_map AS (
+  SELECT idrw, btrim(kdrt) AS kdrt, min(idrt) AS idrt
+  FROM masterrt
+  GROUP BY idrw, btrim(kdrt)
+)
 INSERT INTO masterwp (
   idwp, objekbadanno, namabadan, idgroupusaha, idklasifikasi, idlokasi,
-  alamat, idkabkokta, idkecamatan, telepon, fax, namapemilik, pekerjaan,
+  alamat, idkabkokta, idkecamatan, idkelurahan, idrw, idrt, telepon, fax,
+  namapemilik, idktp, pekerjaan,
   tgldaftar, tglsah, keteblokir, tglhapus, groupblokir, insidentil,
-  nopollama, lastskp, jnskendid, idmerk, merk, tipe, tahunbuat, kodebbm,
+  nopollama, lastskp, jnskendid, idmerk, merk, tipe, tahunbuat, kodebbm, bbm,
   cylinder, norangka, nomesin, nobpkb, kdmilik, kdguna, kendke, warna,
   kdplat, nostnkb, daftarstnk, tglcetakstnk, tglstnk, sdstnk, tglskp,
-  awalskp, akhirskp, tglmutasi, tgljualbeli, nodaftar, nosah1, tglsah1,
+  awalskp, akhirskp, tglmutasi, tgljualbeli, kodelokasi, nodaftar, modelid,
+  nosah1, tglsah1,
   nosah2, tglsah2, nosah3, tglsah3, nosah4, tglsah4, laporjual,
   nikpemilik, notelppemilik, putih, status, statint, created_at,
   created_by, updated_at, updated_by
@@ -391,29 +460,34 @@ SELECT
   coalesce(nullif(s.objekbadanno,''), s.idwp),
   coalesce(nullif(s.namabadan,''), '-'),
   nullif(s.idgroupusaha,''),
-  left(nullif(s.kecamatanbadan,''), 2),
+  coalesce(s.idklasifikasi, ''),
   nullif(s.idlokasi,''),
   nullif(s.alamat,''),
   k.idkabkota,
   k.idkecamatan,
+  l.idkelurahan,
+  rw.idrw,
+  rt.idrt,
   nullif(s.telepon,''),
   nullif(s.fax,''),
   nullif(s.namapemilik,''),
+  ktp.idktp,
   nullif(s.pekerjaan,''),
   nullif(s.tgldaftar,'')::date,
   nullif(s.tglsah,'')::date,
   nullif(s.keteblokir,''),
   nullif(s.tglhapus,'')::date,
   nullif(s.groupblokir,''),
-  CASE WHEN s.insidentil IN ('0','1') THEN s.insidentil ELSE NULL END,
+  nullif(btrim(s.insidentil),''),
   nullif(s.nopollama,''),
   nullif(s.lastskp,''),
   CASE WHEN jk.jnskendid IS NOT NULL THEN s.jnskendid ELSE NULL END,
-  CASE WHEN mm.idmerk IS NOT NULL THEN s.idmerk::integer ELSE NULL END,
-  nullif(s.merk,''),
+  mm.idmerk,
+  mm.nmmerk,
   nullif(s.tipe,''),
   nullif(s.tahunbuat,'')::integer,
-  nullif(s.kodebbm,''),
+  mb.kodebbm,
+  mb.namabbm,
   nullif(s.cylinder,'')::integer,
   nullif(s.norangka,''),
   nullif(s.nomesin,''),
@@ -433,7 +507,9 @@ SELECT
   nullif(s.akhirskp,'')::date,
   nullif(s.tglmutasi,'')::date,
   nullif(s.tgljualbeli,'')::date,
+  nullif(s.kodelokasi,''),
   nullif(s.nodaftar,''),
+  mdl.modelid,
   nullif(s.nosah1,''),
   nullif(s.tglsah1,'')::date,
   nullif(s.nosah2,''),
@@ -455,12 +531,65 @@ SELECT
 FROM legacy_migration.stg_mswpdata s
 LEFT JOIN masterkecamatan k
   ON k.kdkecamatan = left(s.kecamatanbadan, 2) || '.' || right(s.kecamatanbadan, 2) || '.'
-LEFT JOIN jnskendaraan jk ON jk.jnskendid = s.jnskendid
-LEFT JOIN mastermerk mm ON mm.idmerk::text = s.idmerk
-LEFT JOIN jnsmilik jm ON jm.kdmilik = s.kdmilik
-LEFT JOIN jnsguna jg ON jg.kdguna = s.kdguna
-LEFT JOIN jnsplat jp ON jp.kdplat = s.kdplat
+LEFT JOIN masterkelurahan l
+  ON l.idkecamatan = k.idkecamatan
+ AND l.kdkelurahan = k.kdkecamatan || btrim(s.kelurahanbadan) || '.'
+LEFT JOIN rw_map rw
+  ON rw.idkelurahan = l.idkelurahan AND rw.kdrw = btrim(s.kdrw)
+LEFT JOIN rt_map rt
+  ON rt.idrw = rw.idrw AND rt.kdrt = btrim(s.kdrt)
+LEFT JOIN LATERAL (
+  SELECT m.idktp
+  FROM masterktp m
+  WHERE btrim(m.nik) = btrim(s.noktp)
+  ORDER BY m.idktp
+  LIMIT 1
+) ktp ON true
+LEFT JOIN jnskendaraan jk ON btrim(jk.jnskendid) = btrim(s.jnskendid)
+LEFT JOIN mastermerk mm ON btrim(mm.kdmerk) = btrim(s.idmerk)
+LEFT JOIN masterbbm mb ON btrim(mb.kodebbm) = btrim(s.kodebbm)
+LEFT JOIN jnsmodel mdl ON btrim(mdl.modelid) = btrim(s.modelid)
+LEFT JOIN jnsmilik jm ON btrim(jm.kdmilik) = btrim(s.kdmilik)
+LEFT JOIN jnsguna jg ON btrim(jg.kdguna) = btrim(s.kdguna)
+LEFT JOIN jnsplat jp ON btrim(jp.kdplat) = btrim(s.kdplat)
 WHERE nullif(s.idwp,'') IS NOT NULL;
+
+DO $validate_masterwp$
+DECLARE
+  source_rows bigint;
+  target_rows bigint;
+  mismatch_rows bigint;
+BEGIN
+  SELECT count(*) INTO source_rows
+  FROM legacy_migration.stg_mswpdata
+  WHERE nullif(idwp, '') IS NOT NULL;
+
+  SELECT count(*) INTO target_rows FROM public.masterwp;
+  IF target_rows <> source_rows THEN
+    RAISE EXCEPTION 'masterwp row validation failed: source %, target %',
+      source_rows, target_rows;
+  END IF;
+
+  SELECT count(*) INTO mismatch_rows
+  FROM legacy_migration.stg_mswpdata s
+  JOIN public.masterwp w ON w.idwp = s.idwp::bigint
+  LEFT JOIN public.mastermerk mm ON btrim(mm.kdmerk) = btrim(s.idmerk)
+  LEFT JOIN public.masterbbm mb ON btrim(mb.kodebbm) = btrim(s.kodebbm)
+  LEFT JOIN public.jnsmodel mdl ON btrim(mdl.modelid) = btrim(s.modelid)
+  WHERE w.insidentil IS DISTINCT FROM nullif(btrim(s.insidentil), '')
+     OR w.idmerk IS DISTINCT FROM mm.idmerk
+     OR w.merk IS DISTINCT FROM mm.nmmerk
+     OR w.kodebbm IS DISTINCT FROM mb.kodebbm
+     OR w.bbm IS DISTINCT FROM mb.namabbm
+     OR w.modelid IS DISTINCT FROM mdl.modelid
+     OR w.kodelokasi IS DISTINCT FROM nullif(btrim(s.kodelokasi), '');
+
+  IF mismatch_rows <> 0 THEN
+    RAISE EXCEPTION 'masterwp field validation failed: % rows differ from MsWPData mapping',
+      mismatch_rows;
+  END IF;
+END
+$validate_masterwp$;
 
 INSERT INTO masterwp (
   idwp, objekbadanno, namabadan, idklasifikasi, alamat, idkabkokta,
@@ -483,6 +612,27 @@ FROM legacy_migration.stg_msobyekbadan s
 LEFT JOIN masterwp mw ON mw.idwp = s.idwp::bigint
 LEFT JOIN masterkecamatan k
   ON k.kdkecamatan = left(s.kecamatanbadan, 2) || '.' || right(s.kecamatanbadan, 2) || '.'
+WHERE mw.idwp IS NULL
+  AND nullif(s.idwp,'') IS NOT NULL
+ORDER BY s.idwp::bigint, nullif(s.dateupd,'')::timestamp DESC NULLS LAST;
+
+-- Historical kohir can outlive both current SQL Server WP master tables.  Keep
+-- those foreign-key anchors so their payments are not silently discarded.
+INSERT INTO masterwp (
+  idwp, objekbadanno, namabadan, kdplat, status, statint,
+  created_at, updated_at
+) OVERRIDING SYSTEM VALUE
+SELECT DISTINCT ON (s.idwp::bigint)
+  s.idwp::bigint,
+  s.idwp,
+  '-',
+  'H',
+  '1',
+  '1',
+  coalesce(nullif(s.dateupd,'')::timestamp, now()),
+  coalesce(nullif(s.dateupd,'')::timestamp, now())
+FROM legacy_migration.stg_nomorkohir s
+LEFT JOIN masterwp mw ON mw.idwp = s.idwp::bigint
 WHERE mw.idwp IS NULL
   AND nullif(s.idwp,'') IS NOT NULL
 ORDER BY s.idwp::bigint, nullif(s.dateupd,'')::timestamp DESC NULLS LAST;
@@ -528,7 +678,7 @@ SELECT
   left(nullif(s.kecamatanbadan,''), 2),
   nullif(s.idlokasi,''),
   nullif(s.alamat,''),
-  nullif(left(s.kecamatanbadan, 2),'')::bigint,
+  mk.idkecamatan,
   nullif(s.telepon,''),
   nullif(s.fax,''),
   nullif(s.namapemilik,''),
@@ -590,6 +740,8 @@ SELECT
   nullif(s.userupdhist,'')
 FROM legacy_migration.stg_mshistory s
 JOIN masterwp mw ON mw.idwp = s.idwp::bigint
+LEFT JOIN masterkecamatan mk
+  ON mk.kdkecamatan = left(s.kecamatanbadan, 2) || '.' || right(s.kecamatanbadan, 2) || '.'
 LEFT JOIN jnskendaraan jk ON jk.jnskendid = s.jnskendid
 LEFT JOIN mastermerk mm ON mm.idmerk::text = s.idmerk
 LEFT JOIN jnsmilik jm ON jm.kdmilik = s.kdmilik
@@ -600,7 +752,7 @@ WHERE nullif(s.idhistory,'') IS NOT NULL
 
 INSERT INTO transdatakohir (
   idkohir, masaawal, masaakhir, tglpenetapan, penagih, idwp,
-  tglkurangbayar, kohirinfo, skrupt, validjr, validpol, ntpd, tglntpd,
+  idupt, tglkurangbayar, kohirinfo, skrupt, validjr, validpol, ntpd, tglntpd,
   idbank, created_at, created_by, updated_at, updated_by
 )
 SELECT
@@ -610,6 +762,7 @@ SELECT
   nullif(s.tglpenetapan,'')::date,
   coalesce(nullif(s.penagih,''), ''),
   s.idwp::bigint,
+  u.idupt,
   nullif(s.tglkurangbayar,'')::date,
   nullif(s.kohirinfo,''),
   nullif(s.skrupt,''),
@@ -624,6 +777,8 @@ SELECT
   nullif(s.userupd,'')
 FROM legacy_migration.stg_nomorkohir s
 JOIN masterwp mw ON mw.idwp = s.idwp::bigint
+LEFT JOIN masterupt u
+  ON rtrim(btrim(u.kdupt), '.') = rtrim(btrim(s.owner_kdupt), '.')
 WHERE nullif(s.idkohir,'') IS NOT NULL
   AND nullif(s.idwp,'') IS NOT NULL;
 
@@ -775,6 +930,77 @@ JOIN transdatakohir k ON k.idkohir = s.idkohir::bigint
 WHERE nullif(s.tglbayar,'') IS NOT NULL
   AND nullif(s.idkohir,'') IS NOT NULL;
 
+-- Do not commit a partial migration.  These checks intentionally run in the
+-- same transaction as TRUNCATE, so any mismatch restores the previous data.
+DO $validation$
+DECLARE
+  staged_payments bigint;
+  loaded_payments bigint;
+  unmapped_payment_bendahara bigint;
+  missing_payment_kohir bigint;
+  staged_penetapan bigint;
+  loaded_penetapan bigint;
+  missing_owner_upt bigint;
+BEGIN
+  SELECT count(*) INTO staged_payments
+  FROM legacy_migration.stg_setoran
+  WHERE nullif(tglbayar,'') IS NOT NULL
+    AND nullif(idkohir,'') IS NOT NULL;
+
+  SELECT count(*) INTO loaded_payments FROM transpembayaran;
+
+  SELECT count(*) INTO unmapped_payment_bendahara
+  FROM legacy_migration.stg_setoran s
+  LEFT JOIN legacy_migration.bendahara_map bm
+    ON bm.sql_bendaharaid = s.bendaharaid
+  WHERE nullif(s.tglbayar,'') IS NOT NULL
+    AND nullif(s.idkohir,'') IS NOT NULL
+    AND bm.sql_bendaharaid IS NULL;
+
+  SELECT count(*) INTO missing_payment_kohir
+  FROM legacy_migration.stg_setoran s
+  LEFT JOIN transdatakohir k ON k.idkohir = s.idkohir::bigint
+  WHERE nullif(s.tglbayar,'') IS NOT NULL
+    AND nullif(s.idkohir,'') IS NOT NULL
+    AND k.idkohir IS NULL;
+
+  IF unmapped_payment_bendahara > 0 THEN
+    RAISE EXCEPTION '% staged payments have no bendahara mapping',
+      unmapped_payment_bendahara;
+  END IF;
+  IF missing_payment_kohir > 0 THEN
+    RAISE EXCEPTION '% staged payments have no transdatakohir row',
+      missing_payment_kohir;
+  END IF;
+  IF loaded_payments <> staged_payments THEN
+    RAISE EXCEPTION 'payment count mismatch: staged %, loaded %',
+      staged_payments, loaded_payments;
+  END IF;
+
+  SELECT count(*) INTO missing_owner_upt
+  FROM legacy_migration.stg_nomorkohir s
+  LEFT JOIN masterupt u
+    ON rtrim(btrim(u.kdupt), '.') = rtrim(btrim(s.owner_kdupt), '.')
+  WHERE nullif(s.owner_kdupt, '') IS NOT NULL
+    AND u.idupt IS NULL;
+  IF missing_owner_upt > 0 THEN
+    RAISE EXCEPTION '% kohir owner UPT codes have no PostgreSQL mapping',
+      missing_owner_upt;
+  END IF;
+
+  SELECT count(*) INTO staged_penetapan
+  FROM legacy_migration.stg_penetapan
+  WHERE nullif(nokohir,'') IS NOT NULL
+    AND nullif(idkohir,'') IS NOT NULL
+    AND nullif(idwpdata,'') IS NOT NULL;
+  SELECT count(*) INTO loaded_penetapan FROM transpenetapan;
+  IF loaded_penetapan <> staged_penetapan THEN
+    RAISE EXCEPTION 'penetapan count mismatch: staged %, loaded %',
+      staged_penetapan, loaded_penetapan;
+  END IF;
+END
+$validation$;
+
 SELECT setval(pg_get_serial_sequence('public.masterwp','idwp'), COALESCE((SELECT max(idwp) FROM masterwp), 0) + 1, false);
 SELECT setval(pg_get_serial_sequence('public.masterhistory','idhistory'), COALESCE((SELECT max(idhistory) FROM masterhistory), 0) + 1, false);
 SELECT setval(pg_get_serial_sequence('public.transpendataan','idpendataan'), COALESCE((SELECT max(idpendataan) FROM transpendataan), 0) + 1, false);
@@ -791,6 +1017,16 @@ VALUES
   ('transpenetapan', (SELECT count(*) FROM transpenetapan), NULL),
   ('transpendataandet', (SELECT count(*) FROM transpendataandet), NULL),
   ('transpembayaran', (SELECT count(*) FROM transpembayaran), NULL),
+  ('staged_transpembayaran', (
+      SELECT count(*) FROM legacy_migration.stg_setoran
+      WHERE nullif(tglbayar,'') IS NOT NULL AND nullif(idkohir,'') IS NOT NULL
+    ), 'eligible SQL Server SetoranHist rows'),
+  ('staged_transpenetapan', (
+      SELECT count(*) FROM legacy_migration.stg_penetapan
+      WHERE nullif(nokohir,'') IS NOT NULL
+        AND nullif(idkohir,'') IS NOT NULL
+        AND nullif(idwpdata,'') IS NOT NULL
+    ), 'eligible SQL Server PenetapanByOmzet rows'),
   ('unmapped_bendahara', (
       SELECT count(*) FROM legacy_migration.stg_bendahara b
       LEFT JOIN legacy_migration.bendahara_map m ON m.sql_bendaharaid = b.bendaharaid
@@ -807,6 +1043,14 @@ ANALYZE transpendataan;
 ANALYZE transpenetapan;
 ANALYZE transpendataandet;
 ANALYZE transpembayaran;
+
+-- vw_penetapanomzet performs two correlated lookups into transstshistory for
+-- every assessment row.  Without this index, materializing ~2.5M rows scans
+-- the 550k-row history table repeatedly and can take hours.
+CREATE INDEX IF NOT EXISTS idx_transstshistory_nokohir_idkohir
+  ON public.transstshistory (nokohir, idkohir)
+  INCLUDE (sts, stsdenda);
+ANALYZE public.transstshistory;
 
 DROP TABLE IF EXISTS public.report_penetapanomzet_cache;
 CREATE TABLE public.report_penetapanomzet_cache AS

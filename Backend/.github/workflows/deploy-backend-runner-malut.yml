@@ -1,0 +1,74 @@
+name: Deploy Via Runner (Maluku Utara)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  # ===== Deploy target settings (EDITABLE) =====
+  TARGET_DIR: 'E:\apprun\new_samsat\backend' # Target directory on Windows Server
+  APP_POOL_NAME: 'new_samsat_be'
+  BACKEND_PYTHON: ${{ vars.BACKEND_PYTHON_MALUT || vars.BACKEND_PYTHON }}
+  FRONTEND_URL: ${{ vars.FRONTEND_URL_MALUT || vars.FRONTEND_URL || 'http://esamsatdemo.usadi.co.id' }}
+  PING_URL: ${{ vars.API_HEALTH_URL_MALUT || format('{0}/health', vars.API_BASE_URL_MALUT || vars.API_BASE_URL || 'http://esamsatdemo-api.usadi.co.id') }}
+
+jobs:
+  deploy:
+    name: Deploy Python Backend via Self-Hosted Runner (Maluku Utara)
+    # Target your specific backend runner or use general self-hosted runner
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check backend runtime before file sync
+        shell: powershell
+        timeout-minutes: 4
+        run: .\.github\scripts\Test-BackendRuntime.ps1
+
+      - name: Deploy Backend Files
+        shell: powershell
+        run: |
+          $TargetDir = "${{ env.TARGET_DIR }}"
+
+          # Ship only the public origin. The server's .env remains untouched.
+          Set-Content -LiteralPath app/deployment-origin.txt -Value $env:FRONTEND_URL -Encoding UTF8
+
+          # 1. Ensure target directory exists
+          if (!(Test-Path $TargetDir)) {
+              New-Item -ItemType Directory -Path $TargetDir -Force
+          }
+
+          # 2. Sync files while excluding server-side files (.env, web.config) and directories (.venv)
+          Robocopy.exe . $TargetDir /MIR `
+            /XD .git .github .venv venv .macos-venv .pytest_cache logs __pycache__ node_modules tests output `
+            /XF .env newsamsat tesapi .DS_Store *.pyc *.log web.config .ftp-deploy-sync-state.json `
+            /NP /NJH /NJS
+
+          # 3. Handle Robocopy exit status (codes 0-7 = success, 8+ = error)
+          if ($LASTEXITCODE -ge 8) {
+              throw "Robocopy failed with exit code $LASTEXITCODE"
+          } else {
+              Write-Host "Robocopy finished successfully with exit code $LASTEXITCODE"
+              $global:LASTEXITCODE = 0
+          }
+
+      - name: Start or recycle the backend IIS pool
+        shell: powershell
+        run: |
+          Import-Module WebAdministration
+          $pool = $env:APP_POOL_NAME
+          $state = (Get-WebAppPoolState -Name $pool).Value
+          Write-Host "IIS pool $pool state before deployment restart: $state"
+          if ($state -eq 'Stopped') {
+              Start-WebAppPool -Name $pool
+          } else {
+              Restart-WebAppPool -Name $pool
+          }
+
+      - name: Validate deployment URL
+        shell: powershell
+        run: .\.github\scripts\Test-Deployment.ps1

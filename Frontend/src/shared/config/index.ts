@@ -1,4 +1,5 @@
 import appConfig from './appconfig.json'
+export * from './env'
 
 export type AppConfig = {
   useDummy: boolean

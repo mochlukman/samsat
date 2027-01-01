@@ -1,6 +1,7 @@
+from app.schemas.password import NewPassword
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from app.core.normalization import normalize_kdgroup, normalize_kdgroup_optional
 
 
@@ -9,7 +10,7 @@ class AppUserCreate(BaseModel):
     kdtahap: str
     kdgroup: str
     idupt: Optional[int] = None
-    pwd: Optional[str] = None
+    pwd: NewPassword
     idpeg: Optional[int] = None
     nik: Optional[str] = None
     nama: Optional[str] = None
@@ -28,7 +29,7 @@ class AppUserCreate(BaseModel):
 class AppUserUpdate(BaseModel):
     idupt: Optional[int] = None
     kdtahap: Optional[str] = None
-    pwd: Optional[str] = None
+    pwd: NewPassword | None = None
     idpeg: Optional[int] = None
     kdgroup: Optional[str] = None
     nik: Optional[str] = None
@@ -67,8 +68,8 @@ class AppUserResponse(BaseModel):
 
 
 class AppUserLoginRequest(BaseModel):
-    userid: str
-    pwd: str
+    userid: str = Field(min_length=1, max_length=100)
+    pwd: str = Field(min_length=1, max_length=256)
 
 
 class AppUserValidateRequest(BaseModel):
@@ -99,6 +100,7 @@ class AppUserMeResponse(BaseModel):
     created_by: Optional[str]
     updated_at: datetime
     updated_by: Optional[str]
+    idkabkota: Optional[int]
 
     class Config:
         from_attributes = True

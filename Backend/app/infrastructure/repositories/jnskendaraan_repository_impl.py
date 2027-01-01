@@ -1,6 +1,8 @@
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.infrastructure.repositories.master_checks import merged
+from app.core.exceptions import UnprocessableEntityError
 from app.domain.entities.jnskendaraan import JnsKendaraan
 from app.domain.repositories.jnskendaraan_repository import JnsKendaraanRepository
 from app.infrastructure.orm.models import JnsKendaraan as JnsKendaraanModel
@@ -61,6 +63,10 @@ class JnsKendaraanRepositoryImpl(JnsKendaraanRepository):
         db_kendaraan = self.get_by_id(jnskendid)
         if not db_kendaraan:
             return None
+
+        record = merged(db_kendaraan, jns_kendaraan)
+        if jnskendid[:1] != record.katid:
+            raise UnprocessableEntityError({"katid": "Awalan kode tidak sesuai kategori kendaraan."})
 
         for key, value in jns_kendaraan.__dict__.items():
             if key == "jnskendid":

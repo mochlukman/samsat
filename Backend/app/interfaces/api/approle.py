@@ -54,9 +54,7 @@ def get_approles(
 
 @router.get("/{roleid}", response_model=AppRoleResponse)
 def get_approle(roleid: str, uc: AppRoleUseCase = Depends(get_usecase)):
-    print(roleid)
     decoded_roleid = unquote(roleid)
-    print(decoded_roleid)
     app_role = uc.get_by_id(decoded_roleid)
     if not app_role:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="AppRole not found")

@@ -21,49 +21,43 @@ export const SidebarModuleSection = ({
 
   if (isLeaf) {
     return (
-      <div className="mb-4">
+      <div>
         <NavLink
           to={module.route}
           end
+          aria-label={isOpen ? undefined : module.label}
           className={({ isActive }) =>
-            `w-full flex items-center justify-between p-3 rounded-lg transition-all ${
-              !isOpen ? 'justify-center' : ''
-            } ${isActive ? 'bg-blue-700' : 'hover:bg-slate-800'}`
+            `sidebar-item flex w-full items-center rounded-lg border border-transparent p-3 transition-colors duration-200 ${
+              isOpen ? '' : 'justify-center'
+            } ${isActive ? 'is-active' : 'font-medium'}`
           }
         >
-          {({ isActive }) => (
-            <div className="flex items-center gap-3">
-              <span className={isActive ? 'text-white' : 'text-slate-400'}>
-                {module.icon}
-              </span>
-              {isOpen ? (
-                <span
-                  className={`text-xs font-bold uppercase tracking-wider ${
-                    isActive ? 'text-white' : 'text-slate-500'
-                  }`}
-                >
-                  {module.label}
-                </span>
-              ) : null}
-            </div>
-          )}
+          <div className="flex items-center gap-3">
+            <span>{module.icon}</span>
+            {isOpen ? (
+              <span className="text-xs uppercase tracking-wider">{module.label}</span>
+            ) : null}
+          </div>
         </NavLink>
       </div>
     )
   }
 
   return (
-    <div className="mb-4">
+    <div>
       <button
+        type="button"
         onClick={onToggle}
-        className={`w-full flex items-center justify-between p-3 rounded-lg hover:bg-slate-800 transition-all ${
-          !isOpen ? 'justify-center' : ''
+        aria-label={module.label}
+        aria-expanded={isOpen && isExpanded}
+        className={`sidebar-item flex w-full items-center rounded-lg border border-transparent p-3 transition-colors duration-200 ${
+          isOpen ? 'justify-between' : 'justify-center'
         }`}
       >
         <div className="flex items-center gap-3">
-          <span className="text-slate-400">{module.icon}</span>
+          <span>{module.icon}</span>
           {isOpen ? (
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-semibold uppercase tracking-wider">
               {module.label}
             </span>
           ) : null}
@@ -71,23 +65,17 @@ export const SidebarModuleSection = ({
         {isOpen ? (
           <ChevronDown
             size={14}
-            className={`text-slate-500 transition-transform ${
+            className={`transition-transform ${
               isExpanded ? '' : '-rotate-90'
             }`}
           />
         ) : null}
       </button>
       {isOpen && isExpanded ? (
-        <div className="mt-1 space-y-1 pl-4">
-          {module.children
-            ?.filter((item) => !item.hidden)
-            .map((item) => (
-              <SidebarMenuItem
-                key={item.id ?? item.route}
-                item={item}
-                depth={0}
-              />
-            ))}
+        <div className="sidebar-divider ml-3 mt-1 space-y-1 border-l pl-2 transition-colors duration-200">
+          {visibleChildren.map((item) => (
+            <SidebarMenuItem key={item.id ?? item.route} item={item} />
+          ))}
         </div>
       ) : null}
     </div>

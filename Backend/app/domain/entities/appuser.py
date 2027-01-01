@@ -1,9 +1,16 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional, Protocol
 
 
+def is_account_active(status: str | None, stage: str | None, expiry: date | None) -> bool:
+    if isinstance(expiry, datetime):
+        expiry = expiry.date()
+    return (status or stage or "1") == "1" and (expiry is None or expiry >= date.today())
+
+
 class AppUserRead(Protocol):
+    idkabkota: Optional[int]
     userid: str
     kdtahap: str
     kdgroup: str
@@ -13,7 +20,7 @@ class AppUserRead(Protocol):
     nik: Optional[str]
     nama: Optional[str]
     email: Optional[str]
-    masaaktif: Optional[datetime]
+    masaaktif: Optional[date]
     status: Optional[str]
     created_at: datetime
     created_by: Optional[str]

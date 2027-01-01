@@ -1,3 +1,4 @@
+import { vehicleAllowed } from "../../../shared/auth/vehicle";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Ban, Edit, Plus, Search, X } from "lucide-react";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
@@ -13,27 +14,18 @@ import { jnsKendaraanApi } from "../../../Api/jnskendaraan";
 export const KendaraanMutasiMasukPage = () => {
   const { isDarkMode } = useOutletContext<MainLayoutOutletContext>();
   const navigate = useNavigate();
+  const canProcess = vehicleAllowed("incoming");
   const location = useLocation();
   const [filterInput, setFilterInput] = useState("");
-  const [objekBadanNo, setObjekBadanNo] = useState("");
   const [isManualEntry, setIsManualEntry] = useState(false);
 
-  const [searchItems, setSearchItems] = useState<MasterWp[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
-  const [searchErrorMessage, setSearchErrorMessage] = useState<string | null>(
-    null,
-  );
   const [flashMessage, setFlashMessage] = useState<string | null>(null);
-  const [hasSearched, setHasSearched] = useState(false);
-
   const [items, setItems] = useState<MasterWp[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(20);
-  const [totalCount, setTotalCount] = useState<number | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
-  const [cancelNopol, setCancelNopol] = useState("");
+  const [cancelItem, setCancelItem] = useState<MasterWp | null>(null);
+  const cancelNopol = cancelItem?.objekbadanno ?? "";
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancelLoading, setCancelLoading] = useState(false);
   const [jnsKendaraanById, setJnsKendaraanById] = useState<
@@ -60,78 +52,52 @@ export const KendaraanMutasiMasukPage = () => {
     return "Terjadi kesalahan saat mengambil data.";
   };
 
-  const runFetchList = useCallback(
-    async (override?: { page?: number; objekbadanno?: string }) => {
-      const page = override?.page ?? currentPage;
-      const filter = (override?.objekbadanno ?? objekBadanNo).trim();
-
-      setIsLoading(true);
-      setErrorMessage(null);
-      try {
-        const result = await masterWpApi.list({
-          objekbadanno: filter ? filter : undefined,
-          is_match: false,
-          is_local: false,
-          is_mutasi_keluar: false,
-          is_mutasi_masuk: true,
-          page,
-          limit: itemsPerPage,
-        });
-        setItems(result.items ?? []);
-        setTotalCount(typeof result.count === "number" ? result.count : null);
-      } catch (error) {
-        setItems([]);
-        setTotalCount(null);
-        setErrorMessage(normalizeError(error));
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [currentPage, itemsPerPage, objekBadanNo],
-  );
-
-  const runSearch = useCallback(async () => {
-    const query = filterInput.trim().toUpperCase();
-    setHasSearched(query !== "");
-    setObjekBadanNo(query);
-    if (!query) {
-      setSearchItems([]);
-      setSearchErrorMessage(null);
-      return;
-    }
-
-    setSearchLoading(true);
-    setSearchErrorMessage(null);
-    setSearchItems([]);
+  const runFetchList = useCallback(async (query = "") => {
+    setIsLoading(true);
+    setErrorMessage(null);
     try {
-      const result = await masterWpApi.mutasiMasuk({
-        objekbadanno: query,
-        page: 1,
-        limit: 20,
-      });
-      const next = result.items ?? [];
-      if (next.length === 0) {
-        setSearchErrorMessage("Data kendaraan tidak ditemukan.");
-        return;
-      }
-      setSearchItems(next);
+      const result = query
+        ? await masterWpApi.mutasiMasuk({ objekbadanno: query })
+        : await masterWpApi.list({ is_local: true, is_mutasi_masuk: true, page: 1, limit: 10 });
+      setItems(result.items ?? []);
     } catch (error) {
-      setSearchErrorMessage(normalizeError(error));
+      setItems([]);
+      setErrorMessage(normalizeError(error));
     } finally {
-      setSearchLoading(false);
+      setIsLoading(false);
     }
-  }, [filterInput]);
+  }, []);
+
+  const submitSearch = () => {
+    if (!isLoading) void runFetchList(filterInput.trim());
+  };
+
+  const openCancel = async (item: MasterWp) => {
+    if (!item.idwp) return;
+    setCancelError(null);
+    setCancelLoading(true);
+    setCancelDialogOpen(true);
+    try {
+      const detail = await masterWpApi.incomingDetail(item.idwp);
+      setCancelItem(detail);
+      if (!detail.can_cancel) setCancelError("Riwayat mutasi keluar (mk1) tidak lengkap.");
+    } catch (error) {
+      setCancelError(normalizeError(error));
+    } finally {
+      setCancelLoading(false);
+    }
+  };
 
   const closeCancelDialog = useCallback(() => {
     if (cancelLoading) return;
     setCancelDialogOpen(false);
-    setCancelNopol("");
+    setCancelItem(null);
     setCancelError(null);
   }, [cancelLoading]);
 
   const confirmCancelMutasi = useCallback(async () => {
     const nopol = cancelNopol.trim();
-    if (!nopol) {
+    if (!nopol || !cancelItem?.idwp) {
       setCancelError("Nopol wajib diisi.");
       return;
     }
@@ -145,32 +111,21 @@ export const KendaraanMutasiMasukPage = () => {
     setCancelLoading(true);
     setCancelError(null);
     try {
-      await masterWpApi.mutasiMasukCancel({ objekbadanno: nopol }, { auth });
+      await masterWpApi.mutasiMasukCancel({ idwp: cancelItem.idwp, objekbadanno: nopol }, { auth });
       setFlashMessage(`Berhasil batal mutasi masuk untuk ${nopol}.`);
       closeCancelDialog();
+      setFilterInput("");
       await runFetchList();
     } catch (error) {
       setCancelError(normalizeError(error));
     } finally {
       setCancelLoading(false);
     }
-  }, [cancelNopol, closeCancelDialog, runFetchList]);
-
-  const submitSearch = useCallback(() => {
-    const value = filterInput.trim();
-    setHasSearched(value !== "");
-    setObjekBadanNo(value);
-    setCurrentPage(1);
-    void runSearch();
-  }, [filterInput, runSearch]);
+  }, [cancelItem, cancelNopol, closeCancelDialog, runFetchList]);
 
   useEffect(() => {
     void runFetchList();
   }, [runFetchList]);
-
-  useEffect(() => {
-    void runFetchList({ page: currentPage });
-  }, [currentPage, runFetchList]);
 
   useEffect(() => {
     const ids = new Set<string>();
@@ -179,7 +134,6 @@ export const KendaraanMutasiMasukPage = () => {
         ids.add(item.jnskendid.trim());
     };
     items.forEach(collect);
-    searchItems.forEach(collect);
 
     const missing = Array.from(ids).filter((id) => !(id in jnsKendaraanById));
     if (missing.length === 0) return;
@@ -218,7 +172,7 @@ export const KendaraanMutasiMasukPage = () => {
     })();
 
     return () => ac.abort();
-  }, [items, jnsKendaraanById, searchItems]);
+  }, [items, jnsKendaraanById]);
 
   useEffect(() => {
     const state = location.state as unknown as {
@@ -228,24 +182,11 @@ export const KendaraanMutasiMasukPage = () => {
     } | null;
     if (!state?.created) return;
 
-    const nopol =
-      typeof state.objekbadanno === "string" ? state.objekbadanno.trim() : "";
     const message =
       typeof state.message === "string" && state.message.trim()
         ? state.message.trim()
         : "Data mutasi masuk berhasil disimpan.";
     setFlashMessage(message);
-
-    if (nopol) {
-      setHasSearched(true);
-      setFilterInput(nopol);
-      setObjekBadanNo(nopol);
-      setCurrentPage(1);
-      void runFetchList({ page: 1, objekbadanno: nopol });
-    } else {
-      setHasSearched(false);
-      void runFetchList({ page: 1 });
-    }
 
     navigate(".", { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -281,29 +222,6 @@ export const KendaraanMutasiMasukPage = () => {
     ],
     [],
   );
-
-  const totalPages = useMemo(() => {
-    if (
-      typeof totalCount !== "number" ||
-      !Number.isFinite(totalCount) ||
-      totalCount <= 0
-    )
-      return 1;
-    return Math.max(1, Math.ceil(totalCount / itemsPerPage));
-  }, [itemsPerPage, totalCount]);
-
-  const visiblePages = useMemo(() => {
-    const maxVisible = 3;
-    if (totalPages <= maxVisible)
-      return Array.from({ length: totalPages }, (_, idx) => idx + 1);
-    const start = Math.min(
-      Math.max(1, currentPage - 1),
-      totalPages - (maxVisible - 1),
-    );
-    return Array.from({ length: maxVisible }, (_, idx) => start + idx);
-  }, [currentPage, totalPages]);
-
-  const indexOfFirstItem = (currentPage - 1) * itemsPerPage;
 
   const resolveJenisKendaraan = (item: MasterWp): string => {
     const id = typeof item.jnskendid === "string" ? item.jnskendid.trim() : "";
@@ -376,8 +294,8 @@ export const KendaraanMutasiMasukPage = () => {
                       isDarkMode ? "text-slate-400" : "text-slate-500"
                     }`}
                   >
-                    Masukkan nopol yang akan dibatalkan. Data tidak dihapus,
-                    hanya dikeluarkan dari daftar mutasi masuk.
+                    Wilayah dan alamat kendaraan akan dikembalikan ke data sebelum mutasi keluar.
+                    {cancelItem && <span className="block mt-2">{cancelItem.namabadan} · {cancelItem.alamat}</span>}
                   </p>
                 </div>
               </div>
@@ -393,7 +311,6 @@ export const KendaraanMutasiMasukPage = () => {
                 <input
                   type="text"
                   value={cancelNopol}
-                  onChange={(e) => setCancelNopol(e.target.value)}
                   disabled={cancelLoading}
                   className={`w-full px-4 py-2 rounded-md text-sm border focus:ring-2 focus:ring-blue-500 outline-none ${
                     isDarkMode
@@ -424,7 +341,7 @@ export const KendaraanMutasiMasukPage = () => {
                 <button
                   type="button"
                   onClick={confirmCancelMutasi}
-                  disabled={cancelLoading}
+                  disabled={cancelLoading || !cancelItem || !!cancelError}
                   className={`flex-1 px-5 py-2.5 rounded-xl text-xs font-bold tracking-widest uppercase text-white shadow-lg shadow-blue-900/20 transition-all active:scale-95 ${
                     cancelLoading ? "bg-red-400" : "bg-red-600 hover:bg-red-700"
                   } disabled:cursor-not-allowed`}
@@ -451,7 +368,8 @@ export const KendaraanMutasiMasukPage = () => {
             />
             <input
               type="text"
-              placeholder="Pencarian data kendaraan yang akan di mutasi masuk"
+              aria-label="Cari kendaraan untuk mutasi masuk"
+              placeholder="Cari kendaraan"
               value={filterInput}
               onChange={(event) => {
                 setFilterInput(event.target.value);
@@ -470,9 +388,9 @@ export const KendaraanMutasiMasukPage = () => {
           <button
             type="button"
             onClick={submitSearch}
-            disabled={searchLoading}
+            disabled={isLoading}
             className={`px-4 py-2 rounded-md font-bold text-sm transition-colors ${
-              searchLoading
+              isLoading
                 ? "bg-gray-200 text-gray-500"
                 : isDarkMode
                   ? "bg-blue-600 text-white hover:bg-blue-700"
@@ -482,7 +400,7 @@ export const KendaraanMutasiMasukPage = () => {
             Cari
           </button>
         </div>
-        <div className="flex gap-2">
+        {canProcess && <div className="flex gap-2">
           <label
             className={`flex items-center gap-2 px-3 py-2 rounded-md border text-sm font-semibold select-none ${
               isDarkMode
@@ -494,7 +412,7 @@ export const KendaraanMutasiMasukPage = () => {
               type="checkbox"
               checked={isManualEntry}
               onChange={(event) => setIsManualEntry(event.target.checked)}
-              disabled={isLoading || searchLoading}
+              disabled={isLoading}
               className="h-4 w-4"
             />
             Entri manual
@@ -502,7 +420,7 @@ export const KendaraanMutasiMasukPage = () => {
           {/* Tombol Tambah Data Eksisting */}
           <button
             type="button"
-            disabled={isLoading || searchLoading}
+            disabled={isLoading}
             onClick={() =>
               navigate(
                 isManualEntry
@@ -511,7 +429,7 @@ export const KendaraanMutasiMasukPage = () => {
               )
             }
             className={`px-4 py-2 rounded-md font-bold text-sm transition-colors flex items-center gap-2 ${
-              isLoading || searchLoading
+              isLoading
                 ? "bg-gray-200 text-gray-500"
                 : "bg-blue-600 text-white hover:bg-blue-700"
             }`}
@@ -519,203 +437,14 @@ export const KendaraanMutasiMasukPage = () => {
           >
             <Plus size={16} /> Tambah Data
           </button>
-        </div>
+        </div>}
       </div>
-
-      {hasSearched ? (
-        <SectionCard
-          title="Hasil Pencarian"
-          subtitle="Data kendaraan yang akan di mutasi masuk"
-          noPadding
-          isDarkMode={isDarkMode}
-        >
-          {searchErrorMessage ? (
-            <div className="px-6 pt-4 text-sm text-red-500 font-semibold">
-              {searchErrorMessage}
-            </div>
-          ) : null}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead
-                className={`text-xs uppercase font-bold ${
-                  isDarkMode
-                    ? "bg-slate-700 text-gray-300"
-                    : "bg-gray-50 text-gray-500"
-                } border-b ${isDarkMode ? "border-slate-600" : "border-gray-200"}`}
-              >
-                <tr>
-                  <th className="px-6 py-3 text-center">No</th>
-                  <th className="px-6 py-3">No. Polisi</th>
-                  <th className="px-6 py-3">Pemilik</th>
-                  <th className="px-6 py-3">Alamat</th>
-                  <th className="px-6 py-3">Wilayah</th>
-                  <th className="px-6 py-3">Jenis Kendaraan</th>
-                  <th className="px-6 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody
-                className={`divide-y ${isDarkMode ? "divide-slate-700" : "divide-gray-100"}`}
-              >
-                {searchLoading ? (
-                  <tr>
-                    <td colSpan={8} className="px-6 py-8 text-sm text-gray-500">
-                      Memuat data...
-                    </td>
-                  </tr>
-                ) : searchItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="px-6 py-8 text-sm text-gray-500">
-                      Data tidak ditemukan.
-                    </td>
-                  </tr>
-                ) : (
-                  searchItems.map((item, idx) => {
-                    const noPolisi = formatNopol(item) || "-";
-                    const pemilik =
-                      item.namabadan ??
-                      item.namapemilik ??
-                      pickField(item, [
-                        "namabadan",
-                        "namapemilik",
-                        "pemilik",
-                      ]) ??
-                      "-";
-                    const alamat =
-                      item.alamat ?? pickField(item, ["alamat"]) ?? "-";
-                    const wilayah =
-                      item.nmkabkota ??
-                      item.kodelokasi ??
-                      item.kodepolisi ??
-                      pickField(item, [
-                        "nmkabkota",
-                        "kodelokasi",
-                        "kodepolisi",
-                        "wilayah",
-                        "kota",
-                        "kabkota",
-                      ]) ??
-                      "-";
-                    const jenis = resolveJenisKendaraan(item);
-                    const canAct =
-                      typeof item.objekbadanno === "string" &&
-                      item.objekbadanno.trim() !== "";
-
-                    return (
-                      <tr
-                        key={String(item.idwp ?? item.objekbadanno ?? idx)}
-                        className={`hover:${isDarkMode ? "bg-slate-700" : "bg-gray-50"} transition-colors`}
-                      >
-                        <td
-                          className={`px-6 py-4 text-center text-xs ${
-                            isDarkMode ? "text-gray-300" : "text-gray-600"
-                          }`}
-                        >
-                          {idx + 1}
-                        </td>
-                        <td
-                          className={`px-6 py-4 text-xs ${
-                            isDarkMode ? "text-gray-300" : "text-gray-600"
-                          }`}
-                        >
-                          <span className="font-bold text-gray-800 dark:text-white">
-                            {noPolisi}
-                          </span>
-                        </td>
-                        <td
-                          className={`px-6 py-4 text-xs ${
-                            isDarkMode ? "text-gray-300" : "text-gray-600"
-                          }`}
-                        >
-                          {pemilik}
-                        </td>
-                        <td
-                          className={`px-6 py-4 text-xs ${
-                            isDarkMode ? "text-gray-300" : "text-gray-600"
-                          }`}
-                        >
-                          {alamat}
-                        </td>
-                        <td
-                          className={`px-6 py-4 text-xs ${
-                            isDarkMode ? "text-gray-300" : "text-gray-600"
-                          }`}
-                        >
-                          {wilayah}
-                        </td>
-                        <td
-                          className={`px-6 py-4 text-xs ${
-                            isDarkMode ? "text-gray-300" : "text-gray-600"
-                          }`}
-                        >
-                          {jenis}
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex justify-end items-center gap-1">
-                            <button
-                              type="button"
-                              disabled={!canAct}
-                              className={`p-2 rounded-lg transition-all duration-200 group ${
-                                isDarkMode
-                                  ? "text-amber-400 hover:bg-amber-400/10"
-                                  : "text-amber-600 hover:bg-amber-50"
-                              } disabled:opacity-50 disabled:cursor-not-allowed`}
-                              title={
-                                canAct ? "Input Nopol Baru" : "Tidak bisa edit"
-                              }
-                              onClick={() => {
-                                if (!canAct) return;
-                                navigate(
-                                  "/kendaraan/kendaraan-mutasi-masuk/tambah-dalam-prov/edit",
-                                  { state: { masterWp: item } },
-                                );
-                              }}
-                            >
-                              <Edit
-                                size={18}
-                                className="group-hover:scale-110 transition-transform"
-                              />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </SectionCard>
-      ) : null}
 
       <SectionCard
         title="Daftar Mutasi Masuk"
-        subtitle="Data kendaraan yang sudah mutasi masuk"
+        subtitle="Maksimal 10 kendaraan. Cari nopol tujuan untuk validasi atau pembatalan."
         noPadding
         isDarkMode={isDarkMode}
-        action={
-          <div
-            className={`flex items-center gap-2 text-xs font-bold ${isDarkMode ? "text-gray-400" : "text-gray-500"}`}
-          >
-            <span>Tampilkan</span>
-            <select
-              value={itemsPerPage}
-              onChange={(event) => {
-                setItemsPerPage(Number(event.target.value));
-                setCurrentPage(1);
-              }}
-              className={`border rounded p-1 text-xs focus:ring-1 focus:ring-blue-500 outline-none cursor-pointer ${
-                isDarkMode
-                  ? "bg-slate-700 border-slate-600 text-white"
-                  : "bg-white border-gray-300 text-gray-700"
-              }`}
-            >
-              <option value={10}>10</option>
-              <option value={20}>20</option>
-              <option value={50}>50</option>
-            </select>
-            <span>entri</span>
-          </div>
-        }
       >
         {errorMessage ? (
           <div className="px-6 pt-4 text-sm text-red-500 font-semibold">
@@ -792,10 +521,7 @@ export const KendaraanMutasiMasukPage = () => {
                     "-";
                   const jenis = resolveJenisKendaraan(item);
                   const itemIdwp = item.idwp;
-                  const canAct =
-                    typeof item.objekbadanno === "string" &&
-                    item.objekbadanno.trim() !== "";
-
+                  const canAct = canProcess && Boolean(itemIdwp && item.idklasifikasi && item.idklasifikasi !== "00");
                   return (
                     <tr
                       key={String(itemIdwp ?? item.objekbadanno ?? idx)}
@@ -804,14 +530,12 @@ export const KendaraanMutasiMasukPage = () => {
                       <td
                         className={`px-6 py-4 text-center text-xs ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}
                       >
-                        {indexOfFirstItem + idx + 1}
+                        {idx + 1}
                       </td>
                       <td
                         className={`px-6 py-4 text-xs ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}
                       >
-                        <span className="font-bold text-gray-800 dark:text-white">
                           {noPolisi}
-                        </span>
                       </td>
                       <td
                         className={`px-6 py-4 text-xs ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}
@@ -870,9 +594,7 @@ export const KendaraanMutasiMasukPage = () => {
                             title={canAct ? "Batal" : "Tidak bisa batal"}
                             onClick={() => {
                               if (!canAct) return;
-                              setCancelNopol(String(noPolisi ?? ""));
-                              setCancelError(null);
-                              setCancelDialogOpen(true);
+                              void openCancel(item);
                             }}
                           >
                             <Ban
@@ -890,62 +612,6 @@ export const KendaraanMutasiMasukPage = () => {
           </table>
         </div>
 
-        <div
-          className={`px-6 py-4 border-t flex justify-between items-center ${isDarkMode ? "border-slate-700" : "border-gray-100"}`}
-        >
-          <span className="text-xs text-gray-500 font-medium">
-            Menampilkan {items.length > 0 ? indexOfFirstItem + 1 : 0} -{" "}
-            {items.length > 0 ? indexOfFirstItem + items.length : 0} dari{" "}
-            {typeof totalCount === "number" ? totalCount : items.length} data
-          </span>
-          <div className="flex gap-1 items-center">
-            <button
-              type="button"
-              onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-              disabled={currentPage === 1 || totalPages <= 1 || isLoading}
-              className={`px-3 py-1 text-xs font-bold rounded border ${
-                isDarkMode
-                  ? "border-slate-600 text-gray-400"
-                  : "border-gray-300 text-gray-600"
-              } disabled:opacity-50`}
-            >
-              Prev
-            </button>
-            {visiblePages.map((page) => (
-              <button
-                type="button"
-                key={page}
-                onClick={() => setCurrentPage(page)}
-                disabled={page === currentPage || isLoading}
-                className={`px-3 py-1 text-xs font-bold rounded border ${
-                  page === currentPage
-                    ? "bg-blue-600 text-white border-blue-600"
-                    : isDarkMode
-                      ? "border-slate-600 text-gray-300"
-                      : "border-gray-300 text-gray-600"
-                } disabled:opacity-60`}
-              >
-                {page}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                setCurrentPage(Math.min(totalPages, currentPage + 1))
-              }
-              disabled={
-                currentPage === totalPages || totalPages <= 1 || isLoading
-              }
-              className={`px-3 py-1 text-xs font-bold rounded border ${
-                isDarkMode
-                  ? "border-slate-600 text-gray-400"
-                  : "border-gray-300 text-gray-600"
-              } disabled:opacity-50`}
-            >
-              Next
-            </button>
-          </div>
-        </div>
       </SectionCard>
     </div>
   );

@@ -1,23 +1,23 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class JnsHistCreate(BaseModel):
-    kdhist: str
-    nmhist: str
-    kdflow: Optional[str] = None
-    status: Optional[str] = None
-    created_by: Optional[str] = None
-    updated_by: Optional[str] = None
+    kdhist: str = Field(min_length=1, max_length=3)
+    nmhist: str = Field(max_length=50)
+    kdflow: Optional[str] = Field(default=None, max_length=2)
+    status: Optional[str] = Field(default=None, max_length=1)
+    created_by: Optional[str] = Field(default=None, max_length=50)
+    updated_by: Optional[str] = Field(default=None, max_length=50)
 
 
 class JnsHistUpdate(BaseModel):
-    nmhist: Optional[str] = None
-    kdflow: Optional[str] = None
-    status: Optional[str] = None
-    updated_by: Optional[str] = None
+    nmhist: Optional[str] = Field(default=None, max_length=50)
+    kdflow: Optional[str] = Field(default=None, max_length=2)
+    status: Optional[str] = Field(default=None, max_length=1)
+    updated_by: Optional[str] = Field(default=None, max_length=50)
 
 
 class JnsHistResponse(BaseModel):

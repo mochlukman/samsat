@@ -1,0 +1,14 @@
+-- search nopol (upt)
+SELECT TOP 10 *,getdate() AS DateUpdHist,(case when KlasifikasiID='' then 'X' else KlasifikasiID end) AS Mutasi,(case when GroupBlokir is null then '-' else (case when GroupBlokir='UPT' then 'UPTD' else 'Polisi' end) end) AS BlokirBy FROM vw_obyekbadan v WHERE Insidentil = 'N'  AND  replace((replace((replace((replace((replace(ObyekBadanNo,' ','')),'.','')),',','')),'-','')),'/','')  LIKE '%' +  replace((replace((replace((replace((replace('DG5889NU',' ','')),'.','')),',','')),'-','')),'/','')  + '%'  AND left(KodeRekening,8) = left('4.1.1.01',8) AND ltrim(rtrim(Jenis)) <> '' AND TglSTNK is not null AND SdSTNK is not null  AND left(KecamatanBadan,2) = '03'  AND KlasifikasiID IN ('','00')  ORDER BY WPID DESC,KodeRekening
+
+-- validasi tgl bayar
+SELECT DISTINCT s.TglBayar FROM vw_penetapanomzet v LEFT JOIN SetoranHist s ON v.NoKohir = s.NoKohir WHERE ObyekBadanID = '1831093' AND s.TglBayar is null
+
+-- cek data
+SELECT (select top 1 b.WPID from PendataanByOmzet a left join MsWP b on a.ObyekBadanID = b.ObyekBadanID where b.WPID = o.WPID) AS CekData, o.*,j.ParentID,PlatID + PU AS PK,isnull('Blokir ' + (case when GroupBlokir = 'POL' then 'Kepolisian' else 'UPTD' end),'') AS BlokirOleh, isnull((select top 1 convert(varchar,TarifID) from MsTarifKompleks k left join MsJenisTarif j on k.JenisTarif = j.JenisTarif where k.MerkID = o.MerkID and k.Tipe = o.Tipe and k.ThnBuat = o.ThnBuat and j.Jenis = o.Jenis),'') AS TID,isnull((select top 1 b.KendaraanID from vw_obyekbadan a left join MsJenisPendapatan b on a.UsahaBadan = b.JenisPendapatanID where a.WPID = o.WPID and a.RodaKend is not null),'') AS KendID, isnull((select top 1 JenisKendID from MsGolongan g where g.GolonganID = substring(KodeRekening,10,2)),'') AS Golongan,isnull((select top 1 ViewAll from MsGolongan g where g.GolonganID = substring(KodeRekening,10,2)),'Y') AS ViewGol,LaporJual FROM msobyekbadan o LEFT JOIN MsJenisPendapatan j ON o.UsahaBadan = j.JenisPendapatanID WHERE ObyekBadanID = '1831093'
+
+-- save mutasi keluar (upt)
+exec sp_executesql N'UPDATE MsWPData SET KlasifikasiID = ''00'',UserUpd=@LoginID,DateUpd=getdate() WHERE WPID=@WPID',N'@WPID int,@LoginID varchar(10)',@WPID=475728,@LoginID='aris.halut'
+
+-- search nopil (polisi)
+SELECT TOP 10 *,getdate() AS DateUpdHist,(case when KlasifikasiID='' then 'X' else KlasifikasiID end) AS Mutasi,(case when GroupBlokir is null then '-' else (case when GroupBlokir='UPT' then 'UPTD' else 'Polisi' end) end) AS BlokirBy FROM vw_obyekbadan v WHERE Insidentil = 'N'  AND  replace((replace((replace((replace((replace(ObyekBadanNo,' ','')),'.','')),',','')),'-','')),'/','')  LIKE '%' +  replace((replace((replace((replace((replace('dg5889nu',' ','')),'.','')),',','')),'-','')),'/','')  + '%'  AND left(KodeRekening,8) = left('4.1.1.01',8) AND ltrim(rtrim(Jenis)) <> '' AND TglSTNK is not null AND SdSTNK is not null  AND left(KecamatanBadan,2) = '03'  AND KlasifikasiID IN ('','00')  ORDER BY WPID DESC,KodeRekening

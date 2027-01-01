@@ -1,13 +1,17 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
+
+KdrtValue = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=3),
+]
 
 
 class MasterRtCreate(BaseModel):
     idrw: int
     status: str
-    kdrt: Optional[str] = None
+    kdrt: KdrtValue
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
 
@@ -15,7 +19,7 @@ class MasterRtCreate(BaseModel):
 class MasterRtUpdate(BaseModel):
     idrw: Optional[int] = None
     status: Optional[str] = None
-    kdrt: Optional[str] = None
+    kdrt: KdrtValue | None = None
     updated_by: Optional[str] = None
 
 

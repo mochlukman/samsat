@@ -3,20 +3,29 @@ from sqlalchemy.orm import Session
 
 from app.domain.entities.masterrw import MasterRw
 from app.domain.repositories.masterrw_repository import MasterRwRepository
+from app.infrastructure.orm.models import MasterKelurahan, MasterKecamatan
 from app.infrastructure.orm.models import MasterRw as MasterRwModel
-
 
 class MasterRwRepositoryImpl(MasterRwRepository):
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, idkabkota: int | None = None):
         self.db = db
+        self.idkabkota = idkabkota
+
+    def _query(self):
+        query = self.db.query(MasterRwModel)
+        if self.idkabkota is None:
+            return query
+        return (query.join(MasterKelurahan, MasterKelurahan.idkelurahan == MasterRwModel.idkelurahan)
+                .join(MasterKecamatan, MasterKecamatan.idkecamatan == MasterKelurahan.idkecamatan)
+                .filter(MasterKecamatan.idkabkota == self.idkabkota))
 
     def get_all(self):
-        return self.db.query(MasterRwModel).order_by(MasterRwModel.idrw.asc()).all()
+        return self._query().order_by(MasterRwModel.idrw.asc()).all()
 
     def get_all_by_idkelurahan(self, idkelurahan: int):
         return (
-            self.db.query(MasterRwModel)
+            self._query()
             .filter(MasterRwModel.idkelurahan == idkelurahan)
             .order_by(MasterRwModel.idrw.asc())
             .all()
@@ -30,7 +39,7 @@ class MasterRwRepositoryImpl(MasterRwRepository):
         idkelurahan: int | None = None,
         search: str | None = None,
     ):
-        query = self.db.query(MasterRwModel)
+        query = self._query()
 
         if idkelurahan is not None:
             query = query.filter(MasterRwModel.idkelurahan == idkelurahan)
@@ -52,7 +61,7 @@ class MasterRwRepositoryImpl(MasterRwRepository):
         return total, items
 
     def get_by_id(self, idrw: int):
-        return self.db.query(MasterRwModel).filter(MasterRwModel.idrw == idrw).first()
+        return self._query().filter(MasterRwModel.idrw == idrw).first()
 
     def create(self, master_rw: MasterRw):
         db_master_rw = MasterRwModel(**master_rw.__dict__)

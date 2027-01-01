@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
+from app.interfaces.api.appuser import get_current_appuser
 from app.infrastructure.repositories.masterhistory_repository_impl import (
-    MasterHistoryRepositoryImpl,
+    MasterHistoryRepositoryImpl, history_scope,
 )
 from app.usecases.masterhistory_usecase import MasterHistoryUseCase
 from app.schemas.masterhistory_schema import (
@@ -12,7 +13,10 @@ from app.schemas.masterhistory_schema import (
     MasterHistoryUpdate,
 )
 
+from app.interfaces.api.masterhistory_paged import router as paged_router
+
 router = APIRouter(prefix="/api/v1/masterhistory", tags=["masterhistory"])
+router.include_router(paged_router)
 
 
 def get_db():
@@ -23,8 +27,8 @@ def get_db():
         db.close()
 
 
-def get_usecase(db: Session = Depends(get_db)):
-    repo = MasterHistoryRepositoryImpl(db)
+def get_usecase(db: Session = Depends(get_db), user=Depends(get_current_appuser)):
+    repo = MasterHistoryRepositoryImpl(db, history_scope(user))
     return MasterHistoryUseCase(repo)
 
 
@@ -106,6 +110,8 @@ def create_masterhistory(
         payload.statint,
         payload.created_by,
         payload.updated_by,
+        payload.userupdhist,
+        payload.dateupdhist,
     )
 
 
@@ -113,9 +119,10 @@ def create_masterhistory(
 def get_masterhistories(
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=200),
+    latest_per_nopol: bool = Query(False),
     uc: MasterHistoryUseCase = Depends(get_usecase),
 ):
-    _, items = uc.get_paginated(page=page, limit=limit)
+    _, items = uc.get_paginated(page=page, limit=limit, latest_per_nopol=latest_per_nopol)
     return items
 
 

@@ -3,16 +3,26 @@ from sqlalchemy.orm import Session
 
 from app.domain.entities.masterrt import MasterRt
 from app.domain.repositories.masterrt_repository import MasterRtRepository
+from app.infrastructure.orm.models import MasterKelurahan, MasterKecamatan, MasterRw
 from app.infrastructure.orm.models import MasterRt as MasterRtModel
-
 
 class MasterRtRepositoryImpl(MasterRtRepository):
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, idkabkota: int | None = None):
         self.db = db
+        self.idkabkota = idkabkota
+
+    def _query(self):
+        query = self.db.query(MasterRtModel)
+        if self.idkabkota is None:
+            return query
+        query = query.join(MasterRw, MasterRw.idrw == MasterRtModel.idrw)
+        return (query.join(MasterKelurahan, MasterKelurahan.idkelurahan == MasterRw.idkelurahan)
+                .join(MasterKecamatan, MasterKecamatan.idkecamatan == MasterKelurahan.idkecamatan)
+                .filter(MasterKecamatan.idkabkota == self.idkabkota))
 
     def get_all(self):
-        return self.db.query(MasterRtModel).order_by(MasterRtModel.idrt.asc()).all()
+        return self._query().order_by(MasterRtModel.idrt.asc()).all()
 
     def get_paginated(
         self,
@@ -22,7 +32,7 @@ class MasterRtRepositoryImpl(MasterRtRepository):
         idrw: int | None = None,
         search: str | None = None,
     ):
-        query = self.db.query(MasterRtModel)
+        query = self._query()
 
         if idrw is not None:
             query = query.filter(MasterRtModel.idrw == idrw)
@@ -43,7 +53,7 @@ class MasterRtRepositoryImpl(MasterRtRepository):
         return total, items
 
     def get_by_id(self, idrt: int):
-        return self.db.query(MasterRtModel).filter(MasterRtModel.idrt == idrt).first()
+        return self._query().filter(MasterRtModel.idrt == idrt).first()
 
     def create(self, master_rt: MasterRt):
         db_master_rt = MasterRtModel(**master_rt.__dict__)
